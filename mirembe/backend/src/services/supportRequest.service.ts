@@ -12,8 +12,10 @@ import { deriveRequestStatus, isUnresolved } from './requestStatus.js';
 import { logger } from '../lib/logger.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
 import type {
-  createSupportRequestBody, eligibleNgoQuery, escalateBody, ngoDirectoryQuery, outcomeBody, supportRequestListQuery,
+  createSupportRequestBody, eligibleNgoQuery, escalateBody, ngoDirectoryQuery, supportRequestListQuery,
 } from '../validators/supportRequest.validators.js';
+import { isReadyForRequest } from './report.service.js';
+import { assertOwnFiles, describeFiles } from './file.service.js';
 
 const CLOSED_STATUSES: SupportRequestStatus[] = ['RESOLVED', 'CLOSED'];
 
@@ -77,16 +79,21 @@ export async function flagOverdueRequests(now = new Date()) {
 
 // ---------------- Creation and reading ----------------
 
+/**
+ * Creates a support request from an administrator-verified report. With ngoIds, the request and one
+ * referral per selected NGO are created in the same transaction: either all of it is saved, or none.
+ */
 export async function createSupportRequest(input: z.infer<typeof createSupportRequestBody>, user: OrgUser, ip?: string) {
   const settings = await getSettings();
-  return prisma.$transaction(async (tx) => {
+  const request = await runDispatch(async (tx) => {
     const report = await tx.publicReport.findFirst({ where: { id: input.reportId, assignedCboId: user.organizationId } });
     if (!report) throw notFound('Report');
     if (report.status === 'CONVERTED_TO_SUPPORT_REQUEST') throw conflict('A support request already exists for this report');
-    if (report.status !== 'VERIFIED') throw invalidState('Verify the case before creating a support request');
+    if (!isReadyForRequest(report)) throw invalidState('This report has not been verified by the administrator yet');
+    const documentIds = await assertOwnFiles(tx, user.organizationId, input.documentIds, 'SUPPORT_REQUEST');
 
     const referenceNumber = await nextReference(tx, 'REQ');
-    const request = await tx.supportRequest.create({
+    const created = await tx.supportRequest.create({
       data: {
         referenceNumber,
         reportId: report.id,
@@ -98,16 +105,27 @@ export async function createSupportRequest(input: z.infer<typeof createSupportRe
         requiredServices: input.requiredServices,
         category: input.category ?? report.category,
         district: input.district ?? report.district,
+        subcounty: input.subcounty,
         community: input.community ?? report.community,
         peopleAffected: input.peopleAffected ?? report.peopleAffected,
+        expectedAssistanceDate: input.expectedAssistanceDate,
+        additionalInformation: input.additionalInformation,
+        documentIds,
         responseWindowHours: input.responseWindowHours ?? settings.responseWindowHours,
         status: 'OPEN',
       },
     });
     await tx.publicReport.update({ where: { id: report.id }, data: { status: 'CONVERTED_TO_SUPPORT_REQUEST' } });
-    await audit(tx, { actorId: user.id, action: 'support_request.created', entityType: 'SupportRequest', entityId: request.id, ipAddress: ip, metadata: { referenceNumber, reportId: report.id } });
-    return request;
+    await audit(tx, { actorId: user.id, action: 'support_request.created', entityType: 'SupportRequest', entityId: created.id, ipAddress: ip, metadata: { referenceNumber, reportId: report.id } });
+
+    if (input.ngoIds?.length) {
+      const { ngos } = await createReferrals(tx, created.id, input.ngoIds, user.id);
+      await syncRequestStatus(tx, created.id);
+      await audit(tx, { actorId: user.id, action: 'referrals.dispatched', entityType: 'SupportRequest', entityId: created.id, ipAddress: ip, metadata: { ngoIds: ngos.map((n) => n.id) } });
+    }
+    return tx.supportRequest.findUniqueOrThrow({ where: { id: created.id } });
   });
+  return request;
 }
 
 function requestWhere(q: z.infer<typeof supportRequestListQuery>): Prisma.SupportRequestWhereInput {
@@ -153,9 +171,11 @@ const requestDetailInclude = {
   cbo: { select: { id: true, name: true, district: true, email: true, phone: true } },
   createdBy: { select: { id: true, fullName: true } },
   escalatedBy: { select: { id: true, fullName: true } },
+  outcomes: { orderBy: { createdAt: 'desc' }, include: { confirmedBy: { select: { id: true, fullName: true } }, intervention: { select: { id: true, assistanceProvided: true, ngo: { select: { name: true } } } } } },
+  escalationHistory: { orderBy: { createdAt: 'desc' }, include: { author: { select: { id: true, fullName: true, role: true } } } },
   report: {
     select: {
-      id: true, referenceNumber: true, description: true, createdAt: true, reporterName: true, reporterContact: true,
+      id: true, referenceNumber: true, description: true, createdAt: true, reporterName: true, reporterContact: true, verifiedAt: true, verificationNotes: true,
       verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, findings: true, verificationDate: true } },
     },
   },
@@ -172,7 +192,10 @@ const requestDetailInclude = {
 export async function getSupportRequest(id: string, scope?: { cboId: string }) {
   const request = await prisma.supportRequest.findFirst({ where: { id, ...(scope && { cboId: scope.cboId }) }, include: requestDetailInclude });
   if (!request) throw notFound('Support request');
-  return request;
+  // Document details for the request, its outcomes and the evidence each organisation provided.
+  const fileIds = [...request.documentIds, ...request.outcomes.flatMap((o) => o.documentIds), ...request.referrals.flatMap((r) => r.intervention?.evidenceFileIds ?? [])];
+  const files = await describeFiles(prisma, fileIds);
+  return { ...request, files };
 }
 
 // ---------------- Multi-NGO dispatch ----------------
@@ -288,41 +311,6 @@ export async function replyToInformationRequest(referralId: string, message: str
   });
 }
 
-/** Only the CBO can mark a request resolved, and only once at least one intervention is completed. */
-export async function confirmOutcome(requestId: string, input: z.infer<typeof outcomeBody>, user: OrgUser, ip?: string) {
-  return prisma.$transaction(async (tx) => {
-    const request = await tx.supportRequest.findFirst({
-      where: { id: requestId, cboId: user.organizationId },
-      include: { referrals: { select: { intervention: { select: { status: true } } } } },
-    });
-    if (!request) throw notFound('Support request');
-    if (CLOSED_STATUSES.includes(request.status)) throw invalidState('This request is already resolved');
-
-    const now = new Date();
-    if (input.needAddressed) {
-      const completed = request.referrals.some((r) => r.intervention?.status === 'COMPLETED');
-      if (!completed) throw invalidState('A request can only be resolved after at least one NGO has completed its intervention');
-      const updated = await tx.supportRequest.update({
-        where: { id: requestId },
-        data: { status: 'RESOLVED', resolvedAt: now, outcomeSummary: input.summary, outcomeConfirmedAt: now, unresolvedReason: null },
-      });
-      await audit(tx, { actorId: user.id, action: 'support_request.resolved', entityType: 'SupportRequest', entityId: requestId, ipAddress: ip });
-      return updated;
-    }
-
-    // The need is not met: record it, keep the request open, and tell the administrators.
-    const updated = await tx.supportRequest.update({ where: { id: requestId }, data: { outcomeSummary: input.summary, outcomeConfirmedAt: now } });
-    await notifyAdmins(tx, {
-      type: 'OUTCOME_NOT_MET',
-      title: 'Need not yet addressed',
-      message: `${request.referenceNumber}: the CBO reports the need has not been met.`,
-      link: links.adminSupportRequest(requestId),
-    });
-    await audit(tx, { actorId: user.id, action: 'support_request.outcome_not_met', entityType: 'SupportRequest', entityId: requestId, ipAddress: ip });
-    return updated;
-  });
-}
-
 // ---------------- Admin: unresolved requests and escalation ----------------
 
 export async function listUnresolved() {
@@ -351,6 +339,7 @@ export async function escalate(requestId: string, input: z.infer<typeof escalate
       data: { escalatedAt: new Date(), escalatedById: actor.id, escalationNotes: input.notes, status: 'ESCALATED' },
     });
     if (input.ngoIds?.length) await createReferrals(tx, requestId, input.ngoIds, actor.id);
+    await tx.escalationNote.create({ data: { supportRequestId: requestId, authorId: actor.id, kind: 'ADMIN_ESCALATION', note: input.notes } });
     await syncRequestStatus(tx, requestId);
 
     await notifyOrganization(tx, request.cboId, {
@@ -366,10 +355,14 @@ export async function escalate(requestId: string, input: z.infer<typeof escalate
 
 // ---------------- NGO search ----------------
 
+// Verified providers only. What a CBO needs to choose and refer: services, eligibility, referral requirements, capacity.
 const ngoPublicSelect = {
   id: true, name: true, type: true, district: true, districtsServed: true, eligibilityCriteria: true, availableCapacity: true,
-  description: true, email: true, phone: true,
-  services: { where: { isActive: true }, select: { id: true, name: true, category: true, eligibility: true } },
+  description: true, email: true, phone: true, availability: true, requiresReferral: true, howToRequestSupport: true, verificationStatus: true,
+  services: {
+    where: { isActive: true },
+    select: { id: true, name: true, category: true, eligibility: true, referralRequirements: true, availability: true, availableCapacity: true, districtsServed: true, assistanceType: true },
+  },
 } satisfies Prisma.OrganizationSelect;
 
 export async function ngoDirectory(q: z.infer<typeof ngoDirectoryQuery>) {
@@ -380,6 +373,14 @@ export async function ngoDirectory(q: z.infer<typeof ngoDirectoryQuery>) {
     ...(q.category && { services: { some: { category: q.category, isActive: true } } }),
     ...(q.district && { OR: [{ district: { equals: q.district, mode: 'insensitive' } }, { districtsServed: { has: q.district } }] }),
     ...(q.search && { name: { contains: q.search, mode: 'insensitive' } }),
+    ...(q.eligibility && {
+      AND: [{
+        OR: [
+          { eligibilityCriteria: { contains: q.eligibility, mode: 'insensitive' } },
+          { services: { some: { isActive: true, eligibility: { contains: q.eligibility, mode: 'insensitive' } } } },
+        ],
+      }],
+    }),
   };
   const [items, total] = await Promise.all([
     prisma.organization.findMany({ where, orderBy: { [q.sortBy]: q.sortOrder }, ...pageArgs(q), select: ngoPublicSelect }),
@@ -417,6 +418,13 @@ export async function eligibleNgos(q: z.infer<typeof eligibleNgoQuery>, scope?: 
       verificationStatus: 'VERIFIED',
       ...(q.availableOnly && { availableCapacity: { gt: 0 } }),
       ...(category && { services: { some: { category, isActive: true } } }),
+      ...(q.district && !q.supportRequestId && { OR: [{ district: { equals: q.district, mode: 'insensitive' } }, { districtsServed: { has: q.district } }] }),
+      ...(q.eligibility && {
+        AND: [{ OR: [
+          { eligibilityCriteria: { contains: q.eligibility, mode: 'insensitive' } },
+          { services: { some: { isActive: true, eligibility: { contains: q.eligibility, mode: 'insensitive' } } } },
+        ] }],
+      }),
     },
     select: ngoPublicSelect,
   });
@@ -434,4 +442,25 @@ export async function eligibleNgos(q: z.infer<typeof eligibleNgoQuery>, scope?: 
     return { ...ngo, score, reasons, servesDistrict, alreadyReferred: referred.has(ngo.id), referralStatus: referred.get(ngo.id) ?? null };
   });
   return results.sort((a, b) => b.score - a.score || b.availableCapacity - a.availableCapacity || a.name.localeCompare(b.name));
+}
+
+/** One verified provider's profile for the CBO NGO directory. Unverified organisations do not exist here. */
+export async function getNgoForCbo(id: string) {
+  const ngo = await prisma.organization.findFirst({
+    where: { id, type: { in: PROVIDER_TYPES }, verificationStatus: 'VERIFIED' },
+    select: {
+      ...ngoPublicSelect, website: true, address: true, operatingHours: true, communitiesServed: true, verifiedAt: true,
+      services: {
+        where: { isActive: true },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true, name: true, category: true, description: true, eligibility: true, referralRequirements: true, availability: true,
+          availableCapacity: true, districtsServed: true, subcounties: true, assistanceType: true, targetBeneficiaries: true, applicationInstructions: true,
+          contactPerson: true, contactPhone: true, contactEmail: true,
+        },
+      },
+    },
+  });
+  if (!ngo) throw notFound('Organisation');
+  return ngo;
 }

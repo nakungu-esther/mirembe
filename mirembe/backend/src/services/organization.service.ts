@@ -1,3 +1,4 @@
+import type { profileSectionsBody } from '../validators/cbo.validators.js';
 import type { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { logger } from '../lib/logger.js';
@@ -135,7 +136,7 @@ export async function getOrganization(id: string, viewer: AuthUser) {
   // a shelter or rehabilitation facility), registration documents or review notes.
   const {
     latitude: _lat, longitude: _lng, registrationDetails: _reg, rejectionReason: _rej, reviewStartedAt: _rs,
-    verificationMethod: _vm, verificationExpiresAt: _ve, ...shared
+    verificationMethod: _vm, verificationExpiresAt: _ve, leadership: _lead, governanceStructure: _gov, ...shared
   } = rest;
   const hidden = shared.locationVisibility === 'APPROXIMATE';
   return { ...shared, address: hidden ? null : shared.address };
@@ -311,4 +312,18 @@ export async function expireLapsedVerifications(now = new Date()) {
     });
   }
   return lapsed.length;
+}
+
+/**
+ * The CBO profile sections beyond basic details: subcounty, parish, governance and leadership.
+ * Verification fields are never editable by the organisation itself.
+ */
+export async function updateProfileSections(input: z.infer<typeof profileSectionsBody>, user: OrgUser, ip?: string) {
+  const { leadership, ...rest } = input;
+  await prisma.organization.update({
+    where: { id: user.organizationId },
+    data: { ...rest, ...(leadership !== undefined && { leadership: leadership as Prisma.InputJsonValue }) },
+  });
+  await audit(prisma, { actorId: user.id, action: 'organization.profile_updated', entityType: 'Organization', entityId: user.organizationId, ipAddress: ip, metadata: { fields: Object.keys(input) } });
+  return getMyOrganization(user);
 }

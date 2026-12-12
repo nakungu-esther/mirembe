@@ -12,6 +12,7 @@ export interface CreateInterventionInput {
   status?: InterventionStatus;
   progress?: number;
   startDate?: string;
+  expectedCompletionDate?: string;
 }
 
 export interface UpdateInterventionInput {
@@ -23,6 +24,11 @@ export interface UpdateInterventionInput {
   startDate?: string;
   completionDate?: string;
   outcome?: string;
+  expectedCompletionDate?: string;
+  challenges?: string;
+  evidenceSummary?: string;
+  /** Added to the evidence already attached. */
+  evidenceFileIds?: string[];
 }
 
 export const PROVIDER_API_BASE: Record<ProviderRole, string> = { NGO: '/ngo', REHABILITATION_CENTRE: '/rehabilitation' };

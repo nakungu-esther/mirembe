@@ -32,6 +32,19 @@ const schema = z.object({
     .string()
     .optional()
     .refine((v) => !v || Buffer.from(v, 'base64').length === 32, 'COUNSELLING_NOTES_KEY must be 32 bytes, base64-encoded'),
+  // Private folder for uploaded documents, outside any web root. Files are only served through the API.
+  UPLOAD_DIR: z.string().default('./storage/uploads'),
+  // Largest upload accepted, in bytes (10 MB).
+  UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
+  // Automated national statistics ingestion. The scheduler runs inside the API process; set to
+  // false on all but one instance if several run (jobs are also locked in the database).
+  STATISTICS_SYNC_ENABLED: z.enum(['true', 'false']).optional(),
+  // How often the scheduler looks for due sources and queued jobs (minutes).
+  STATISTICS_SYNC_POLL_MINUTES: z.coerce.number().int().min(1).max(1440).default(5),
+  // Identifies Mirembe to the publishers it reads. Contains no personal details.
+  STATISTICS_USER_AGENT: z.string().default('MirembeStatisticsBot/1.0 (Ugandan social statistics for community organisations)'),
+  // Largest document downloaded during ingestion (bytes, 30 MB).
+  STATISTICS_MAX_DOWNLOAD_BYTES: z.coerce.number().int().positive().default(30 * 1024 * 1024),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
@@ -52,4 +65,6 @@ export const env = {
   corsOrigins: [...new Set([parsed.data.FRONTEND_URL, ...parsed.data.CORS_ORIGINS.split(',')].map((o) => o.trim().replace(/\/$/, '')).filter(Boolean))],
   isProduction: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',
+  // Off in tests (they run jobs explicitly); on elsewhere unless turned off.
+  statisticsSyncEnabled: parsed.data.STATISTICS_SYNC_ENABLED ? parsed.data.STATISTICS_SYNC_ENABLED === 'true' : parsed.data.NODE_ENV !== 'test',
 };

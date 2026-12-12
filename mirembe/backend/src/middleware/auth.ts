@@ -5,6 +5,7 @@ import { verifyAccessToken } from '../utils/tokens.js';
 import { AppError, forbidden, unauthorized } from '../utils/errors.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
 import '../types/auth.js';
+import { effectivePermissions } from '../services/permissions.js';
 
 /** Verifies the Bearer access token and loads the current user (and organisation) from the database. */
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
@@ -26,6 +27,8 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     organizationId: user.organizationId,
     organizationType: user.organization?.type ?? null,
     organizationStatus: user.organization?.verificationStatus ?? null,
+    staffRole: user.staffRole,
+    permissions: effectivePermissions(user),
   };
   next();
 }

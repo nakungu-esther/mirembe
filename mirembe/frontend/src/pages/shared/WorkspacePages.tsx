@@ -28,6 +28,9 @@ import { ORG_PATHS, ROLE_LABEL, isProviderRole } from '@/constants/navigation';
 import { useAuth, useCurrentUser } from '@/hooks/useAuth';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { serviceService, type ServiceInput } from '@/services/serviceService';
+import { fileService } from '@/services/cboService';
+import { DocumentField, useCan } from '@/components/cbo/CboParts';
+import type { StoredFile } from '@/types/cbo';
 import { organizationService } from '@/services/organizationService';
 import { notificationService } from '@/services/notificationService';
 import { authService } from '@/services/authService';
@@ -39,12 +42,16 @@ const servicesKey = ['organization', 'services'] as const;
 const availabilityTone = { success: 'success', warning: 'waiting', info: 'info', neutral: 'neutral' } as const;
 
 // ---------------------------------------------------------------- Service management
-export function ServiceManagementPage() {
+export function ServiceManagementPage({ startNew = false }: { startNew?: boolean }) {
   const user = useCurrentUser();
   const orgId = user.organization?.id;
   const provider = isProviderRole(user.role);
+  const can = useCan();
+  // CBO colleagues need the services permission; the API enforces the same rule.
+  const manage = provider || can('SERVICES_MANAGE');
+  const detailPath = user.role === 'CBO' ? '/cbo/services' : null;
   const q = useQuery({ queryKey: [...servicesKey, orgId], queryFn: () => serviceService.list({ organizationId: orgId, includeInactive: true }), enabled: !!orgId });
-  const [editing, setEditing] = useState<Service | 'new' | null>(null);
+  const [editing, setEditing] = useState<Service | 'new' | null>(startNew && manage ? 'new' : null);
   const [removing, setRemoving] = useState<Service | null>(null);
   const toggle = useActionMutation({
     mutationFn: (s: Service) => serviceService.update(s.id, { isActive: !s.isActive }),
@@ -59,10 +66,10 @@ export function ServiceManagementPage() {
         description={provider
           ? 'CBOs find you by the services you offer and the districts you serve. Once you are verified, active services also appear in the public directory.'
           : 'Services your organisation provides directly. Once you are verified, active services appear in the public directory.'}
-        actions={<Button onClick={() => setEditing('new')}><Plus /> Add service</Button>} />
+        actions={manage && <Button onClick={() => setEditing('new')}><Plus /> Add service</Button>} />
       <SectionCard title="Services you offer" flush>
         {q.isLoading ? <div className="h-48 animate-pulse" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? (
-          <EmptyState icon={Wrench} title="No services listed" description="Add the support you provide so the right cases reach you." action={<Button variant="outline" onClick={() => setEditing('new')}><Plus /> Add service</Button>} />
+          <EmptyState icon={Wrench} title="No services listed" description="Add the support you provide so the right cases reach you." action={manage && <Button variant="outline" onClick={() => setEditing('new')}><Plus /> Add service</Button>} />
         ) : (
           <ul className="divide-y divide-mist-200">
             {q.data.map((s) => {
@@ -72,7 +79,7 @@ export function ServiceManagementPage() {
                   <CategoryTag category={s.category} short className="w-36 shrink-0" />
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
-                      {s.name}
+                      {detailPath ? <Link to={`${detailPath}/${s.id}`} className="hover:text-brand-700">{s.name}</Link> : s.name}
                       {s.isActive ? <StatusBadge size="sm" meta={{ label: a.label, tone: availabilityTone[a.tone] }} /> : <StatusBadge size="sm" meta={{ label: 'Paused', tone: 'neutral' }} />}
                     </p>
                     {s.description && <p className="text-sm text-ink-muted">{s.description}</p>}
@@ -81,11 +88,11 @@ export function ServiceManagementPage() {
                         s.availableCapacity !== null && `${s.availableCapacity} places`].filter(Boolean).join(' · ')}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  {manage && <div className="flex items-center gap-1">
                     <Switch checked={s.isActive} onCheckedChange={() => toggle.mutate(s)} aria-label={s.isActive ? `Pause ${s.name}` : `Offer ${s.name}`} disabled={toggle.isPending} />
                     <Button variant="ghost" size="icon-sm" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`}><Pencil /></Button>
                     <Button variant="ghost" size="icon-sm" onClick={() => setRemoving(s)} aria-label={`Remove ${s.name}`}><Trash2 className="text-red-600" /></Button>
-                  </div>
+                  </div>}
                 </li>
               );
             })}
@@ -99,6 +106,9 @@ export function ServiceManagementPage() {
   );
 }
 
+/** /cbo/services/new: the services page with the add-service form open. */
+export const NewServicePage = () => <ServiceManagementPage startNew />;
+
 const serviceSchema = z.object({
   name: z.string().trim().min(2, 'Name the service').max(120),
   category: z.string().min(1, 'Choose a category'),
@@ -111,10 +121,20 @@ const serviceSchema = z.object({
   availableCapacity: z.string().trim().refine((v) => v === '' || /^\d+$/.test(v), 'Enter a whole number or leave empty'),
   referralRequirements: z.string().trim().max(600),
   applicationInstructions: z.string().trim().max(600),
+  subcounties: z.string().trim().max(1000),
+  contactPerson: z.string().trim().max(120),
+  contactPhone: z.string().trim().max(30),
+  contactEmail: z.union([z.literal(''), z.email('Enter a valid email address')]),
 });
 type ServiceValues = z.infer<typeof serviceSchema>;
 
-function ServiceDialog({ service, onClose }: { service: Service | null; onClose: () => void }) {
+export function ServiceDialog({ service, onClose }: { service: Service | null; onClose: () => void }) {
+  const user = useCurrentUser();
+  const [documents, setDocuments] = useState<StoredFile[]>([]);
+  const ownFiles = useQuery({ queryKey: ['files', 'SERVICE'], queryFn: () => fileService.list('SERVICE'), enabled: !!service?.documentIds?.length });
+  useEffect(() => {
+    if (ownFiles.data && service?.documentIds) setDocuments(ownFiles.data.filter((f) => service.documentIds!.includes(f.id)));
+  }, [ownFiles.data, service]);
   const form = useForm<ServiceValues>({
     resolver: zodResolver(serviceSchema),
     defaultValues: {
@@ -122,6 +142,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
       eligibility: service?.eligibility ?? '', districtsServed: service?.districtsServed ?? [], targetBeneficiaries: service?.targetBeneficiaries ?? [],
       availability: service?.availability ?? 'AVAILABLE', availableCapacity: service?.availableCapacity == null ? '' : String(service.availableCapacity),
       referralRequirements: service?.referralRequirements ?? '', applicationInstructions: service?.applicationInstructions ?? '',
+      subcounties: (service?.subcounties ?? []).join(', '), contactPerson: service?.contactPerson ?? '', contactPhone: service?.contactPhone ?? '', contactEmail: service?.contactEmail ?? '',
     },
   });
   const save = useActionMutation({
@@ -131,10 +152,13 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
         eligibility: v.eligibility || undefined, districtsServed: v.districtsServed, targetBeneficiaries: v.targetBeneficiaries, availability: v.availability as ServiceAvailability,
         availableCapacity: v.availableCapacity === '' ? null : Number(v.availableCapacity),
         referralRequirements: v.referralRequirements || undefined, applicationInstructions: v.applicationInstructions || undefined,
+        subcounties: v.subcounties.split(',').map((x) => x.trim()).filter(Boolean),
+        contactPerson: v.contactPerson || undefined, contactPhone: v.contactPhone || undefined, contactEmail: v.contactEmail || undefined,
+        documentIds: documents.map((d) => d.id),
       };
       return service ? serviceService.update(service.id, body) : serviceService.create(body);
     },
-    success: service ? 'Service updated' : 'Service added', invalidate: [servicesKey, ['organization']], onSuccess: onClose,
+    success: service ? 'Service updated' : 'Service added', invalidate: [servicesKey, ['organization'], ['files']], onSuccess: onClose,
     onError: (err) => applyServerErrors(form, err),
   });
   return (
@@ -176,6 +200,13 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
             )} />
             <TextareaField control={form.control} name="referralRequirements" label="Referral requirements" optional rows={2} maxLength={600} />
             <TextareaField control={form.control} name="applicationInstructions" label="How to apply" optional rows={2} maxLength={600} />
+            <TextField control={form.control} name="subcounties" label="Subcounties served" optional description="Separate with commas." />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <TextField control={form.control} name="contactPerson" label="Contact person" optional />
+              <TextField control={form.control} name="contactPhone" label="Contact phone" optional inputMode="tel" />
+              <TextField control={form.control} name="contactEmail" label="Contact email" optional type="email" />
+            </div>
+            {user.role === 'CBO' && <DocumentField purpose="SERVICE" value={documents} onChange={setDocuments} label="Service documents" />}
           </form>
         </Form>
         <DialogFooter>

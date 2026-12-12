@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { InterventionStatus, ReferralStatus, SupportRequestStatus, Urgency } from '@prisma/client';
 import { category, csv, district, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
+import { supportRequestFields } from './cbo.validators.js';
 
 const ngoIds = z
   .array(recordId('Invalid NGO id'))
@@ -10,16 +11,9 @@ const ngoIds = z
 
 export const createSupportRequestBody = z.object({
   reportId: recordId('Choose a verified report'),
-  title: z.string().trim().min(5, 'Give the request a short title').max(150),
-  description: z.string().trim().min(20, 'Describe the need in at least 20 characters').max(4000),
-  urgency: z.enum(Urgency),
-  requiredServices: z.array(z.string().trim().min(2).max(80)).min(1, 'List at least one required service').max(20),
-  // Default to the values on the verified report when omitted.
-  category: category.optional(),
-  district: district.optional(),
-  community: z.string().trim().min(2).max(120).optional(),
-  peopleAffected: z.coerce.number().int().min(1).max(100000).optional(),
-  responseWindowHours: z.coerce.number().int().min(1).max(720).optional(),
+  ...supportRequestFields,
+  // Optional: dispatch to these NGOs in the same transaction as the request is created.
+  ngoIds: z.array(recordId('Invalid NGO id')).max(20, 'Select at most 20 NGOs at once').optional(),
 });
 
 export const supportRequestListQuery = listQuery(['createdAt', 'updatedAt', 'urgency', 'status'], 'createdAt').extend({
@@ -36,11 +30,6 @@ export const supportRequestListQuery = listQuery(['createdAt', 'updatedAt', 'urg
 
 export const dispatchReferralsBody = z.object({ ngoIds });
 
-export const outcomeBody = z.object({
-  needAddressed: z.boolean(),
-  summary: z.string().trim().min(10, 'Summarise the outcome in at least 10 characters').max(4000),
-});
-
 export const informationReplyBody = z.object({
   message: z.string().trim().min(5, 'Write a reply').max(4000),
 });
@@ -55,6 +44,7 @@ export const eligibleNgoQuery = z.object({
   category: category.optional(),
   district: z.string().trim().max(80).optional(),
   service: z.string().trim().max(80).optional(),
+  eligibility: z.string().trim().max(100).optional(),
   availableOnly: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
 });
 
@@ -62,6 +52,7 @@ export const ngoDirectoryQuery = listQuery(['name', 'availableCapacity', 'create
   category: category.optional(),
   district: z.string().trim().max(80).optional(),
   search: z.string().trim().max(100).optional(),
+  eligibility: z.string().trim().max(100).optional(),
   availableOnly: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
 });
 
@@ -88,6 +79,7 @@ export const createInterventionBody = z.object({
   status: z.enum(InterventionStatus).default('NOT_STARTED'),
   progress: progress.default(0),
   startDate: z.coerce.date().optional(),
+  expectedCompletionDate: z.coerce.date().optional(),
 });
 
 export const updateInterventionBody = z.object({
@@ -98,7 +90,12 @@ export const updateInterventionBody = z.object({
   description: optionalText(4000),
   startDate: z.coerce.date().optional(),
   completionDate: z.coerce.date().optional(),
+  expectedCompletionDate: z.coerce.date().optional(),
   outcome: optionalText(4000),
+  challenges: optionalText(4000),
+  evidenceSummary: optionalText(4000),
+  // Files (purpose INTERVENTION_EVIDENCE) to add to the evidence already recorded.
+  evidenceFileIds: z.array(recordId('Invalid document id')).max(10).optional(),
 });
 
 export const interventionListQuery = listQuery(['createdAt', 'updatedAt', 'status', 'progress'], 'updatedAt').extend({

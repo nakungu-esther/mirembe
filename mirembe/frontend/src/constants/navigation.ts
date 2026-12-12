@@ -1,10 +1,10 @@
 import {
-  Activity, AlertTriangle, BarChart3, Bell, Building, Building2, CheckCircle2, ClipboardCheck, ClipboardList, FileBarChart, FileCheck2, FileSearch,
+  Activity, AlertTriangle, BarChart3, Bell, Building, Building2, CheckCircle2, ClipboardCheck, ClipboardList, FileBarChart, FileSearch,
   Gauge, HandHeart, Inbox, LayoutDashboard, Layers, LifeBuoy, ListChecks, MessageCircleQuestion, Network, PlusCircle, ScrollText, Send, Settings,
   ShieldCheck, Shapes, Stethoscope, TrendingUp, UserCog, Wrench, XCircle, Trophy, BadgeCheck, CalendarClock, CircleUser, MessageCircleHeart, MessageSquareText, Siren, Users,
-  type LucideIcon,
-} from 'lucide-react';
+  type LucideIcon, LineChart, FileText, Wallet, CalendarRange, UserCheck, UserX, Hourglass, Globe2 } from 'lucide-react';
 import type { OrgRole, ProviderRole, Role } from '@/types/api';
+import type { CboPermission } from '@/types/cbo';
 
 export interface NavItem {
   to: string;
@@ -12,6 +12,10 @@ export interface NavItem {
   icon: LucideIcon;
   /** Match the path exactly (for section roots). */
   end?: boolean;
+  /** Sub-pages shown nested under this item. */
+  children?: NavItem[];
+  /** CBO permission needed to see the item; the page and the API check it too. */
+  permission?: CboPermission;
 }
 export interface NavSection { title?: string; items: NavItem[] }
 
@@ -130,6 +134,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
         { to: '/admin/ngo-management', label: 'NGO management', icon: HandHeart },
         { to: '/admin/rehabilitation-centres', label: 'Rehabilitation centre management', icon: LifeBuoy },
         { to: '/admin/verification-monitoring', label: 'Verification monitoring', icon: ShieldCheck },
+        { to: '/admin/compliance', label: 'CBO compliance', icon: FileText },
         { to: '/admin/counsellor-credentials', label: 'Counsellor credentials', icon: BadgeCheck },
         { to: '/admin/service-categories', label: 'Service categories', icon: Shapes },
       ],
@@ -138,6 +143,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       title: 'Platform',
       items: [
         { to: '/admin/analytics', label: 'Analytics and reports', icon: BarChart3 },
+        { to: '/admin/statistics', label: 'Social statistics', icon: LineChart },
         { to: '/admin/audit-logs', label: 'Audit logs', icon: ScrollText },
         { to: '/admin/notifications', label: 'Notifications', icon: Bell },
         { to: '/admin/users', label: 'Users', icon: UserCog },
@@ -146,39 +152,70 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       ],
     },
   ],
+  // Detail pages (report, request, NGO, referral, intervention, outcome, member, service) open from
+  // their lists; the list's item stays highlighted while one is open.
   CBO: [
-    { items: [{ to: '/cbo/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
+    { title: 'Overview', items: [{ to: '/cbo/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
     {
-      title: 'Cases',
+      title: 'Community case management',
       items: [
         { to: '/cbo/assigned-reports', label: 'Assigned reports', icon: Inbox },
-        { to: '/cbo/case-verification', label: 'Case verification', icon: ClipboardCheck },
-        { to: '/cbo/verified-cases', label: 'Verified cases', icon: FileCheck2 },
-        { to: '/cbo/create-support-request', label: 'Create support request', icon: PlusCircle },
-        { to: '/cbo/support-requests', label: 'All support requests', icon: ListChecks },
-      ],
-    },
-    {
-      title: 'Coordination',
-      items: [
+        {
+          to: '/cbo/support-requests', label: 'Support requests', icon: ListChecks,
+          children: [{ to: '/cbo/create-support-request', label: 'Create support request', icon: PlusCircle, permission: 'CASES_MANAGE' }],
+        },
         { to: '/cbo/ngo-directory', label: 'NGO directory', icon: FileSearch },
-        { to: '/cbo/referral-tracking/new', label: 'Eligible NGO search', icon: Layers },
-        { to: '/cbo/referral-tracking', label: 'Referral tracking', icon: Send, end: true },
+        {
+          to: '/cbo/referral-tracking', label: 'Referral tracking', icon: Send,
+          children: [{ to: '/cbo/referral-tracking/new', label: 'Eligible NGO search', icon: Layers, permission: 'CASES_MANAGE' }],
+        },
         { to: '/cbo/interventions', label: 'Intervention tracking', icon: Activity },
         { to: '/cbo/case-outcomes', label: 'Case outcomes', icon: Trophy },
         { to: '/cbo/escalations', label: 'Escalations', icon: AlertTriangle },
       ],
     },
     {
-      title: 'Organisation',
+      title: 'Community intelligence',
       items: [
-        { to: '/cbo/services', label: 'My services', icon: Wrench },
-        { to: '/cbo/enquiries', label: 'Public enquiries', icon: MessageSquareText },
-        { to: '/cbo/reports', label: 'Reports', icon: FileBarChart },
-        { to: '/cbo/notifications', label: 'Notifications', icon: Bell },
+        { to: '/cbo/community-needs', label: 'Community needs & statistics', icon: Globe2 },
+        { to: '/cbo/needs-assessments', label: 'Local needs assessment', icon: ClipboardList },
+        { to: '/cbo/community-trends', label: 'Community trends', icon: TrendingUp },
+      ],
+    },
+    {
+      title: 'Organisation management',
+      items: [
+        { to: '/cbo/services', label: 'My services', icon: Wrench, children: [{ to: '/cbo/services/new', label: 'Add service', icon: PlusCircle, permission: 'SERVICES_MANAGE' }] },
+        {
+          to: '/cbo/membership', label: 'Membership', icon: Users, permission: 'MEMBERSHIP_VIEW',
+          children: [
+            { to: '/cbo/membership/pending', label: 'Pending', icon: Hourglass, permission: 'MEMBERSHIP_VIEW' },
+            { to: '/cbo/membership/approved', label: 'Approved', icon: UserCheck, permission: 'MEMBERSHIP_VIEW' },
+            { to: '/cbo/membership/declined', label: 'Declined', icon: UserX, permission: 'MEMBERSHIP_VIEW' },
+          ],
+        },
+        { to: '/cbo/organisation-users', label: 'Organisation users', icon: UserCog, permission: 'USERS_MANAGE' },
         { to: '/cbo/profile', label: 'Organisation profile', icon: Building },
         { to: '/cbo/verification', label: 'Verification', icon: ShieldCheck },
+        { to: '/cbo/enquiries', label: 'Public enquiries', icon: MessageSquareText },
+      ],
+    },
+    {
+      title: 'Reports and compliance',
+      items: [
+        { to: '/cbo/compliance/activity-reports', label: 'Activity reports', icon: FileText },
+        { to: '/cbo/compliance/financial-reports', label: 'Financial reports', icon: Wallet },
+        { to: '/cbo/compliance/work-plans', label: 'Work plans & budgets', icon: CalendarRange },
+        { to: '/cbo/compliance/annual-returns', label: 'Annual returns', icon: ScrollText },
+        { to: '/cbo/reports', label: 'Analytics', icon: FileBarChart },
+      ],
+    },
+    { title: 'Communication', items: [{ to: '/cbo/notifications', label: 'Notifications', icon: Bell }] },
+    {
+      title: 'Account',
+      items: [
         { to: '/cbo/settings', label: 'Settings', icon: Settings },
+        { to: '/cbo/my-profile', label: 'My profile', icon: CircleUser },
       ],
     },
   ],

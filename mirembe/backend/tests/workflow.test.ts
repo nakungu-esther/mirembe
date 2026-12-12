@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { api, bearer, createAdmin, createOrg, login, resetDb, supportRequestFor, validReport, verifiedCase } from './helpers.js';
+import { api, bearer, createAdmin, createOrg, login, outcomeBody, resetDb, supportRequestFor, validReport, verifiedCase } from './helpers.js';
 import { prisma } from '../src/lib/prisma.js';
 
 interface Ctx {
@@ -66,7 +66,7 @@ describe('Administrator review and assignment', () => {
   });
 });
 
-describe('CBO case verification', () => {
+describe('Report verification (administrators only)', () => {
   async function assigned() {
     const { body } = await api().post('/api/reports').send(validReport);
     const report = await prisma.publicReport.findUniqueOrThrow({ where: { referenceNumber: body.data.referenceNumber } });
@@ -75,36 +75,50 @@ describe('CBO case verification', () => {
     return report;
   }
 
-  it('records findings and history; only VERIFIED moves the report on', async () => {
+  it('has no CBO verification endpoint', async () => {
     const report = await assigned();
-    const base = { findings: 'Visited the household with the local leader.', verificationDate: new Date().toISOString() };
-    await api().post(`/api/cbo/reports/${report.id}/verify`).set(bearer(ctx.cbo.token)).send({ ...base, status: 'MORE_INFORMATION_REQUIRED' }).expect(201);
-    expect((await prisma.publicReport.findUniqueOrThrow({ where: { id: report.id } })).status).toBe('ASSIGNED');
+    await api()
+      .post(`/api/cbo/reports/${report.id}/verify`)
+      .set(bearer(ctx.cbo.token))
+      .send({ status: 'VERIFIED', findings: 'Visited the household with the local leader.', verificationDate: new Date().toISOString() })
+      .expect(404);
+    await api().patch(`/api/admin/reports/${report.id}/verify`).set(bearer(ctx.cbo.token)).send({ notes: 'CBO trying the admin route.' }).expect(403);
+    expect((await prisma.publicReport.findUniqueOrThrow({ where: { id: report.id } })).verifiedAt).toBeNull();
+  });
 
-    await api().post(`/api/cbo/reports/${report.id}/verify`).set(bearer(ctx.cbo.token)).send({ ...base, status: 'VERIFIED', followUpNotes: 'Needs food urgently' }).expect(201);
-    expect((await prisma.publicReport.findUniqueOrThrow({ where: { id: report.id } })).status).toBe('VERIFIED');
-    expect(await prisma.caseVerification.count({ where: { reportId: report.id } })).toBe(2);
+  it('blocks support requests until an administrator verifies, then allows one', async () => {
+    const report = await assigned();
+    const body = { reportId: report.id, title: 'Emergency food support', description: 'Two-week food parcel for a family of five people.', urgency: 'HIGH', requiredServices: ['food'] };
+    await api().post('/api/cbo/support-requests').set(bearer(ctx.cbo.token)).send(body).expect(409);
+    const ready = await api().get('/api/cbo/reports?ready=false').set(bearer(ctx.cbo.token)).expect(200);
+    expect(ready.body.data.map((r: { id: string }) => r.id)).toContain(report.id);
+
+    await api().patch(`/api/admin/reports/${report.id}/verify`).set(bearer(ctx.adminToken)).send({ notes: 'short' }).expect(400);
+    await api().patch(`/api/admin/reports/${report.id}/verify`).set(bearer(ctx.adminToken)).send({ notes: 'Confirmed by phone with the local leader.' }).expect(200);
+    await api().patch(`/api/admin/reports/${report.id}/verify`).set(bearer(ctx.adminToken)).send({ notes: 'Confirmed by phone with the local leader.' }).expect(409);
+    const detail = await api().get(`/api/cbo/reports/${report.id}`).set(bearer(ctx.cbo.token)).expect(200);
+    expect(detail.body.data.readyForRequest).toBe(true);
+    expect(detail.body.data.verifiedBy).toBeUndefined();
+    expect(detail.body.data.history.map((h: { label: string }) => h.label)).toContain('Verified by the administrator');
+    const notes = await prisma.notification.findMany({ where: { user: { organizationId: ctx.cbo.org.id }, type: 'REPORT_VERIFIED' } });
+    expect(notes).toHaveLength(1);
+
+    await api().post('/api/cbo/support-requests').set(bearer(ctx.cbo.token)).send(body).expect(201);
+  });
+
+  it('can verify while assigning', async () => {
+    const { body } = await api().post('/api/reports').send(validReport);
+    const report = await prisma.publicReport.findUniqueOrThrow({ where: { referenceNumber: body.data.referenceNumber } });
+    await api().patch(`/api/admin/reports/${report.id}/review`).set(bearer(ctx.adminToken)).send({ action: 'START_REVIEW' });
+    await api().patch(`/api/admin/reports/${report.id}/assign`).set(bearer(ctx.adminToken)).send({ cboId: ctx.cbo.org.id, verificationNotes: 'Seen by the parish chief this morning.' }).expect(200);
+    expect((await prisma.publicReport.findUniqueOrThrow({ where: { id: report.id } })).verifiedAt).not.toBeNull();
   });
 
   it('hides reports assigned to another CBO', async () => {
     const report = await assigned();
     await api().get(`/api/cbo/reports/${report.id}`).set(bearer(ctx.otherCbo.token)).expect(404);
-    await api()
-      .post(`/api/cbo/reports/${report.id}/verify`)
-      .set(bearer(ctx.otherCbo.token))
-      .send({ status: 'VERIFIED', findings: 'Trying to verify a case that is not ours.', verificationDate: new Date().toISOString() })
-      .expect(404);
     const list = await api().get('/api/cbo/reports').set(bearer(ctx.otherCbo.token)).expect(200);
     expect(list.body.meta.total).toBe(0);
-  });
-
-  it('rejects a verification date in the future', async () => {
-    const report = await assigned();
-    await api()
-      .post(`/api/cbo/reports/${report.id}/verify`)
-      .set(bearer(ctx.cbo.token))
-      .send({ status: 'VERIFIED', findings: 'Visited the household today.', verificationDate: new Date(Date.now() + 86400_000).toISOString() })
-      .expect(400);
   });
 });
 
@@ -251,7 +265,7 @@ describe('Interventions and outcome confirmation', () => {
     await api().patch(`/api/ngo/interventions/${interventionId}`).set(bearer(ngo.token)).send({ note: 'First parcel delivered', progress: 60 }).expect(200);
 
     // Not resolvable yet: nothing is completed.
-    await api().patch(`/api/cbo/support-requests/${req.id}/outcome`).set(bearer(ctx.cbo.token)).send({ needAddressed: true, summary: 'Family received food support.' }).expect(409);
+    await api().post(`/api/cbo/support-requests/${req.id}/outcomes`).set(bearer(ctx.cbo.token)).send(outcomeBody('SUCCESSFULLY_SUPPORTED')).expect(409);
 
     // Completing needs an outcome; completion forces progress to 100.
     await api().patch(`/api/ngo/interventions/${interventionId}`).set(bearer(ngo.token)).send({ note: 'Done', status: 'COMPLETED' }).expect(400);
@@ -268,12 +282,8 @@ describe('Interventions and outcome confirmation', () => {
     expect((await prisma.supportRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe('IN_PROGRESS');
     await api().patch(`/api/ngo/interventions/${interventionId}`).set(bearer(ngo.token)).send({ note: 'Reopen?', progress: 50 }).expect(409);
 
-    const resolved = await api()
-      .patch(`/api/cbo/support-requests/${req.id}/outcome`)
-      .set(bearer(ctx.cbo.token))
-      .send({ needAddressed: true, summary: 'Home visit confirmed the family has food.' })
-      .expect(200);
-    expect(resolved.body.data.status).toBe('RESOLVED');
+    await api().post(`/api/cbo/support-requests/${req.id}/outcomes`).set(bearer(ctx.cbo.token)).send(outcomeBody('SUCCESSFULLY_SUPPORTED', { interventionId })).expect(201);
+    expect((await prisma.supportRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe('RESOLVED');
 
     const track = await api().get(`/api/reports/track/${report.referenceNumber}`).expect(200);
     expect(track.body.data.stage).toBe('Support delivered');

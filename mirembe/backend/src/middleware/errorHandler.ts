@@ -56,6 +56,11 @@ export function errorHandler(err: unknown, req: Request, res: Response<ErrorBody
       return;
     }
   }
+  // body-parser: request body over the route's limit (uploads: 10 MB; JSON: 100 kB).
+  if (typeof err === 'object' && err !== null && (err as { type?: string }).type === 'entity.too.large') {
+    res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'This file is too large. Files can be at most 10 MB.' } });
+    return;
+  }
   if (err instanceof SyntaxError && 'body' in err) {
     res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'Request body is not valid JSON' } });
     return;

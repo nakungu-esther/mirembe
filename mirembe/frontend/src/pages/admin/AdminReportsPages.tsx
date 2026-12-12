@@ -103,7 +103,14 @@ export function AdminReportDetailPage() {
   const q = useQuery({ queryKey: [...adminKeys.reports, id], queryFn: () => adminService.getReport(id) });
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [notes, setNotes] = useState('');
   const invalidate = [adminKeys.reports, adminKeys.dashboard];
+  const verify = useActionMutation({
+    mutationFn: () => adminService.verifyReport(id, notes),
+    success: 'Report verified', successDescription: 'The assigned CBO can now create a support request from it.',
+    invalidate, onSuccess: () => { setVerifying(false); setNotes(''); },
+  });
 
   const startReview = useActionMutation({ mutationFn: () => adminService.reviewReport(id, { action: 'START_REVIEW' }), success: 'Report is now under review', invalidate });
   const reject = useActionMutation({
@@ -115,6 +122,8 @@ export function AdminReportDetailPage() {
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Report not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const r = q.data;
   const canReject = r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW';
+  // Only administrators verify reports; CBOs act on verified reports.
+  const canVerify = !r.verifiedAt && (r.status === 'UNDER_REVIEW' || r.status === 'ASSIGNED');
 
   return (
     <>
@@ -129,6 +138,7 @@ export function AdminReportDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {canReject && <Button variant="destructive-outline" onClick={() => setRejecting(true)}><Ban /> Reject</Button>}
+          {canVerify && <Button variant="outline" onClick={() => setVerifying(true)}><CheckCircle2 /> Verify report</Button>}
           {r.status === 'SUBMITTED' && <Button onClick={() => startReview.mutate()} disabled={startReview.isPending}>{startReview.isPending ? <Loader2 className="animate-spin" /> : <Eye />} Start review</Button>}
         </div>
       </header>
@@ -148,8 +158,14 @@ export function AdminReportDetailPage() {
             <SectionCard title="Rejected"><Note tone="danger" label={`By ${r.reviewedBy?.fullName ?? 'an administrator'} · ${formatDate(r.reviewedAt)}`}>{r.rejectionReason}</Note></SectionCard>
           )}
 
+          <SectionCard title="Verification" description="Administrators verify reports before a CBO can request support for them.">
+            {r.verifiedAt
+              ? <Note tone="success" label={`By ${r.verifiedBy?.fullName ?? 'an administrator'} · ${formatDate(r.verifiedAt)}`}>{r.verificationNotes}</Note>
+              : <p className="text-sm text-ink-muted">Not verified yet.{r.status === 'SUBMITTED' && ' Start the review first.'}</p>}
+          </SectionCard>
+
           {r.verifications.length > 0 && (
-            <SectionCard title="Case verification" description="Recorded by the CBO after visiting">
+            <SectionCard title="Earlier field verifications" description="Recorded by the CBO before verification moved to administrators. Kept as history.">
               <ol className="space-y-4">
                 {r.verifications.map((v) => (
                   <li key={v.id} className="rounded-xl border border-mist-200 p-4">
@@ -193,6 +209,15 @@ export function AdminReportDetailPage() {
           </SectionCard>
         </div>
       </div>
+
+      <ConfirmDialog open={verifying} onOpenChange={setVerifying} pending={verify.isPending} confirmDisabled={notes.trim().length < 10}
+        title="Verify this report?" description="Record how you confirmed the report is genuine. The assigned CBO sees these notes." confirmLabel="Verify report" onConfirm={() => verify.mutate()}>
+        <div className="space-y-2">
+          <Label htmlFor="verify-notes">Verification notes</Label>
+          <Textarea id="verify-notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
+          <p className="text-xs text-ink-subtle">At least 10 characters.</p>
+        </div>
+      </ConfirmDialog>
 
       <ConfirmDialog open={rejecting} onOpenChange={setRejecting} tone="destructive" pending={reject.isPending} confirmDisabled={reason.trim().length < 5}
         title="Reject this report?" description="The reporter will see that the report was closed. Give the reason for your records." confirmLabel="Reject report" onConfirm={() => reject.mutate()}>

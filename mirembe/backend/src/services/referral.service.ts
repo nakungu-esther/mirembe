@@ -17,6 +17,7 @@ import type { adminReferralListQuery, referralListQuery } from '../validators/su
 const ngoRequestSelect = {
   id: true, referenceNumber: true, title: true, description: true, category: true, district: true, community: true,
   peopleAffected: true, urgency: true, requiredServices: true, status: true, responseDeadline: true, createdAt: true,
+  subcounty: true, expectedAssistanceDate: true, additionalInformation: true, documentIds: true,
   cbo: { select: { id: true, name: true, email: true, phone: true, district: true } },
 } satisfies Prisma.SupportRequestSelect;
 

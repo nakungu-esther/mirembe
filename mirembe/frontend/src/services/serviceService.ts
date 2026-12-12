@@ -14,7 +14,13 @@ export interface ServiceInput {
   availableCapacity?: number | null;
   referralRequirements?: string;
   applicationInstructions?: string;
+  subcounties?: string[];
+  contactPerson?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  documentIds?: string[];
   isActive?: boolean;
+  isPubliclyListed?: boolean;
 }
 
 export const serviceService = {

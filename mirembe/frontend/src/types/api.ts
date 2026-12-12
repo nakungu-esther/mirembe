@@ -63,6 +63,10 @@ export interface CurrentUser {
   lastLoginAt: ISODate | null;
   createdAt: ISODate;
   organization: { id: string; name: string; type: OrganizationType; verificationStatus: OrganizationVerificationStatus; district: string } | null;
+  /** CBO staff: job within the organisation (null: the organisation's original account, full access). */
+  staffRole?: import('./cbo').CboStaffRole | null;
+  /** CBO staff: what the API allows them to do. Empty for other roles. */
+  permissions?: import('./cbo').CboPermission[];
 }
 export interface LoginResponse { accessToken: string; expiresIn: number; user: CurrentUser }
 export interface RefreshResponse { accessToken: string; expiresIn: number }
@@ -82,6 +86,12 @@ export interface Service {
   availableCapacity: number | null;
   referralRequirements: string | null;
   applicationInstructions: string | null;
+  subcounties?: string[];
+  contactPerson?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  documentIds?: string[];
+  isPubliclyListed?: boolean;
   isActive: boolean;
   createdAt: ISODate;
   updatedAt: ISODate;
@@ -117,6 +127,10 @@ export interface Organization {
   verificationExpiresAt?: ISODate | null;
   verificationMethod?: string | null;
   contactPerson?: string | null;
+  subcounty?: string | null;
+  parish?: string | null;
+  governanceStructure?: string | null;
+  leadership?: { name: string; position: string; phone?: string; email?: string }[] | null;
   verificationStatus: OrganizationVerificationStatus;
   verificationNote?: string | null;
   rejectionReason?: string | null;
@@ -195,7 +209,10 @@ export interface NgoSummary {
   description: string | null;
   email: string;
   phone: string | null;
-  services: Pick<Service, 'id' | 'name' | 'category' | 'eligibility'>[];
+  availability?: ServiceAvailability;
+  requiresReferral?: boolean;
+  howToRequestSupport?: string | null;
+  services: (Pick<Service, 'id' | 'name' | 'category' | 'eligibility'> & Partial<Pick<Service, 'referralRequirements' | 'availability' | 'availableCapacity' | 'districtsServed' | 'assistanceType'>>)[];
 }
 
 export interface EligibleNgo extends NgoSummary {
@@ -218,6 +235,8 @@ export interface ReportListItem {
   createdAt: ISODate;
   updatedAt: ISODate;
   assignedAt: ISODate | null;
+  /** Set when an administrator verified the report. */
+  verifiedAt?: ISODate | null;
   assignedCbo: Ref | null;
 }
 
@@ -245,6 +264,12 @@ export interface ReportDetail extends ReportListItem {
   assignedBy: PersonRef | null;
   verifications: CaseVerification[];
   supportRequest: { id: string; referenceNumber: string; status: SupportRequestStatus; title: string } | null;
+  verificationNotes?: string | null;
+  verifiedBy?: PersonRef | null;
+  /** CBO view only: verified by an administrator and not yet turned into a support request. */
+  readyForRequest?: boolean;
+  /** CBO view only: what happened to the report, without who did it. */
+  history?: { id: string; label: string; at: ISODate }[];
 }
 
 export interface SubmitReportResponse { referenceNumber: string; status: ReportStatus; submittedAt: ISODate }
@@ -281,6 +306,12 @@ export interface Intervention {
   startDate: ISODate | null;
   completionDate: ISODate | null;
   outcome: string | null;
+  expectedCompletionDate?: ISODate | null;
+  challenges?: string | null;
+  evidenceSummary?: string | null;
+  evidenceFileIds?: string[];
+  updateRequestedAt?: ISODate | null;
+  updateRequestNote?: string | null;
   createdAt: ISODate;
   updatedAt: ISODate;
   updates?: InterventionUpdate[];
@@ -296,6 +327,8 @@ export interface Referral {
   informationReply: string | null;
   responseNote: string | null;
   respondedAt: ISODate | null;
+  cancellationReason?: string | null;
+  cancelledAt?: ISODate | null;
   createdAt: ISODate;
   updatedAt: ISODate;
   ngo?: Ref & { district?: string; email?: string; phone?: string | null };
@@ -320,10 +353,14 @@ export interface SupportRequest {
   category: SupportCategory;
   description: string;
   district: string;
+  subcounty?: string | null;
   community: string;
   peopleAffected: number;
   urgency: Urgency;
   requiredServices: string[];
+  expectedAssistanceDate?: ISODate | null;
+  additionalInformation?: string | null;
+  documentIds?: string[];
   status: SupportRequestStatus;
   responseWindowHours: number;
   responseDeadline: ISODate | null;
@@ -356,9 +393,14 @@ export interface SupportRequestDetail extends SupportRequest {
     createdAt: ISODate;
     reporterName: string | null;
     reporterContact: string | null;
+    verifiedAt?: ISODate | null;
+    verificationNotes?: string | null;
     verifications: Pick<CaseVerification, 'status' | 'findings' | 'verificationDate'>[];
   };
   referrals: (Referral & { ngo: Ref & { district: string; email: string; phone: string | null }; intervention: Intervention | null })[];
+  outcomes?: import('./cbo').CaseOutcome[];
+  escalationHistory?: import('./cbo').EscalationNote[];
+  files?: import('./cbo').StoredFile[];
 }
 
 export interface UnresolvedRequest extends SupportRequest {
@@ -382,6 +424,10 @@ export interface NgoRequestView {
   status: SupportRequestStatus;
   responseDeadline: ISODate | null;
   createdAt: ISODate;
+  subcounty?: string | null;
+  expectedAssistanceDate?: ISODate | null;
+  additionalInformation?: string | null;
+  documentIds?: string[];
   cbo: Ref & { email: string; phone: string | null; district: string };
 }
 
@@ -474,12 +520,19 @@ export interface AdminDashboard {
 
 export interface CboDashboard {
   stats: {
-    assignedReports: number; pendingVerification: number; verifiedCases: number; activeRequests: number;
-    totalReferrals: number; acceptedReferrals: number; declinedReferrals: number; pendingResponses: number;
-    interventionsInProgress: number; completedCases: number; unresolvedRequests: number;
+    assignedReports: number; awaitingVerification: number; readyForRequest: number; openCases: number; supportRequests: number;
+    pendingNgoResponses: number; acceptedReferrals: number; declinedReferrals: number; activeInterventions: number; completedOutcomes: number;
+    unresolvedEscalations: number;
+    /** null when the user may not see membership records. */
+    pendingMembership: number | null;
+    overdueActions: number;
   };
   unresolved: Pick<SupportRequest, 'id' | 'referenceNumber' | 'title' | 'status' | 'unresolvedReason' | 'unresolvedAt' | 'community' | 'district'>[];
+  recentActivity: { id: string; action: string; entityType: string; entityId: string | null; createdAt: ISODate; actor: { fullName: string } | null }[];
   recentUpdates: Notification[];
+  outstandingResponses: { id: string; status: ReferralStatus; createdAt: ISODate; ngo: { name: string }; supportRequest: { id: string; referenceNumber: string; responseDeadline: ISODate | null } }[];
+  pendingFollowUps: { id: string; followUpDate: ISODate | null; status: import('./cbo').CaseOutcomeStatus; supportRequest: { id: string; referenceNumber: string; title: string } }[];
+  overdue: { responses: number; interventions: { id: string; expectedCompletionDate: ISODate | null; ngo: { name: string }; referral: { supportRequest: { referenceNumber: string } } }[]; followUps: number };
   requestsByStatus: CountByKey<SupportRequestStatus>[];
 }
 

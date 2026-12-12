@@ -24,6 +24,7 @@ export const adminService = {
 
   listReports: async (f?: ReportFilters) => paged(await api.get<Paged<ReportListItem>>('/admin/reports', { params: cleanParams(f) })),
   getReport: async (id: string) => data(await api.get<ApiData<ReportDetail>>(`/admin/reports/${id}`)),
+  verifyReport: async (id: string, notes: string) => data(await api.patch<ApiData<ReportDetail>>(`/admin/reports/${id}/verify`, { notes })),
   reviewReport: async (id: string, body: ReviewAction) => data(await api.patch<ApiData<ReportDetail>>(`/admin/reports/${id}/review`, body)),
   assignReport: async (id: string, cboId: string, notes?: string) =>
     data(await api.patch<ApiData<ReportDetail>>(`/admin/reports/${id}/assign`, { cboId, notes })),

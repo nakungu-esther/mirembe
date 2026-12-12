@@ -29,6 +29,8 @@ import type { OrgRole } from '@/types/api';
 import { organizationService } from '@/services/organizationService';
 import type { Analytics, CountByKey } from '@/types/api';
 import { formatDate, formatNumber } from '@/utils/format';
+import { useCan } from '@/components/cbo/CboParts';
+import { CboProfileSections } from '@/pages/cbo/CboOrganisationPages';
 
 // ---------------------------------------------------------------- Analytics
 
@@ -147,6 +149,7 @@ export const orgKeys = { mine: ['organization', 'me'] as const };
 
 export function OrganizationProfilePage() {
   const { reload } = useAuth();
+  const can = useCan();
   const q = useQuery({ queryKey: orgKeys.mine, queryFn: organizationService.mine });
   const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema) });
   const org = q.data;
@@ -174,6 +177,8 @@ export function OrganizationProfilePage() {
   const role = org.type as OrgRole;
   const provider = isProviderRole(role);
   const paths = ORG_PATHS[role];
+  // CBO colleagues need the profile permission to edit; the API enforces the same rule.
+  const editable = role !== 'CBO' || can('PROFILE_MANAGE');
 
   return (
     <>
@@ -182,6 +187,7 @@ export function OrganizationProfilePage() {
         <SectionCard title="Organisation details">
           <Form {...form}>
             <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-5">
+              <fieldset disabled={!editable} className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <TextField control={form.control} name="email" label="Email" type="email" />
                 <TextField control={form.control} name="phone" label="Phone" optional />
@@ -198,9 +204,10 @@ export function OrganizationProfilePage() {
               {provider && (
                 <TextareaField control={form.control} name="eligibilityCriteria" label="Who you can support" optional rows={3} maxLength={2000} description="Eligibility criteria CBOs see before referring a case." />
               )}
-              <div className="flex justify-end border-t border-mist-200 pt-5">
+              </fieldset>
+              {editable && <div className="flex justify-end border-t border-mist-200 pt-5">
                 <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>{save.isPending && <Loader2 className="animate-spin" />} Save changes</Button>
-              </div>
+              </div>}
             </form>
           </Form>
         </SectionCard>
@@ -238,6 +245,7 @@ export function OrganizationProfilePage() {
           )}
         </div>
       </div>
+      {role === 'CBO' && <CboProfileSections org={org} />}
     </>
   );
 }

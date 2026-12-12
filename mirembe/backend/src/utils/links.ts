@@ -10,6 +10,14 @@ export const links = {
   adminSupportRequest: (id: string) => `/admin/support-requests/${id}`,
   cboReport: (id: string) => `/cbo/assigned-reports/${id}`,
   cboSupportRequest: (id: string) => `/cbo/support-requests/${id}`,
+  cboReferral: (id: string) => `/cbo/referral-tracking/${id}`,
+  cboIntervention: (id: string) => `/cbo/interventions/${id}`,
+  cboEscalations: '/cbo/escalations',
+  cboMembership: (id: string) => `/cbo/membership/${id}`,
+  cboCompliance: (id: string) => `/cbo/compliance/${id}`,
+  adminCompliance: (id: string) => `/admin/compliance/${id}`,
+  providerIntervention: (type: OrganizationType, id: string) =>
+    type === 'REHABILITATION_CENTRE' ? `/rehabilitation/recovery-programmes/${id}` : `/ngo/interventions/${id}`,
   /** Referral inbox of the receiving organisation (NGO or rehabilitation centre). */
   referral: (type: OrganizationType, id?: string) =>
     type === 'REHABILITATION_CENTRE' ? `/rehabilitation/referrals${id ? `/${id}` : ''}` : `/ngo/incoming-referrals${id ? `/${id}` : ''}`,

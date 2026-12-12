@@ -12,6 +12,12 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DetailList } from '@/components/common/DetailList';
+import { DocumentField, FileList, History, useCan } from '@/components/cbo/CboParts';
+import { ESCALATION_NOTE_KIND, OUTCOME_STATUS } from '@/constants/cbo';
+import type { CaseOutcomeStatus, StoredFile } from '@/types/cbo';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -22,7 +28,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
 import { TableToolbar } from '@/components/tables/TableToolbar';
-import { SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
+import { DistrictField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
 import {
   RefLink, ReferralBoard, ReferralTally, RequestDetails, RequestHeader, RequestTimeline, UnresolvedBanner,
 } from '@/components/requests/RequestParts';
@@ -35,7 +41,7 @@ import { cboReferralService, cboService } from '@/services/cboService';
 import { ApiError } from '@/services/api';
 import { cn } from '@/lib/utils';
 import type { SupportCategory, SupportRequestDetail, SupportRequestListItem, SupportRequestStatus, Urgency } from '@/types/api';
-import { formatRelative } from '@/utils/format';
+import { formatDate, formatDateTime, formatNumber, formatRelative } from '@/utils/format';
 import { cboKeys } from './CboCasesPages';
 
 const ACTIVE: SupportRequestStatus[] = ['OPEN', 'DISPATCHED', 'PARTIALLY_ACCEPTED', 'ACCEPTED', 'IN_PROGRESS', 'UNRESOLVED', 'ESCALATED'];
@@ -78,19 +84,30 @@ const requestSchema = z.object({
   category: z.string().min(1),
   requiredServices: z.array(z.string()).min(1, 'List at least one service needed').max(20),
   responseWindowHours: z.string().trim().regex(/^\d*$/, 'Whole hours').refine((v) => v === '' || (Number(v) >= 1 && Number(v) <= 720), 'Between 1 and 720 hours'),
+  district: z.string().trim().min(2, 'District is required').max(80),
+  subcounty: z.string().trim().max(80),
+  community: z.string().trim().min(2, 'Community is required').max(120),
+  peopleAffected: z.string().trim().regex(/^\d+$/, 'Enter a whole number').refine((v) => Number(v) >= 1 && Number(v) <= 100000, 'Between 1 and 100,000'),
+  expectedAssistanceDate: z.string(),
+  additionalInformation: z.string().trim().max(4000),
 });
 type RequestValues = z.infer<typeof requestSchema>;
 
 export function CboNewSupportRequestPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  // Reports the administrator has verified and that have no support request yet.
   const verified = useQuery({
     queryKey: [...cboKeys.reports, 'verified-for-request'],
-    queryFn: () => cboService.listReports({ status: 'VERIFIED', pageSize: 100, sortBy: 'updatedAt', sortOrder: 'desc' }),
+    queryFn: () => cboService.listReports({ ready: true, status: ['ASSIGNED', 'VERIFIED'], pageSize: 100, sortBy: 'updatedAt', sortOrder: 'desc' }),
   });
+  const [documents, setDocuments] = useState<StoredFile[]>([]);
   const form = useForm<RequestValues>({
     resolver: zodResolver(requestSchema),
-    defaultValues: { reportId: params.get('report') ?? '', title: '', description: '', urgency: undefined, category: '', requiredServices: [], responseWindowHours: '' },
+    defaultValues: {
+      reportId: params.get('report') ?? '', title: '', description: '', urgency: undefined, category: '', requiredServices: [], responseWindowHours: '',
+      district: '', subcounty: '', community: '', peopleAffected: '', expectedAssistanceDate: '', additionalInformation: '',
+    },
   });
   const reportId = form.watch('reportId');
   const report = useQuery({ queryKey: [...cboKeys.reports, reportId], queryFn: () => cboService.getReport(reportId), enabled: !!reportId });
@@ -100,7 +117,10 @@ export function CboNewSupportRequestPage() {
     const r = report.data;
     if (!r) return;
     form.setValue('category', r.category);
-    if (!form.getValues('description')) form.setValue('description', r.verifications[0]?.findings ?? r.description);
+    if (!form.getValues('district')) form.setValue('district', r.district);
+    if (!form.getValues('community')) form.setValue('community', r.community);
+    if (!form.getValues('peopleAffected')) form.setValue('peopleAffected', String(r.peopleAffected));
+    if (!form.getValues('description')) form.setValue('description', r.description);
     if (!form.getValues('title')) form.setValue('title', `${categoryLabel(r.category)} support in ${r.community}`);
   }, [report.data, form]);
 
@@ -108,6 +128,9 @@ export function CboNewSupportRequestPage() {
     mutationFn: (v: RequestValues) => cboService.createSupportRequest({
       reportId: v.reportId, title: v.title, description: v.description, urgency: v.urgency as Urgency, requiredServices: v.requiredServices,
       category: v.category as SupportCategory, responseWindowHours: v.responseWindowHours ? Number(v.responseWindowHours) : undefined,
+      district: v.district, subcounty: v.subcounty || undefined, community: v.community, peopleAffected: Number(v.peopleAffected),
+      expectedAssistanceDate: v.expectedAssistanceDate || undefined, additionalInformation: v.additionalInformation || undefined,
+      documentIds: documents.map((d) => d.id),
     }),
     success: (r) => `${r.referenceNumber} created`,
     successDescription: 'Now choose the NGOs to send it to.',
@@ -120,18 +143,24 @@ export function CboNewSupportRequestPage() {
 
   return (
     <>
-      <PageHeader title="New support request" description="Describe what the verified case needs. Next, you will choose the NGOs to ask." />
+      <PageHeader title="New support request" description="Describe what the verified report needs. Next, you will choose the NGOs to ask, review the request, and send it." />
       {verified.isLoading ? <PageSkeleton /> : verified.error ? <SectionCard><ErrorState error={verified.error} onRetry={() => void verified.refetch()} /></SectionCard> : options.length === 0 && !reportId ? (
-        <SectionCard><EmptyState icon={ClipboardCheck} title="No verified cases waiting" description="Verify an assigned report first. Each verified case can become one support request."
-          action={<Button asChild variant="outline"><Link to="/cbo/assigned-reports?status=ASSIGNED">Cases to verify</Link></Button>} /></SectionCard>
+        <SectionCard><EmptyState icon={ClipboardCheck} title="No verified reports waiting" description="Support requests are created from reports the administrator has verified. Each verified report can become one support request."
+          action={<Button asChild variant="outline"><Link to="/cbo/assigned-reports">Assigned reports</Link></Button>} /></SectionCard>
       ) : (
         <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
           <SectionCard>
             <Form {...form}>
               <form onSubmit={form.handleSubmit((v) => create.mutate(v))} noValidate className="space-y-5">
-                <SelectField control={form.control} name="reportId" label="Verified case" options={options} placeholder="Choose a verified case" />
+                <SelectField control={form.control} name="reportId" label="Assigned report" options={options} placeholder="Choose a verified report" />
                 <TextField control={form.control} name="title" label="Title" placeholder="e.g. Food and school support for a child-headed household" />
-                <TextareaField control={form.control} name="description" label="What is needed" rows={6} maxLength={4000} description="NGOs see this. Do not include the reporter’s name or phone number." />
+                <TextareaField control={form.control} name="description" label="Problem description" rows={6} maxLength={4000} description="NGOs see this. Do not include the reporter’s name or phone number." />
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <DistrictField control={form.control} name="district" label="District" />
+                  <TextField control={form.control} name="subcounty" label="Subcounty" optional />
+                  <TextField control={form.control} name="community" label="Community" />
+                  <TextField control={form.control} name="peopleAffected" label="People affected" inputMode="numeric" />
+                </div>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <SelectField control={form.control} name="category" label="Main category" options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
                   <FormField control={form.control} name="urgency" render={({ field }) => (
@@ -159,7 +188,12 @@ export function CboNewSupportRequestPage() {
                     <FormMessage />
                   </FormItem>
                 )} />
-                <TextField control={form.control} name="responseWindowHours" label="Response window (hours)" optional inputMode="numeric" className="sm:w-64" description="Leave empty to use the platform default." />
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <TextField control={form.control} name="expectedAssistanceDate" label="Expected assistance date" type="date" optional />
+                  <TextField control={form.control} name="responseWindowHours" label="Response window (hours)" optional inputMode="numeric" description="Leave empty to use the platform default." />
+                </div>
+                <TextareaField control={form.control} name="additionalInformation" label="Additional information" optional rows={3} maxLength={4000} />
+                <DocumentField purpose="SUPPORT_REQUEST" value={documents} onChange={setDocuments} description="PDF, JPG, PNG or DOCX, up to 10 MB each. NGOs you refer this request to can open them." />
                 <div className="flex justify-end gap-2 border-t border-mist-200 pt-5">
                   <Button type="button" variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
                   <Button type="submit" disabled={create.isPending}>{create.isPending ? <Loader2 className="animate-spin" /> : null} Create and choose NGOs <ArrowRight /></Button>
@@ -167,13 +201,13 @@ export function CboNewSupportRequestPage() {
               </form>
             </Form>
           </SectionCard>
-          <SectionCard title="The case">
-            {!reportId ? <p className="text-sm text-ink-muted">Choose a verified case to see its details.</p> : report.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-mist-100" /> : report.data ? (
+          <SectionCard title="The report">
+            {!reportId ? <p className="text-sm text-ink-muted">Choose a verified report to see its details.</p> : report.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-mist-100" /> : report.data ? (
               <div className="space-y-3 text-sm">
                 <CategoryTag category={report.data.category} />
                 <p className="text-ink-muted">{report.data.community}, {report.data.district} · {report.data.peopleAffected} affected</p>
                 <p className="whitespace-pre-line text-ink">{report.data.description}</p>
-                {report.data.verifications[0] && <p className="rounded-lg bg-brand-50 p-3 text-ink ring-1 ring-brand-100"><span className="block text-[11px] font-semibold tracking-wide text-brand-700 uppercase">Your verification</span>{report.data.verifications[0].findings}</p>}
+                {report.data.verificationNotes && <p className="rounded-lg bg-brand-50 p-3 text-ink ring-1 ring-brand-100"><span className="block text-[11px] font-semibold tracking-wide text-brand-700 uppercase">Administrator verification</span>{report.data.verificationNotes}</p>}
               </div>
             ) : <ErrorState error={report.error} />}
           </SectionCard>
@@ -210,22 +244,27 @@ export function TagsInput({ value, onChange, placeholder }: { value: string[]; o
 // ---------------------------------------------------------------- Request detail (CBO)
 export function CboSupportRequestPage() {
   const { id = '' } = useParams();
+  const can = useCan();
   const q = useQuery({ queryKey: [...cboKeys.requests, id], queryFn: () => cboService.getSupportRequest(id) });
   const [replyTo, setReplyTo] = useState<SupportRequestDetail['referrals'][number] | null>(null);
+  const [cancel, setCancel] = useState<SupportRequestDetail['referrals'][number] | null>(null);
   const [outcome, setOutcome] = useState(false);
+  const [note, setNote] = useState<'FOLLOW_UP' | 'ALTERNATIVE_PROVIDER_REQUEST' | null>(null);
 
   if (q.isLoading) return <PageSkeleton />;
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Support request not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const r = q.data;
   const closed = r.status === 'RESOLVED' || r.status === 'CLOSED';
-  const anyCompleted = r.referrals.some((x) => x.intervention?.status === 'COMPLETED');
-  const addNgos = !closed && <Button asChild variant="outline"><Link to={`/cbo/referral-tracking/new?request=${r.id}`}><Layers /> {r.referrals.length ? 'Send to more NGOs' : 'Choose NGOs'}</Link></Button>;
+  const manage = can('CASES_MANAGE') && !closed;
+  const addNgos = manage && <Button asChild variant="outline"><Link to={`/cbo/referral-tracking/new?request=${r.id}`}><Layers /> {r.referrals.length ? 'Send to more NGOs' : 'Choose NGOs'}</Link></Button>;
+  const fileById = new Map((r.files ?? []).map((f) => [f.id, f]));
+  const files = (ids: string[] | undefined) => (ids ?? []).flatMap((i) => (fileById.has(i) ? [fileById.get(i)!] : []));
 
   return (
     <>
-      <RequestHeader request={r} actions={<>{addNgos}{!closed && r.referrals.some((x) => x.intervention) && <Button onClick={() => setOutcome(true)}><CheckCircle2 /> Confirm outcome</Button>}</>} />
-      <UnresolvedBanner request={r}>{!closed && <Button asChild variant="destructive"><Link to={`/cbo/referral-tracking/new?request=${r.id}`}>Find other NGOs</Link></Button>}</UnresolvedBanner>
-      {r.status === 'OPEN' && (
+      <RequestHeader request={r} actions={<>{addNgos}{manage && <Button onClick={() => setOutcome(true)}><CheckCircle2 /> Record outcome</Button>}</>} />
+      <UnresolvedBanner request={r}>{manage && <Button asChild variant="destructive"><Link to={`/cbo/referral-tracking/new?request=${r.id}`}>Find other NGOs</Link></Button>}</UnresolvedBanner>
+      {r.status === 'OPEN' && manage && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-5 text-sm text-amber-800 ring-1 ring-amber-100">
           <span>This request has not been sent to any NGO yet.</span>
           <Button asChild variant="accent" size="sm"><Link to={`/cbo/referral-tracking/new?request=${r.id}`}>Choose NGOs <ArrowRight /></Link></Button>
@@ -233,20 +272,60 @@ export function CboSupportRequestPage() {
       )}
       <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
-          <SectionCard title="NGO responses" description="Each NGO answers on its own. Reply when an NGO asks for more information.">
+          <SectionCard title="NGO responses" description="Each NGO decides on its own. You can reply when an NGO asks for more information, or withdraw a referral it has not answered.">
             <ReferralTally referrals={r.referrals} />
             <div className="mt-4">
               <ReferralBoard referrals={r.referrals}
                 emptyAction={addNgos}
-                renderActions={(ref) => ref.status === 'MORE_INFORMATION_REQUIRED' && !closed ? <Button size="xs" onClick={() => setReplyTo(ref)}><MessageSquareReply /> Reply</Button> : null} />
+                renderActions={(ref) => (
+                  <>
+                    <Button asChild size="xs" variant="ghost"><Link to={`/cbo/referral-tracking/${ref.id}`}>Details</Link></Button>
+                    {ref.intervention && <Button asChild size="xs" variant="ghost"><Link to={`/cbo/interventions/${ref.intervention.id}`}>Intervention</Link></Button>}
+                    {manage && ref.status === 'MORE_INFORMATION_REQUIRED' && <Button size="xs" onClick={() => setReplyTo(ref)}><MessageSquareReply /> Reply</Button>}
+                    {manage && (ref.status === 'PENDING' || ref.status === 'MORE_INFORMATION_REQUIRED') && <Button size="xs" variant="outline" onClick={() => setCancel(ref)}><X /> Withdraw</Button>}
+                  </>
+                )} />
             </div>
           </SectionCard>
           <RequestDetails request={r} showReporter />
+          <SectionCard title="Request details">
+            <DetailList columns={2} items={[
+              { label: 'Subcounty', value: r.subcounty || null },
+              { label: 'Expected assistance date', value: r.expectedAssistanceDate ? formatDate(r.expectedAssistanceDate) : null },
+              ...(r.additionalInformation ? [{ label: 'Additional information', value: r.additionalInformation, wide: true }] : []),
+            ]} />
+            <div className="mt-4"><p className="mb-2 text-sm font-medium text-ink">Supporting documents</p><FileList files={files(r.documentIds)} /></div>
+          </SectionCard>
+          <SectionCard title="Case outcomes" description="Outcomes you confirmed, newest first.">
+            {!r.outcomes?.length ? <p className="text-sm text-ink-muted">No outcome recorded yet. A request is only resolved when you confirm an organisation has completed its support.</p> : (
+              <ol className="space-y-3">
+                {r.outcomes.map((o) => (
+                  <li key={o.id} className="rounded-xl border border-mist-200 p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><StatusBadge meta={OUTCOME_STATUS[o.status]} size="sm" /><span className="text-xs text-ink-subtle">{formatDateTime(o.createdAt)}{o.confirmedBy && ` · ${o.confirmedBy.fullName}`}</span></div>
+                    <p className="mt-2 whitespace-pre-line text-ink">{o.description}</p>
+                    <DetailList className="mt-3" columns={2} items={[
+                      { label: 'Assistance received', value: o.assistanceReceived },
+                      { label: 'People supported', value: formatNumber(o.peopleSupported) },
+                      { label: 'Intervention', value: o.intervention ? `${o.intervention.ngo.name}: ${o.intervention.assistanceProvided}` : null },
+                      { label: 'Follow-up', value: o.followUpRequired ? `Required${o.followUpDate ? ` by ${formatDate(o.followUpDate)}` : ''}` : 'Not required' },
+                      ...(o.remainingNeeds ? [{ label: 'Remaining needs', value: o.remainingNeeds, wide: true }] : []),
+                    ]} />
+                    {o.documentIds.length > 0 && <div className="mt-3"><FileList files={files(o.documentIds)} /></div>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </SectionCard>
+          <SectionCard title="Escalation history" action={manage && <div className="flex gap-1.5"><Button size="sm" variant="outline" onClick={() => setNote('FOLLOW_UP')}>Add follow-up note</Button><Button size="sm" variant="outline" onClick={() => setNote('ALTERNATIVE_PROVIDER_REQUEST')}>Ask for alternative providers</Button></div>}>
+            <History items={(r.escalationHistory ?? []).slice().reverse().map((n) => ({ id: n.id, label: <><span className="font-medium">{ESCALATION_NOTE_KIND[n.kind]}</span><span className="block whitespace-pre-line text-ink-muted">{n.note}</span></>, at: n.createdAt, by: n.author?.fullName }))} />
+          </SectionCard>
         </div>
         <RequestTimeline request={r} />
       </div>
       {replyTo && <ReplyDialog requestId={r.id} referral={replyTo} onClose={() => setReplyTo(null)} />}
-      {outcome && <OutcomeDialog request={r} canResolve={anyCompleted} onClose={() => setOutcome(false)} />}
+      {cancel && <CancelReferralDialog requestId={r.id} referral={cancel} onClose={() => setCancel(null)} />}
+      {outcome && <OutcomeDialog request={r} onClose={() => setOutcome(false)} />}
+      {note && <EscalationNoteDialog requestId={r.id} kind={note} onClose={() => setNote(null)} />}
     </>
   );
 }
@@ -271,37 +350,121 @@ function ReplyDialog({ requestId, referral, onClose }: { requestId: string; refe
   );
 }
 
-function OutcomeDialog({ request, canResolve, onClose }: { request: SupportRequestDetail; canResolve: boolean; onClose: () => void }) {
-  const [met, setMet] = useState<'yes' | 'no'>(canResolve ? 'yes' : 'no');
-  const [summary, setSummary] = useState('');
-  const save = useActionMutation({
-    mutationFn: () => cboService.confirmOutcome(request.id, met === 'yes', summary),
-    success: () => (met === 'yes' ? `${request.referenceNumber} resolved` : 'Outcome recorded'),
-    successDescription: () => (met === 'no' ? 'The request stays open and the administrator has been alerted.' : undefined),
-    invalidate: [cboKeys.requests, cboKeys.dashboard],
+export function CancelReferralDialog({ requestId, referral, onClose }: { requestId: string; referral: { id: string; ngo: { name: string } }; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const cancel = useActionMutation({
+    mutationFn: () => cboReferralService.cancel(referral.id, reason),
+    success: `Referral to ${referral.ngo.name} withdrawn`,
+    invalidate: [[...cboKeys.requests, requestId], cboKeys.requests, ['cbo', 'referrals'], cboKeys.dashboard],
     onSuccess: onClose,
   });
   return (
-    <ConfirmDialog open onOpenChange={(o) => !o && onClose()} pending={save.isPending} confirmDisabled={summary.trim().length < 10} tone={met === 'yes' ? 'default' : 'destructive'}
-      title="Confirm the outcome" description="Only you can close this request. Tell us whether the need was actually met."
-      confirmLabel={met === 'yes' ? 'Mark resolved' : 'Record and keep open'} onConfirm={() => save.mutate()}>
-      <div className="space-y-4">
-        <RadioGroup value={met} onValueChange={(v) => setMet(v as 'yes' | 'no')} className="grid gap-2">
-          <label className={cn('flex items-start gap-3 rounded-xl border p-3 text-sm', !canResolve && 'opacity-50', met === 'yes' ? 'border-brand-500 bg-brand-50/50' : 'border-mist-300')}>
-            <RadioGroupItem value="yes" disabled={!canResolve} className="mt-0.5" />
-            <span><span className="font-semibold text-ink">The need was addressed</span><span className="block text-ink-muted">{canResolve ? 'The request will be marked resolved.' : 'Available once an NGO has completed its intervention.'}</span></span>
-          </label>
-          <label className={cn('flex items-start gap-3 rounded-xl border p-3 text-sm', met === 'no' ? 'border-red-300 bg-red-50/50' : 'border-mist-300')}>
-            <RadioGroupItem value="no" className="mt-0.5" />
-            <span><span className="font-semibold text-ink">The need was not met</span><span className="block text-ink-muted">The request stays open and the administrator is alerted.</span></span>
-          </label>
-        </RadioGroup>
-        <div className="space-y-2">
-          <Label htmlFor="outcome">Summary</Label>
-          <Textarea id="outcome" rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={4000} placeholder="What support was delivered, and how the household is doing now." />
-          <p className="text-xs text-ink-subtle">At least 10 characters.</p>
-        </div>
+    <ConfirmDialog open onOpenChange={(o) => !o && onClose()} pending={cancel.isPending} confirmDisabled={reason.trim().length < 5} tone="destructive" confirmLabel="Withdraw referral" onConfirm={() => cancel.mutate()}
+      title={`Withdraw the referral to ${referral.ngo.name}?`} description="Only referrals the organisation has not yet accepted or declined can be withdrawn. The organisation is told why.">
+      <div className="space-y-2">
+        <Label htmlFor="cancel-reason">Reason</Label>
+        <Textarea id="cancel-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
+        <p className="text-xs text-ink-subtle">At least 5 characters.</p>
       </div>
     </ConfirmDialog>
+  );
+}
+
+export function EscalationNoteDialog({ requestId, kind, onClose }: { requestId: string; kind: 'FOLLOW_UP' | 'ALTERNATIVE_PROVIDER_REQUEST'; onClose: () => void }) {
+  const [note, setNote] = useState('');
+  const save = useActionMutation({
+    mutationFn: () => cboService.addEscalationNote(requestId, kind, note),
+    success: kind === 'FOLLOW_UP' ? 'Follow-up note saved' : 'Request sent to the administrator',
+    invalidate: [[...cboKeys.requests, requestId], ['cbo', 'escalations']],
+    onSuccess: onClose,
+  });
+  return (
+    <ConfirmDialog open onOpenChange={(o) => !o && onClose()} pending={save.isPending} confirmDisabled={note.trim().length < 10} confirmLabel={kind === 'FOLLOW_UP' ? 'Save note' : 'Send to administrator'} onConfirm={() => save.mutate()}
+      title={kind === 'FOLLOW_UP' ? 'Add a follow-up note' : 'Ask for alternative providers'}
+      description={kind === 'FOLLOW_UP' ? 'Record what you did to follow up. It stays in the request’s escalation history.' : 'The administrators are notified and can contact other organisations for this request.'}>
+      <div className="space-y-2">
+        <Label htmlFor="escalation-note">{kind === 'FOLLOW_UP' ? 'Note' : 'What is needed'}</Label>
+        <Textarea id="escalation-note" rows={4} value={note} onChange={(e) => setNote(e.target.value)} maxLength={4000} />
+        <p className="text-xs text-ink-subtle">At least 10 characters.</p>
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+const outcomeSchema = z.object({
+  status: z.enum(['SUCCESSFULLY_SUPPORTED', 'PARTIALLY_SUPPORTED', 'UNRESOLVED', 'REFERRED_TO_ANOTHER_PROVIDER', 'CLOSED_WITH_EXPLANATION'], 'Choose the outcome'),
+  interventionId: z.string(),
+  assistanceReceived: z.string().trim().min(3, 'Describe the assistance received').max(2000),
+  peopleSupported: z.string().trim().regex(/^\d+$/, 'Enter a whole number'),
+  description: z.string().trim().min(10, 'Describe the outcome in at least 10 characters').max(4000),
+  remainingNeeds: z.string().trim().max(2000),
+  followUpRequired: z.boolean(),
+  followUpDate: z.string(),
+  confirmed: z.boolean().refine((v) => v, 'Confirm that you have checked this outcome'),
+})
+  .refine((v) => !v.followUpRequired || v.followUpDate, { message: 'Choose a follow-up date', path: ['followUpDate'] })
+  .refine((v) => v.status === 'SUCCESSFULLY_SUPPORTED' || v.status === 'CLOSED_WITH_EXPLANATION' || v.remainingNeeds.length >= 5, { message: 'Describe the needs that remain', path: ['remainingNeeds'] });
+type OutcomeValues = z.infer<typeof outcomeSchema>;
+
+/** Records the CBO's confirmed outcome. Successful support needs a completed intervention; an accepted referral is not enough. */
+function OutcomeDialog({ request, onClose }: { request: SupportRequestDetail; onClose: () => void }) {
+  const interventions = request.referrals.flatMap((r) => (r.intervention ? [{ ...r.intervention, ngo: r.ngo }] : []));
+  const completed = interventions.filter((i) => i.status === 'COMPLETED');
+  const [documents, setDocuments] = useState<StoredFile[]>([]);
+  const form = useForm<OutcomeValues>({
+    resolver: zodResolver(outcomeSchema),
+    defaultValues: { status: undefined, interventionId: completed[0]?.id ?? '', assistanceReceived: '', peopleSupported: String(request.peopleAffected), description: '', remainingNeeds: '', followUpRequired: false, followUpDate: '', confirmed: false },
+  });
+  const status = form.watch('status');
+  const followUp = form.watch('followUpRequired');
+  const save = useActionMutation({
+    mutationFn: (v: OutcomeValues) => cboService.recordOutcome(request.id, {
+      status: v.status, interventionId: v.interventionId || undefined, assistanceReceived: v.assistanceReceived, peopleSupported: Number(v.peopleSupported),
+      description: v.description, remainingNeeds: v.remainingNeeds || undefined, followUpRequired: v.followUpRequired, followUpDate: v.followUpRequired ? v.followUpDate : undefined,
+      documentIds: documents.map((d) => d.id), confirmed: true,
+    }),
+    success: (_o, v) => (v.status === 'SUCCESSFULLY_SUPPORTED' ? `${request.referenceNumber} resolved` : v.status === 'CLOSED_WITH_EXPLANATION' ? `${request.referenceNumber} closed` : 'Outcome recorded'),
+    successDescription: (_o, v) => (v.status === 'SUCCESSFULLY_SUPPORTED' ? undefined : v.status === 'CLOSED_WITH_EXPLANATION' ? 'The administrator has been told why.' : 'The request stays open and the administrator has been alerted.'),
+    invalidate: [cboKeys.requests, cboKeys.dashboard, ['cbo', 'outcomes']],
+    onSuccess: onClose,
+    onError: (err) => applyServerErrors(form, err),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-xl sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Record the outcome</DialogTitle>
+          <DialogDescription>Only you can confirm what this request achieved. Check with the people supported first.</DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-4">
+            <SelectField control={form.control} name="status" label="Outcome" options={(Object.keys(OUTCOME_STATUS) as CaseOutcomeStatus[]).map((k) => ({
+              value: k, label: k === 'SUCCESSFULLY_SUPPORTED' && completed.length === 0 ? `${OUTCOME_STATUS[k].label} (needs a completed intervention)` : OUTCOME_STATUS[k].label,
+            }))} />
+            {status === 'SUCCESSFULLY_SUPPORTED' && completed.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-100">No organisation has completed its intervention yet. An accepted referral is not an outcome.</p>}
+            {interventions.length > 0 && (
+              <SelectField control={form.control} name="interventionId" label="Related intervention" optional
+                options={interventions.map((i) => ({ value: i.id, label: `${i.ngo.name}: ${i.assistanceProvided} (${i.status.toLowerCase().replaceAll('_', ' ')})` }))} />
+            )}
+            <TextField control={form.control} name="assistanceReceived" label="Assistance received" />
+            <TextField control={form.control} name="peopleSupported" label="People supported" inputMode="numeric" className="sm:w-48" />
+            <TextareaField control={form.control} name="description" label="Outcome description" rows={4} maxLength={4000} />
+            <TextareaField control={form.control} name="remainingNeeds" label="Remaining needs" optional={status === 'SUCCESSFULLY_SUPPORTED' || status === 'CLOSED_WITH_EXPLANATION'} rows={2} maxLength={2000} />
+            <FormField control={form.control} name="followUpRequired" render={({ field }) => (
+              <FormItem className="flex items-center gap-2 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={(v) => field.onChange(v === true)} /></FormControl><FormLabel className="font-normal">Follow-up required</FormLabel></FormItem>
+            )} />
+            {followUp && <TextField control={form.control} name="followUpDate" label="Follow-up date" type="date" className="sm:w-56" />}
+            <DocumentField purpose="CASE_OUTCOME" value={documents} onChange={setDocuments} label="Evidence" />
+            <FormField control={form.control} name="confirmed" render={({ field }) => (
+              <FormItem><div className="flex items-start gap-2"><FormControl><Checkbox checked={field.value} onCheckedChange={(v) => field.onChange(v === true)} className="mt-0.5" /></FormControl><FormLabel className="font-normal">I confirm this outcome was checked with the people supported.</FormLabel></div><FormMessage /></FormItem>
+            )} />
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+              <Button type="submit" disabled={save.isPending}>{save.isPending && <Loader2 className="animate-spin" />} Record outcome</Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }

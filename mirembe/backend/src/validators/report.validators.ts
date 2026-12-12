@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CaseVerificationStatus, ReportStatus } from '@prisma/client';
+import { ReportStatus } from '@prisma/client';
 import { category, csv, district, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 import { REFERENCE_PATTERN } from '../utils/reference.js';
@@ -27,6 +27,8 @@ export const reportListQuery = listQuery(['createdAt', 'updatedAt', 'status', 'c
   district: z.string().optional(),
   assignedCboId: recordId().optional(),
   search: z.string().trim().max(100).optional(),
+  /** true: verified and ready to become a support request; false: assigned but awaiting administrator verification. */
+  ready: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
 });
 
 export const reviewReportBody = z.discriminatedUnion('action', [
@@ -37,11 +39,6 @@ export const reviewReportBody = z.discriminatedUnion('action', [
 export const assignReportBody = z.object({
   cboId: recordId('Choose a CBO'),
   notes: optionalText(2000),
-});
-
-export const verifyCaseBody = z.object({
-  status: z.enum(CaseVerificationStatus),
-  findings: z.string().trim().min(10, 'Record what you found in at least 10 characters').max(4000),
-  verificationDate: z.coerce.date().refine((d) => d.getTime() <= Date.now() + 60_000, 'Verification date cannot be in the future'),
-  followUpNotes: optionalText(4000),
+  /** Verify the report while assigning it: how the need was confirmed. */
+  verificationNotes: z.string().trim().min(10, 'Record how the report was verified (at least 10 characters)').max(4000).optional(),
 });

@@ -8,7 +8,8 @@ import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
 import { notifyAdmins, notifyOrganization } from './notification.service.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
-import type { assignReportBody, reportListQuery, reviewReportBody, submitReportBody, verifyCaseBody } from '../validators/report.validators.js';
+import type { assignReportBody, reportListQuery, reviewReportBody, submitReportBody } from '../validators/report.validators.js';
+import type { adminVerifyReportBody } from '../validators/cbo.validators.js';
 
 // ---------------- Public ----------------
 
@@ -66,6 +67,11 @@ function reportWhere(q: z.infer<typeof reportListQuery>): Prisma.PublicReportWhe
     category: q.category,
     district: q.district ? { equals: q.district, mode: 'insensitive' } : undefined,
     assignedCboId: q.assignedCboId,
+    ...(q.ready !== undefined && {
+      AND: [q.ready
+        ? { OR: [{ status: 'VERIFIED' as const }, { status: 'ASSIGNED' as const, verifiedAt: { not: null } }] }
+        : { status: 'ASSIGNED' as const, verifiedAt: null }],
+    }),
     ...(q.search && {
       OR: [
         { referenceNumber: { contains: q.search, mode: 'insensitive' } },
@@ -78,7 +84,7 @@ function reportWhere(q: z.infer<typeof reportListQuery>): Prisma.PublicReportWhe
 
 const reportListSelect = {
   id: true, referenceNumber: true, category: true, district: true, community: true, peopleAffected: true,
-  status: true, createdAt: true, updatedAt: true, assignedAt: true,
+  status: true, createdAt: true, updatedAt: true, assignedAt: true, verifiedAt: true,
   assignedCbo: { select: { id: true, name: true } },
 } satisfies Prisma.PublicReportSelect;
 
@@ -95,6 +101,7 @@ const reportDetailInclude = {
   assignedCbo: { select: { id: true, name: true, district: true, phone: true, email: true } },
   reviewedBy: { select: { id: true, fullName: true } },
   assignedBy: { select: { id: true, fullName: true } },
+  verifiedBy: { select: { id: true, fullName: true } },
   verifications: { orderBy: { createdAt: 'desc' }, include: { verifiedBy: { select: { id: true, fullName: true } } } },
   supportRequest: { select: { id: true, referenceNumber: true, status: true, title: true } },
 } satisfies Prisma.PublicReportInclude;
@@ -152,14 +159,16 @@ export async function assignReport(id: string, input: z.infer<typeof assignRepor
       data: {
         status: 'ASSIGNED', assignedCboId: cbo.id, assignedById: actor.id, assignedAt: new Date(),
         reviewNotes: input.notes ?? report.reviewNotes,
+        // The administrator may verify the report in the same step.
+        ...(input.verificationNotes && !report.verifiedAt && { verifiedAt: new Date(), verifiedById: actor.id, verificationNotes: input.verificationNotes }),
       },
       include: { assignedCbo: { select: { id: true, name: true } } },
     });
-    await audit(tx, { actorId: actor.id, action: previousCboId ? 'report.reassigned' : 'report.assigned', entityType: 'PublicReport', entityId: id, ipAddress: ip, metadata: { cboId: cbo.id, previousCboId } });
+    await audit(tx, { actorId: actor.id, action: previousCboId ? 'report.reassigned' : 'report.assigned', entityType: 'PublicReport', entityId: id, ipAddress: ip, metadata: { cboId: cbo.id, previousCboId, verified: !!input.verificationNotes && !report.verifiedAt } });
     await notifyOrganization(tx, cbo.id, {
       type: 'REPORT_ASSIGNED',
       title: 'New report assigned to you',
-      message: `${report.referenceNumber}: please follow up in ${report.community}, ${report.district}.`,
+      message: `${report.referenceNumber}: please follow up in ${report.community}, ${report.district}.${updated.verifiedAt ? ' It has been verified, so you can create a support request.' : ' The administrator will verify it before a support request can be created.'}`,
       link: links.cboReport(id),
     });
     return updated;
@@ -175,32 +184,63 @@ async function getOwnedReport(id: string, cboId: string) {
   return report;
 }
 
-export const getReportForCbo = (id: string, user: OrgUser) => getOwnedReport(id, user.organizationId);
+/** Labels for the report history a CBO sees. Actor names and internal notes stay with administrators. */
+const CBO_HISTORY: Record<string, string> = {
+  'report.submitted': 'Report received',
+  'report.review_started': 'Review started by the administrator',
+  'report.assigned': 'Assigned to your organisation',
+  'report.reassigned': 'Reassigned',
+  'report.verified': 'Verified by the administrator',
+  'case.verification_recorded': 'Field verification recorded',
+  'support_request.created': 'Support request created',
+};
 
-const verificationToReportStatus = { VERIFIED: 'VERIFIED', NOT_VERIFIED: 'ASSIGNED', MORE_INFORMATION_REQUIRED: 'ASSIGNED', PENDING_VERIFICATION: 'ASSIGNED' } as const;
+export async function getReportForCbo(id: string, user: OrgUser) {
+  const report = await getOwnedReport(id, user.organizationId);
+  const [logs, requestLog] = await Promise.all([
+    prisma.auditLog.findMany({ where: { entityType: 'PublicReport', entityId: id }, orderBy: { createdAt: 'asc' }, select: { id: true, action: true, createdAt: true } }),
+    report.supportRequest
+      ? prisma.auditLog.findMany({ where: { entityType: 'SupportRequest', entityId: report.supportRequest.id, action: 'support_request.created' }, select: { id: true, action: true, createdAt: true } })
+      : Promise.resolve([]),
+  ]);
+  const history = [...logs, ...requestLog]
+    .filter((l) => CBO_HISTORY[l.action])
+    .map((l) => ({ id: l.id, label: CBO_HISTORY[l.action]!, at: l.createdAt }))
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+  // Administrators' review notes about the report are kept, but who verified it is not shown to the CBO.
+  const { verifiedBy: _by, reviewedBy: _rb, assignedBy: _ab, ...rest } = report;
+  return { ...rest, readyForRequest: isReadyForRequest(report), history };
+}
 
-export async function verifyCase(id: string, input: z.infer<typeof verifyCaseBody>, user: OrgUser, ip?: string) {
+/**
+ * An administrator confirms the need is genuine. Only verified reports can become support requests;
+ * CBOs never verify reports. Allowed while under review (before assignment) or once assigned.
+ */
+export async function verifyReport(id: string, input: z.infer<typeof adminVerifyReportBody>, actor: AuthUser, ip?: string) {
   return prisma.$transaction(async (tx) => {
-    const report = await tx.publicReport.findFirst({ where: { id, assignedCboId: user.organizationId } });
+    const report = await tx.publicReport.findUnique({ where: { id } });
     if (!report) throw notFound('Report');
-    if (report.status !== 'ASSIGNED' && report.status !== 'VERIFIED') {
-      throw invalidState('This report can no longer be verified');
+    if (report.verifiedAt) throw invalidState('This report has already been verified');
+    if (report.status !== 'UNDER_REVIEW' && report.status !== 'ASSIGNED') {
+      throw invalidState(report.status === 'SUBMITTED' ? 'Start the review before verifying this report' : 'This report can no longer be verified');
     }
-
-    const verification = await tx.caseVerification.create({
-      data: { reportId: id, organizationId: user.organizationId, verifiedById: user.id, ...input },
+    const updated = await tx.publicReport.update({
+      where: { id },
+      data: { verifiedAt: new Date(), verifiedById: actor.id, verificationNotes: input.notes },
     });
-    await tx.publicReport.update({ where: { id }, data: { status: verificationToReportStatus[input.status] } });
-    await audit(tx, { actorId: user.id, action: 'case.verification_recorded', entityType: 'PublicReport', entityId: id, ipAddress: ip, metadata: { status: input.status } });
-
-    if (input.status === 'NOT_VERIFIED') {
-      await notifyAdmins(tx, {
-        type: 'CASE_NOT_VERIFIED',
-        title: 'Case could not be verified',
-        message: `${report.referenceNumber} was not verified by the assigned CBO.`,
-        link: links.adminReport(id),
+    await audit(tx, { actorId: actor.id, action: 'report.verified', entityType: 'PublicReport', entityId: id, ipAddress: ip });
+    if (report.assignedCboId) {
+      await notifyOrganization(tx, report.assignedCboId, {
+        type: 'REPORT_VERIFIED',
+        title: 'Report verified',
+        message: `${report.referenceNumber} has been verified by the administrator. You can now create a support request.`,
+        link: links.cboReport(id),
       });
     }
-    return verification;
+    return updated;
   });
 }
+
+/** A report a CBO may turn into a support request: verified by an administrator (or by the CBO, before that changed). */
+export const isReadyForRequest = (r: { status: ReportStatus; verifiedAt: Date | null }) =>
+  r.status === 'VERIFIED' || (r.status === 'ASSIGNED' && r.verifiedAt !== null);

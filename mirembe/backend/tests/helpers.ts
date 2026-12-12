@@ -64,21 +64,24 @@ export const validReport = {
 };
 
 /**
- * Drives a report through the real API up to a verified case and returns what the next step needs.
+ * Drives a report through the real API up to an administrator-verified case assigned to the CBO and
+ * returns what the next step needs. (CBOs never verify reports.)
  */
 export async function verifiedCase(adminToken: string, cbo: { org: { id: string }; token: string }) {
   const submit = await api().post('/api/reports').send(validReport);
   const ref = submit.body.data.referenceNumber as string;
   const report = await prisma.publicReport.findUniqueOrThrow({ where: { referenceNumber: ref } });
   await api().patch(`/api/admin/reports/${report.id}/review`).set(bearer(adminToken)).send({ action: 'START_REVIEW' }).expect(200);
+  await api().patch(`/api/admin/reports/${report.id}/verify`).set(bearer(adminToken)).send({ notes: 'Confirmed with the local council chairperson.' }).expect(200);
   await api().patch(`/api/admin/reports/${report.id}/assign`).set(bearer(adminToken)).send({ cboId: cbo.org.id }).expect(200);
-  await api()
-    .post(`/api/cbo/reports/${report.id}/verify`)
-    .set(bearer(cbo.token))
-    .send({ status: 'VERIFIED', findings: 'Home visit confirmed the situation.', verificationDate: new Date().toISOString() })
-    .expect(201);
   return report;
 }
+
+/** Records the outcome the CBO confirms for a request. */
+export const outcomeBody = (status: string, extra: Record<string, unknown> = {}) => ({
+  status, assistanceReceived: 'Two-week food parcel', peopleSupported: 5, description: 'Home visit confirmed the family has food.',
+  remainingNeeds: status === 'SUCCESSFULLY_SUPPORTED' ? undefined : 'School fees remain unpaid', confirmed: true, ...extra,
+});
 
 export async function supportRequestFor(reportId: string, cboToken: string, extra: Record<string, unknown> = {}) {
   const res = await api()

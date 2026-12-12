@@ -39,6 +39,9 @@ import { useCurrentUser } from '@/hooks/useAuth';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { useListState } from '@/hooks/useListState';
 import { useProvider, type Provider } from '@/hooks/useProvider';
+import { DocumentField, FileList } from '@/components/cbo/CboParts';
+import { fileService } from '@/services/cboService';
+import type { StoredFile } from '@/types/cbo';
 import { ApiError } from '@/services/api';
 import type { Intervention, InterventionStatus, NgoDashboard, NgoInterventionListItem, NgoReferral, ReferralStatus } from '@/types/api';
 import { formatDate, formatDateTime, formatRelative, pluralize } from '@/utils/format';
@@ -323,7 +326,7 @@ export function ProviderReferralDetailPage() {
               <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
               {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
             </div>
-            <p className="mt-4 border-t border-mist-200 pt-3 text-xs text-ink-subtle">The CBO verified this case in person. The reporter’s identity is kept private.</p>
+            <p className="mt-4 border-t border-mist-200 pt-3 text-xs text-ink-subtle">Mirembe verified this report before the CBO referred it. The reporter’s identity is kept private.</p>
           </SectionCard>
           <SectionCard title="Referral">
             <DetailList columns={1} items={[
@@ -385,19 +388,23 @@ const createSchema = z.object({
   status: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED']),
   progress: pct,
   startDate: z.string(),
+  expectedCompletionDate: z.string(),
 }).refine((v) => v.status !== 'NOT_STARTED' || Number(v.progress) === 0, { message: 'Must be 0 until the work starts', path: ['progress'] });
 const updateSchema = z.object({
   note: z.string().trim().min(3, 'Write a short progress note').max(4000),
   status: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED', 'COMPLETED', 'UNSUCCESSFUL']),
   progress: pct,
   outcome: z.string().trim().max(4000),
+  expectedCompletionDate: z.string(),
+  challenges: z.string().trim().max(4000),
+  evidenceSummary: z.string().trim().max(4000),
 }).refine((v) => !['COMPLETED', 'UNSUCCESSFUL'].includes(v.status) || v.outcome.length >= 3, { message: 'Record the outcome', path: ['outcome'] });
 
 function CreateIntervention({ referralId, provider: p }: { referralId: string; provider: Provider }) {
   const rehab = p.role === 'REHABILITATION_CENTRE';
-  const form = useForm<z.infer<typeof createSchema>>({ resolver: zodResolver(createSchema), defaultValues: { assistanceProvided: '', description: '', status: 'NOT_STARTED', progress: '0', startDate: '' } });
+  const form = useForm<z.infer<typeof createSchema>>({ resolver: zodResolver(createSchema), defaultValues: { assistanceProvided: '', description: '', status: 'NOT_STARTED', progress: '0', startDate: '', expectedCompletionDate: '' } });
   const create = useActionMutation({
-    mutationFn: (v: z.infer<typeof createSchema>) => p.api.interventions.create(referralId, { assistanceProvided: v.assistanceProvided, description: v.description || undefined, status: v.status, progress: Number(v.progress), startDate: v.startDate || undefined }),
+    mutationFn: (v: z.infer<typeof createSchema>) => p.api.interventions.create(referralId, { assistanceProvided: v.assistanceProvided, description: v.description || undefined, status: v.status, progress: Number(v.progress), startDate: v.startDate || undefined, expectedCompletionDate: v.expectedCompletionDate || undefined }),
     success: `${p.terms.Intervention} recorded`, successDescription: 'The CBO can now follow its progress.', invalidate: [p.keys.all],
     onError: (err) => applyServerErrors(form, err),
   });
@@ -412,6 +419,7 @@ function CreateIntervention({ referralId, provider: p }: { referralId: string; p
             <TextField control={form.control} name="progress" label="Progress (%)" inputMode="numeric" />
             <TextField control={form.control} name="startDate" label="Start date" type="date" optional max={today()} />
           </div>
+          <TextField control={form.control} name="expectedCompletionDate" label="Expected completion" type="date" optional className="sm:w-1/3" />
           <div className="flex justify-end"><Button type="submit" disabled={create.isPending}>{create.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Record {p.terms.intervention}</Button></div>
         </form>
       </Form>
@@ -421,15 +429,26 @@ function CreateIntervention({ referralId, provider: p }: { referralId: string; p
 
 function InterventionProgress({ intervention: i, provider: p }: { intervention: Intervention; provider: Provider }) {
   const closed = CLOSED.includes(i.status);
-  const form = useForm<z.infer<typeof updateSchema>>({ resolver: zodResolver(updateSchema), defaultValues: { note: '', status: i.status, progress: String(i.progress), outcome: i.outcome ?? '' } });
+  const blank = (x: Intervention) => ({
+    note: '', status: x.status, progress: String(x.progress), outcome: x.outcome ?? '', expectedCompletionDate: x.expectedCompletionDate?.slice(0, 10) ?? '',
+    challenges: x.challenges ?? '', evidenceSummary: x.evidenceSummary ?? '',
+  });
+  const form = useForm<z.infer<typeof updateSchema>>({ resolver: zodResolver(updateSchema), defaultValues: blank(i) });
+  const [evidence, setEvidence] = useState<StoredFile[]>([]);
+  const attached = useQuery({
+    queryKey: ['files', 'INTERVENTION_EVIDENCE'], queryFn: () => fileService.list('INTERVENTION_EVIDENCE'), enabled: !!i.evidenceFileIds?.length,
+  });
   const status = form.watch('status');
   useEffect(() => { if (status === 'COMPLETED') form.setValue('progress', '100'); }, [status, form]);
   const update = useActionMutation({
-    mutationFn: (v: z.infer<typeof updateSchema>) => p.api.interventions.update(i.id, { note: v.note, status: v.status, progress: Number(v.progress), outcome: v.outcome || undefined }),
+    mutationFn: (v: z.infer<typeof updateSchema>) => p.api.interventions.update(i.id, {
+      note: v.note, status: v.status, progress: Number(v.progress), outcome: v.outcome || undefined, expectedCompletionDate: v.expectedCompletionDate || undefined,
+      challenges: v.challenges || undefined, evidenceSummary: v.evidenceSummary || undefined, evidenceFileIds: evidence.length ? evidence.map((f) => f.id) : undefined,
+    }),
     success: (x) => (x.status === 'COMPLETED' ? `${p.terms.Intervention} completed` : 'Progress updated'),
     successDescription: (x) => (x.status === 'COMPLETED' ? 'The CBO will confirm the outcome with the household.' : undefined),
     invalidate: [p.keys.all],
-    onSuccess: (x) => form.reset({ note: '', status: x.status, progress: String(x.progress), outcome: x.outcome ?? '' }),
+    onSuccess: (x) => { form.reset(blank(x)); setEvidence([]); },
     onError: (err) => applyServerErrors(form, err),
   });
   return (
@@ -437,7 +456,16 @@ function InterventionProgress({ intervention: i, provider: p }: { intervention: 
       <p className="font-medium text-ink">{i.assistanceProvided}</p>
       {i.description && <p className="mt-1 text-sm text-ink-muted">{i.description}</p>}
       <div className="mt-4 flex items-center gap-3"><Progress value={i.progress} className="h-2" aria-label="Progress" /><span className="tabular w-11 text-right text-sm font-semibold">{i.progress}%</span></div>
-      <DetailList className="mt-4" columns={3} items={[{ label: 'Started', value: i.startDate ? formatDate(i.startDate) : null }, { label: 'Completed', value: i.completionDate ? formatDate(i.completionDate) : null }, { label: 'Outcome', value: i.outcome }]} />
+      {i.updateRequestedAt && !closed && <Note tone="info" label={`The CBO asked for an update ${formatRelative(i.updateRequestedAt)}`}>{i.updateRequestNote ?? 'Please post a progress update.'}</Note>}
+      <DetailList className="mt-4" columns={3} items={[
+        { label: 'Started', value: i.startDate ? formatDate(i.startDate) : null },
+        { label: 'Expected completion', value: i.expectedCompletionDate ? formatDate(i.expectedCompletionDate) : null },
+        { label: 'Completed', value: i.completionDate ? formatDate(i.completionDate) : null },
+        { label: 'Outcome', value: i.outcome },
+        { label: 'Challenges', value: i.challenges },
+        { label: 'Evidence summary', value: i.evidenceSummary },
+      ]} />
+      {!!i.evidenceFileIds?.length && <div className="mt-4"><p className="mb-2 text-sm font-medium text-ink">Evidence</p><FileList files={attached.data?.filter((f) => i.evidenceFileIds!.includes(f.id))} /></div>}
       {!closed && (
         <Form {...form}>
           <form onSubmit={form.handleSubmit((v) => update.mutate(v))} noValidate className="mt-6 space-y-4 border-t border-mist-200 pt-5">
@@ -449,6 +477,11 @@ function InterventionProgress({ intervention: i, provider: p }: { intervention: 
             <TextareaField control={form.control} name="note" label="What happened" rows={3} maxLength={4000}
               description={p.role === 'REHABILITATION_CENTRE' ? 'Visible to the referring CBO. Do not include clinical details.' : undefined} />
             {CLOSED.includes(status) && <TextareaField control={form.control} name="outcome" label="Outcome" rows={2} maxLength={4000} description={`Closing the ${p.terms.intervention} cannot be undone.`} />}
+            <TextField control={form.control} name="expectedCompletionDate" label="Expected completion" type="date" optional className="sm:w-1/2" />
+            <TextareaField control={form.control} name="challenges" label="Challenges" optional rows={2} maxLength={4000} />
+            <TextareaField control={form.control} name="evidenceSummary" label="Evidence summary" optional rows={2} maxLength={4000} />
+            <DocumentField purpose="INTERVENTION_EVIDENCE" value={evidence} onChange={setEvidence} label="Add evidence"
+              description={p.role === 'REHABILITATION_CENTRE' ? 'The referring CBO can open these. Do not upload clinical records.' : 'The referring CBO can open these.'} />
             <div className="flex justify-end"><Button type="submit" disabled={update.isPending}>{update.isPending && <Loader2 className="animate-spin" />} Save update</Button></div>
           </form>
         </Form>

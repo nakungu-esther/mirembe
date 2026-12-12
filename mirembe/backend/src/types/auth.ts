@@ -1,4 +1,5 @@
-import type { OrganizationType, OrganizationVerificationStatus, Role } from '@prisma/client';
+import type { CboStaffRole, OrganizationType, OrganizationVerificationStatus, Role } from '@prisma/client';
+import type { CboPermission } from '../services/permissions.js';
 
 /** The authenticated caller, always loaded from the database, never taken from the request body. */
 export interface AuthUser {
@@ -9,6 +10,10 @@ export interface AuthUser {
   organizationId: string | null;
   organizationType: OrganizationType | null;
   organizationStatus: OrganizationVerificationStatus | null;
+  /** CBO staff: their job in the organisation (null = the original organisation account). */
+  staffRole: CboStaffRole | null;
+  /** CBO staff: what they may do. Empty for every other role. */
+  permissions: CboPermission[];
 }
 
 /** An authenticated user who belongs to an organisation (CBO or NGO). */

@@ -6,6 +6,7 @@ import { generateRefreshToken, hashToken, signAccessToken } from '../utils/token
 import { AppError, notFound, unauthorized } from '../utils/errors.js';
 import { audit } from './audit.service.js';
 import { logger } from '../lib/logger.js';
+import { effectivePermissions } from './permissions.js';
 
 export const hashPassword = (password: string) => bcrypt.hash(password, env.BCRYPT_ROUNDS);
 
@@ -97,12 +98,13 @@ export async function getProfile(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
-      id: true, email: true, fullName: true, phone: true, role: true, lastLoginAt: true, createdAt: true,
+      id: true, email: true, fullName: true, phone: true, role: true, lastLoginAt: true, createdAt: true, staffRole: true, permissions: true,
       organization: { select: { id: true, name: true, type: true, verificationStatus: true, district: true } },
     },
   });
   if (!user) throw notFound('User');
-  return user;
+  // Effective permissions, so the app can hide actions the API would refuse.
+  return { ...user, permissions: effectivePermissions(user) };
 }
 
 /** The signed-in user's own name and phone. Email and role cannot be changed here. */

@@ -7,6 +7,8 @@ import { NotFoundPage } from '@/pages/system/NotFoundPage';
 import { GuestOnly } from './ProtectedRoute';
 import { RoleBasedRoute } from './RoleBasedRoute';
 import type { Role } from '@/types/api';
+import type { CboPermission } from '@/types/cbo';
+import { RequirePermission } from '@/components/cbo/CboParts';
 
 /** Lazy-loads a named export so each area ships as its own chunk. */
 function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
@@ -24,13 +26,22 @@ const cboCases = () => import('@/pages/cbo/CboCasesPages');
 const cboRequests = () => import('@/pages/cbo/CboRequestsPages');
 const cboCoordination = () => import('@/pages/cbo/CboCoordinationPages');
 const cboOutcomes = () => import('@/pages/cbo/CboOutcomePages');
+const cboStatistics = () => import('@/pages/cbo/CboStatisticsPage');
+const cboCommunity = () => import('@/pages/cbo/CboCommunityPages');
+const cboOrganisation = () => import('@/pages/cbo/CboOrganisationPages');
+const cboCompliance = () => import('@/pages/cbo/CboCompliancePages');
 const providerPages = () => import('@/pages/provider/ProviderPages');
 const counsellingPages = () => import('@/pages/provider/CounsellingPages');
 const adminMonitoring = () => import('@/pages/admin/AdminMonitoringPages');
+const adminStatistics = () => import('@/pages/admin/AdminStatisticsPages');
+const adminCompliance = () => import('@/pages/admin/AdminCompliancePages');
 const workspacePages = () => import('@/pages/shared/WorkspacePages');
 const shared = () => import('@/pages/shared/SharedPages');
 const verification = () => import('@/pages/shared/VerificationPage');
 const enquiries = () => import('@/pages/shared/EnquiriesPage');
+
+/** A CBO page that needs a permission; colleagues without it see an explanation. The API checks too. */
+const can = (permission: CboPermission, element: ReactNode) => <RequirePermission permission={permission}>{element}</RequirePermission>;
 
 const Fallback = ({ children }: { children: ReactNode }) => <Suspense fallback={<FullPageLoader />}>{children}</Suspense>;
 
@@ -66,6 +77,8 @@ const routes: RouteObject[] = [
       { path: 'find-support/map', element: <Fallback>{page(() => import('@/pages/public/FindSupportMapPage'), 'FindSupportMapPage')}</Fallback> },
       { path: 'find-support', element: <Fallback>{page(directoryPages, 'FindSupportPage')}</Fallback> },
       { path: 'organisations/:id', element: <Fallback>{page(directoryPages, 'PublicOrganisationPage')}</Fallback> },
+      { path: 'organisations/:id/membership', element: <Fallback>{page(() => import('@/pages/public/MembershipApplicationPage'), 'MembershipApplicationPage')}</Fallback> },
+      { path: 'invite/:token', element: <Fallback>{page(() => import('@/pages/public/AcceptInvitationPage'), 'AcceptInvitationPage')}</Fallback> },
       { path: 'track', element: <Fallback>{page(() => import('@/pages/public/TrackReportPage'), 'TrackReportPage')}</Fallback> },
     ],
   },
@@ -87,6 +100,8 @@ const routes: RouteObject[] = [
     r('counsellor-credentials', 'Counsellor credentials', page(adminMonitoring, 'AdminCounsellorCredentialsPage')),
     r('service-categories', 'Service categories', page(adminOrgs, 'AdminServiceCategoriesPage')),
     r('analytics', 'Analytics and reports', page(adminPlatform, 'AdminAnalyticsPage')),
+    r('statistics', 'Social statistics', page(adminStatistics, 'AdminStatisticsPage'), [r(':id', 'Statistic', page(adminStatistics, 'AdminStatisticDetailPage'))]),
+    r('compliance', 'CBO compliance', page(adminCompliance, 'AdminComplianceReportsPage'), [r(':id', 'Report', page(adminCompliance, 'AdminComplianceReportPage'))]),
     r('audit-logs', 'Audit logs', page(adminPlatform, 'AdminActivityPage')),
     r('users', 'Users', page(adminPlatform, 'AdminUsersPage')),
     r('notifications', 'Notifications', page(workspacePages, 'NotificationsPage')),
@@ -103,28 +118,71 @@ const routes: RouteObject[] = [
   ], page(adminPlatform, 'AdminOverviewPage')),
 
   workspace('CBO', '/cbo', [
+    // Community case management
     r('assigned-reports', 'Assigned reports', page(cboCases, 'CboReportsPage'), [r(':id', 'Report', page(cboCases, 'CboReportDetailPage'))]),
-    r('case-verification', 'Case verification', page(cboCases, 'CboCaseVerificationPage')),
-    r('verified-cases', 'Verified cases', page(cboOutcomes, 'CboVerifiedCasesPage')),
-    r('create-support-request', 'Create support request', page(cboRequests, 'CboNewSupportRequestPage')),
-    r('support-requests', 'All support requests', page(cboRequests, 'CboSupportRequestsPage'), [r(':id', 'Request', page(cboRequests, 'CboSupportRequestPage'))]),
-    r('ngo-directory', 'NGO directory', page(cboCoordination, 'CboNgoDirectoryPage')),
-    r('referral-tracking', 'Referral tracking', page(cboCoordination, 'CboReferralTrackingPage'), [r('new', 'Eligible NGO search', page(cboCoordination, 'CboReferralWizardPage'))]),
-    r('interventions', 'Intervention tracking', page(cboCoordination, 'CboInterventionsPage')),
-    r('case-outcomes', 'Case outcomes', page(cboOutcomes, 'CboCaseOutcomesPage')),
+    r('create-support-request', 'Create support request', can('CASES_MANAGE', page(cboRequests, 'CboNewSupportRequestPage'))),
+    r('support-requests', 'Support requests', page(cboRequests, 'CboSupportRequestsPage'), [r(':id', 'Request', page(cboRequests, 'CboSupportRequestPage'))]),
+    r('ngo-directory', 'NGO directory', page(cboCoordination, 'CboNgoDirectoryPage'), [r(':id', 'Organisation', page(cboCoordination, 'CboNgoDetailPage'))]),
+    r('referral-tracking', 'Referral tracking', page(cboCoordination, 'CboReferralTrackingPage'), [
+      r('new', 'Eligible NGO search', can('CASES_MANAGE', page(cboCoordination, 'CboReferralWizardPage'))),
+      r(':id', 'Referral', page(cboCoordination, 'CboReferralDetailPage')),
+    ]),
+    r('interventions', 'Intervention tracking', page(cboCoordination, 'CboInterventionsPage'), [r(':id', 'Intervention', page(cboCoordination, 'CboInterventionDetailPage'))]),
+    r('case-outcomes', 'Case outcomes', page(cboOutcomes, 'CboCaseOutcomesPage'), [r(':id', 'Outcome', page(cboOutcomes, 'CboCaseOutcomePage'))]),
     r('escalations', 'Escalations', page(cboOutcomes, 'CboEscalationsPage')),
-    r('enquiries', 'Public enquiries', page(enquiries, 'EnquiriesPage')),
-    r('reports', 'Reports', page(shared, 'CboAnalyticsPage')),
-    r('services', 'My services', page(workspacePages, 'ServiceManagementPage')),
+    // Community intelligence (CBO only)
+    r('community-needs', 'Community needs & statistics', page(cboStatistics, 'CboStatisticsPage')),
+    r('needs-assessments', 'Local needs assessment', page(cboCommunity, 'CboNeedsAssessmentsPage'), [
+      r('new', 'New assessment', can('NEEDS_MANAGE', page(cboCommunity, 'CboNeedsAssessmentFormPage'))),
+      r(':id', 'Assessment', page(cboCommunity, 'CboNeedsAssessmentPage')),
+      r(':id/edit', 'Edit', can('NEEDS_MANAGE', page(cboCommunity, 'CboNeedsAssessmentFormPage'))),
+    ]),
+    r('community-trends', 'Community trends', page(cboCommunity, 'CboCommunityTrendsPage')),
+    // Organisation management
+    r('services', 'My services', page(workspacePages, 'ServiceManagementPage'), [
+      r('new', 'Add service', can('SERVICES_MANAGE', page(workspacePages, 'NewServicePage'))),
+      r(':id', 'Service', page(cboOrganisation, 'CboServiceDetailPage')),
+    ]),
+    r('membership', 'Membership', can('MEMBERSHIP_VIEW', page(cboOrganisation, 'CboMembershipListPage')), [
+      r('pending', 'Pending', can('MEMBERSHIP_VIEW', page(cboOrganisation, 'CboPendingMembershipPage'))),
+      r('approved', 'Approved', can('MEMBERSHIP_VIEW', page(cboOrganisation, 'CboApprovedMembershipPage'))),
+      r('declined', 'Declined', can('MEMBERSHIP_VIEW', page(cboOrganisation, 'CboDeclinedMembershipPage'))),
+      r('new', 'Record application', can('MEMBERSHIP_MANAGE', page(cboOrganisation, 'CboRecordMembershipPage'))),
+      r(':id', 'Member', can('MEMBERSHIP_VIEW', page(cboOrganisation, 'CboMembershipDetailPage'))),
+    ]),
+    r('organisation-users', 'Organisation users', can('USERS_MANAGE', page(cboOrganisation, 'CboStaffPage')), [
+      r('invite', 'Invite', can('USERS_MANAGE', page(cboOrganisation, 'CboInviteStaffPage'))),
+      r(':id', 'User', can('USERS_MANAGE', page(cboOrganisation, 'CboStaffDetailPage'))),
+    ]),
     r('profile', 'Organisation profile', page(shared, 'OrganizationProfilePage')),
     r('verification', 'Verification', page(verification, 'VerificationPage')),
+    r('enquiries', 'Public enquiries', page(enquiries, 'EnquiriesPage')),
+    // Reports and compliance
+    r('compliance', 'Reports and compliance', page(cboCompliance, 'CboComplianceListPage'), [
+      r('activity-reports', 'Activity reports', page(cboCompliance, 'CboActivityReportsPage')),
+      r('financial-reports', 'Financial reports', page(cboCompliance, 'CboFinancialReportsPage')),
+      r('work-plans', 'Work plans & budgets', page(cboCompliance, 'CboWorkPlansPage')),
+      r('annual-returns', 'Annual returns', page(cboCompliance, 'CboAnnualReturnsPage')),
+      r('new', 'New report', can('COMPLIANCE_MANAGE', page(cboCompliance, 'CboComplianceFormPage'))),
+      r(':id', 'Report', page(cboCompliance, 'CboComplianceDetailPage')),
+      r(':id/edit', 'Edit', can('COMPLIANCE_MANAGE', page(cboCompliance, 'CboComplianceFormPage'))),
+    ]),
+    r('reports', 'Analytics', page(shared, 'CboAnalyticsPage')),
+    // Communication and account
     r('notifications', 'Notifications', page(workspacePages, 'NotificationsPage')),
     r('settings', 'Settings', page(workspacePages, 'AccountSettingsPage')),
+    r('my-profile', 'My profile', page(workspacePages, 'MyProfilePage')),
+    // Pages that have moved or been retired: earlier links still land somewhere sensible.
+    moved('case-verification', '/cbo/assigned-reports'),
+    moved('verified-cases', '/cbo/assigned-reports?ready=true'),
+    moved('statistics', '/cbo/community-needs'),
     moved('reports/:id', (p) => `/cbo/assigned-reports/${p.id}`),
     moved('support-requests/new', (_p, search) => `/cbo/create-support-request${search}`),
     moved('referrals', '/cbo/referral-tracking'),
     moved('referrals/new', (_p, search) => `/cbo/referral-tracking/new${search}`),
+    moved('referrals/:id', (p) => `/cbo/referral-tracking/${p.id}`),
     moved('ngos', '/cbo/ngo-directory'),
+    moved('ngos/:id', (p) => `/cbo/ngo-directory/${p.id}`),
     moved('analytics', '/cbo/reports'),
   ], page(cboCases, 'CboOverviewPage')),
 

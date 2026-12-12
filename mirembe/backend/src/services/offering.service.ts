@@ -1,3 +1,4 @@
+import { assertOwnFiles } from './file.service.js';
 // Services offered by an organisation (the `Service` model). Named "offering" to avoid
 // confusion with the service layer itself.
 import type { Prisma } from '@prisma/client';
@@ -41,8 +42,9 @@ function counsellingFields(
 }
 
 export async function createOffering(input: z.infer<typeof createServiceBody>, user: OrgUser, ip?: string) {
+  const documentIds = await assertOwnFiles(prisma, user.organizationId, input.documentIds, 'SERVICE');
   const service = await prisma.service.create({
-    data: { ...input, ...counsellingFields(input.category, input.counsellingTypes, input.deliveryModes), organizationId: user.organizationId },
+    data: { ...input, documentIds, ...counsellingFields(input.category, input.counsellingTypes, input.deliveryModes), organizationId: user.organizationId },
   });
   await protectLocation(user.organizationId);
   await audit(prisma, { actorId: user.id, action: 'service.created', entityType: 'Service', entityId: service.id, ipAddress: ip });
@@ -72,10 +74,12 @@ async function ownedOffering(id: string, user: OrgUser) {
 
 export async function updateOffering(id: string, input: z.infer<typeof updateServiceBody>, user: OrgUser, ip?: string) {
   const current = await ownedOffering(id, user);
+  const documentIds = input.documentIds ? await assertOwnFiles(prisma, user.organizationId, input.documentIds, 'SERVICE') : undefined;
   const service = await prisma.service.update({
     where: { id },
     data: {
       ...input,
+      documentIds,
       ...counsellingFields(input.category ?? current.category, input.counsellingTypes ?? current.counsellingTypes, input.deliveryModes ?? current.deliveryModes),
     },
   });

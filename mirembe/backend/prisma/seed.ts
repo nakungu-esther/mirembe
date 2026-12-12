@@ -4,8 +4,9 @@
  *   SUPER_ADMIN_EMAIL=... SUPER_ADMIN_PASSWORD=... npm run db:seed
  *
  * Safe to run repeatedly: an existing account is left untouched (its password is not reset).
- * No organisations, reports, requests, referrals, services, notifications or statistics are
- * created; those come only from real registrations and use of the platform.
+ * No organisations, reports, requests, referrals, services, notifications or platform statistics
+ * are created; those come only from real registrations and use of the platform. (Published national
+ * social statistics are imported separately from checked sources: npm run db:seed:statistics.)
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';

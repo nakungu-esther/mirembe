@@ -70,6 +70,12 @@ const serviceFields = {
   availableCapacity: z.coerce.number().int().min(0).max(100000).nullable().optional(),
   referralRequirements: optionalText(600),
   applicationInstructions: optionalText(600),
+  subcounties: z.array(z.string().trim().min(2).max(80)).max(100).optional(),
+  contactPerson: optionalText(120),
+  contactPhone: optionalText(40),
+  contactEmail: z.email('Enter a valid email address').trim().toLowerCase().max(160).optional().or(z.literal('').transform(() => undefined)),
+  // Uploaded files (purpose SERVICE) of the organisation's own.
+  documentIds: z.array(recordId('Invalid document id')).max(10).optional(),
   // Counselling services only (category COUNSELLING); checked against the category in the service layer.
   counsellingTypes: z.array(z.enum(CounsellingType)).max(9).transform((v) => [...new Set(v)]).optional(),
   deliveryModes: z.array(z.enum(DeliveryMode)).max(2).transform((v) => [...new Set(v)]).optional(),

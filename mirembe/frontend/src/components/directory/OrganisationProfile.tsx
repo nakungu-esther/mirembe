@@ -136,6 +136,7 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
             <UserCheck className="size-4 shrink-0" />
             {org.verifiedAt ? `Mirembe verified this organisation's registration on ${formatDate(org.verifiedAt)}.` : 'Mirembe has verified this organisation.'} Services, hours and capacity are kept up to date by the organisation itself.
           </p>
+          {org.type === 'CBO' && <Button asChild variant="outline" className="w-full"><Link to={`/organisations/${org.id}/membership`}><Users /> Apply for membership</Link></Button>}
           <Button asChild variant="outline" className="w-full"><Link to="/report"><FileText /> Report a need instead</Link></Button>
         </aside>
       </div>

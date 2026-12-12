@@ -1,7 +1,7 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/common/Logo';
-import { NAVIGATION, PENDING_NAVIGATION, ROLE_HOME, ROLE_SHORT } from '@/constants/navigation';
+import { NAVIGATION, PENDING_NAVIGATION, ROLE_HOME, ROLE_SHORT, type NavItem } from '@/constants/navigation';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { ORG_STATUS } from '@/constants/status';
 import type { CurrentUser, OrgRole, Role } from '@/types/api';
@@ -63,6 +63,12 @@ export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: 
   const org = user.organization;
   const pending = user.role !== 'ADMIN' && !!org && org.verificationStatus !== 'VERIFIED';
   const sections = pending ? PENDING_NAVIGATION[user.role as OrgRole] : NAVIGATION[user.role];
+  const { pathname } = useLocation();
+  // Items needing a permission are hidden from colleagues without it (the page and API refuse them too).
+  const allowed = (item: NavItem) => !item.permission || (user.permissions ?? []).includes(item.permission);
+  // A parent stays highlighted on its detail pages, but not while one of its listed children is open.
+  const under = (to: string) => pathname === to || pathname.startsWith(`${to}/`);
+  const parentActive = (item: NavItem) => (item.children ? under(item.to) && !item.children.some((c) => under(c.to)) : undefined);
   return (
     <div className={cn('flex h-full flex-col', theme.shell)}>
       <div className="px-4 pt-4 pb-3">
@@ -81,24 +87,16 @@ export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: 
           <div key={section.title ?? i}>
             {section.title && <p className={cn('mb-1 px-2.5 text-[10.5px] font-semibold tracking-[0.1em] uppercase', theme.section)}>{section.title}</p>}
             <ul className="space-y-px">
-              {section.items.map(({ to, label, icon: Icon, end }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    end={end}
-                    onClick={onNavigate}
-                    className={({ isActive }) =>
-                      cn('relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors', isActive ? theme.active : theme.item)
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        {isActive && theme.marker && <span aria-hidden className={cn('absolute top-1.5 bottom-1.5 -left-2.5 w-[3px] rounded-r', theme.marker)} />}
-                        <Icon className="size-4 shrink-0" strokeWidth={isActive ? 2.25 : 1.9} />
-                        <span className="truncate">{label}</span>
-                      </>
-                    )}
-                  </NavLink>
+              {section.items.filter(allowed).map((item) => (
+                <li key={item.to}>
+                  <NavItemLink item={item} theme={theme} onNavigate={onNavigate} active={parentActive(item)} />
+                  {item.children && item.children.filter(allowed).length > 0 && (
+                    <ul className="mt-px space-y-px pl-4">
+                      {item.children.filter(allowed).map((child) => (
+                        <li key={child.to}><NavItemLink item={child} theme={theme} onNavigate={onNavigate} nested /></li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>
@@ -106,5 +104,34 @@ export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: 
         ))}
       </nav>
     </div>
+  );
+}
+
+function NavItemLink({ item, theme, onNavigate, active, nested }: {
+  item: NavItem; theme: (typeof SIDEBAR_THEME)[Role]; onNavigate?: () => void; active?: boolean; nested?: boolean;
+}) {
+  const { to, label, icon: Icon, end } = item;
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      onClick={onNavigate}
+      className={({ isActive }) => {
+        const on = active ?? isActive;
+        return cn('relative flex items-center gap-2.5 rounded-md px-2.5 font-medium transition-colors', nested ? 'h-7 text-[12.5px]' : 'h-8 text-[13px]', on ? theme.active : theme.item);
+      }}
+      aria-current={active ? 'page' : undefined}
+    >
+      {({ isActive }) => {
+        const on = active ?? isActive;
+        return (
+          <>
+            {on && theme.marker && <span aria-hidden className={cn('absolute top-1.5 bottom-1.5 -left-2.5 w-[3px] rounded-r', theme.marker)} />}
+            <Icon className={cn('shrink-0', nested ? 'size-3.5' : 'size-4')} strokeWidth={on ? 2.25 : 1.9} />
+            <span className="truncate">{label}</span>
+          </>
+        );
+      }}
+    </NavLink>
   );
 }
