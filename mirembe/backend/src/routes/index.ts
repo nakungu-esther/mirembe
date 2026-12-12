@@ -80,6 +80,8 @@ cboRoutes.get('/analytics', cbo.cboAnalytics);
 cboRoutes.get('/interventions', cbo.interventions);
 cboRoutes.get('/reports', cbo.listReports);
 cboRoutes.get('/reports/:id', cbo.getReport);
+cboRoutes.patch('/reports/:id', cbo.editReport);
+cboRoutes.patch('/reports/:id/visibility', cbo.updateReportVisibility);
 cboRoutes.post('/reports/:id/verify', cbo.verifyCase);
 cboRoutes.post('/support-requests', cbo.createSupportRequest);
 cboRoutes.get('/support-requests', cbo.listSupportRequests);

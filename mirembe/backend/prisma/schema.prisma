@@ -80,6 +80,12 @@ enum ReportStatus {
   CONVERTED_TO_SUPPORT_REQUEST
 }
 
+enum CboReportVisibility {
+  ACTIVE
+  ARCHIVED
+  REMOVED
+}
+
 enum CaseVerificationStatus {
   PENDING_VERIFICATION
   VERIFIED
@@ -325,6 +331,7 @@ model PublicReport {
   reporterName    String?
   reporterContact String?
   status          ReportStatus    @default(SUBMITTED)
+  cboVisibility   CboReportVisibility @default(ACTIVE)
   reviewNotes     String?
   rejectionReason String?
   reviewedById    String?

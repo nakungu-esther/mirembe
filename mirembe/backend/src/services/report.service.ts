@@ -1,4 +1,4 @@
-import type { Prisma, ReportStatus } from '@prisma/client';
+import type { CboReportVisibility, Prisma, ReportStatus } from '@prisma/client';
 import type { z } from 'zod';
 import { links } from '../utils/links.js';
 import { prisma } from '../lib/prisma.js';
@@ -8,7 +8,7 @@ import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
 import { notifyAdmins, notifyOrganization } from './notification.service.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
-import type { assignReportBody, reportListQuery, reviewReportBody, submitReportBody, verifyCaseBody } from '../validators/report.validators.js';
+import type { assignReportBody, editAssignedReportBody, reportListQuery, reviewReportBody, submitReportBody, verifyCaseBody } from '../validators/report.validators.js';
 
 // ---------------- Public ----------------
 
@@ -78,12 +78,12 @@ function reportWhere(q: z.infer<typeof reportListQuery>): Prisma.PublicReportWhe
 
 const reportListSelect = {
   id: true, referenceNumber: true, category: true, district: true, community: true, peopleAffected: true,
-  status: true, createdAt: true, updatedAt: true, assignedAt: true,
+  status: true, createdAt: true, updatedAt: true, assignedAt: true, cboVisibility: true,
   assignedCbo: { select: { id: true, name: true } },
 } satisfies Prisma.PublicReportSelect;
 
-export async function listReports(q: z.infer<typeof reportListQuery>, scope?: { cboId: string }) {
-  const where: Prisma.PublicReportWhereInput = { ...reportWhere(q), ...(scope && { assignedCboId: scope.cboId }) };
+export async function listReports(q: z.infer<typeof reportListQuery>, scope?: { cboId: string; visibility?: CboReportVisibility }) {
+  const where: Prisma.PublicReportWhereInput = { ...reportWhere(q), ...(scope && { assignedCboId: scope.cboId, cboVisibility: scope.visibility ?? 'ACTIVE' }) };
   const [items, total] = await Promise.all([
     prisma.publicReport.findMany({ where, orderBy: { [q.sortBy]: q.sortOrder }, ...pageArgs(q), select: reportListSelect }),
     prisma.publicReport.count({ where }),
@@ -148,9 +148,9 @@ export async function assignReport(id: string, input: z.infer<typeof assignRepor
 
     const previousCboId = report.assignedCboId;
     const updated = await tx.publicReport.update({
-      where: { id },
+      where: { id, status: report.status, updatedAt: report.updatedAt },
       data: {
-        status: 'ASSIGNED', assignedCboId: cbo.id, assignedById: actor.id, assignedAt: new Date(),
+        status: 'ASSIGNED', cboVisibility: 'ACTIVE', assignedCboId: cbo.id, assignedById: actor.id, assignedAt: new Date(),
         reviewNotes: input.notes ?? report.reviewNotes,
       },
       include: { assignedCbo: { select: { id: true, name: true } } },
@@ -170,27 +170,71 @@ export async function assignReport(id: string, input: z.infer<typeof assignRepor
 
 /** Loads a report only if it is assigned to the caller's organisation; otherwise it does not exist for them. */
 async function getOwnedReport(id: string, cboId: string) {
-  const report = await prisma.publicReport.findFirst({ where: { id, assignedCboId: cboId }, include: reportDetailInclude });
+  const report = await prisma.publicReport.findFirst({ where: { id, assignedCboId: cboId, cboVisibility: { not: 'REMOVED' } }, include: reportDetailInclude });
   if (!report) throw notFound('Report');
   return report;
 }
 
 export const getReportForCbo = (id: string, user: OrgUser) => getOwnedReport(id, user.organizationId);
 
+export async function editAssignedReport(id: string, input: z.infer<typeof editAssignedReportBody>, user: OrgUser, ip?: string) {
+  return prisma.$transaction(async (tx) => {
+    const report = await getOwnedReportForChange(tx, id, user.organizationId);
+    if (report.status !== 'ASSIGNED' || report.cboVisibility !== 'ACTIVE') {
+      throw invalidState('Only active reports awaiting verification can be edited');
+    }
+    await updateAssignedReport(tx, report, input);
+    await audit(tx, { actorId: user.id, action: 'report.cbo_edited', entityType: 'PublicReport', entityId: id, ipAddress: ip });
+    return { id };
+  });
+}
+
+export async function setAssignedReportVisibility(id: string, visibility: CboReportVisibility, user: OrgUser, ip?: string) {
+  return prisma.$transaction(async (tx) => {
+    const report = await getOwnedReportForChange(tx, id, user.organizationId);
+    if (report.cboVisibility === visibility) return { id };
+    const allowed = visibility === 'ACTIVE'
+      ? report.cboVisibility === 'ARCHIVED'
+      : report.cboVisibility === 'ACTIVE' && (visibility === 'REMOVED' ? report.status === 'ASSIGNED' : ['ASSIGNED', 'VERIFIED'].includes(report.status));
+    if (!allowed) throw invalidState('This action is unavailable for the current report status');
+    await updateAssignedReport(tx, report, { cboVisibility: visibility });
+    const action = visibility === 'ACTIVE' ? 'restored' : visibility === 'ARCHIVED' ? 'archived' : 'removed';
+    await audit(tx, { actorId: user.id, action: `report.cbo_${action}`, entityType: 'PublicReport', entityId: id, ipAddress: ip });
+    return { id };
+  });
+}
+
+async function getOwnedReportForChange(tx: Prisma.TransactionClient, id: string, cboId: string) {
+  const report = await tx.publicReport.findFirst({ where: { id, assignedCboId: cboId, cboVisibility: { not: 'REMOVED' } } });
+  if (!report) throw notFound('Report');
+  return report;
+}
+
+async function updateAssignedReport(
+  tx: Prisma.TransactionClient,
+  report: Awaited<ReturnType<typeof getOwnedReportForChange>>,
+  data: Prisma.PublicReportUpdateManyMutationInput,
+) {
+  const result = await tx.publicReport.updateMany({
+    where: { id: report.id, assignedCboId: report.assignedCboId, status: report.status, cboVisibility: report.cboVisibility, updatedAt: report.updatedAt },
+    data,
+  });
+  if (result.count !== 1) throw invalidState('This report changed. Refresh it and try again');
+}
+
 const verificationToReportStatus = { VERIFIED: 'VERIFIED', NOT_VERIFIED: 'ASSIGNED', MORE_INFORMATION_REQUIRED: 'ASSIGNED', PENDING_VERIFICATION: 'ASSIGNED' } as const;
 
 export async function verifyCase(id: string, input: z.infer<typeof verifyCaseBody>, user: OrgUser, ip?: string) {
   return prisma.$transaction(async (tx) => {
-    const report = await tx.publicReport.findFirst({ where: { id, assignedCboId: user.organizationId } });
-    if (!report) throw notFound('Report');
-    if (report.status !== 'ASSIGNED' && report.status !== 'VERIFIED') {
+    const report = await getOwnedReportForChange(tx, id, user.organizationId);
+    if (report.cboVisibility !== 'ACTIVE' || (report.status !== 'ASSIGNED' && report.status !== 'VERIFIED')) {
       throw invalidState('This report can no longer be verified');
     }
 
+    await updateAssignedReport(tx, report, { status: verificationToReportStatus[input.status] });
     const verification = await tx.caseVerification.create({
       data: { reportId: id, organizationId: user.organizationId, verifiedById: user.id, ...input },
     });
-    await tx.publicReport.update({ where: { id }, data: { status: verificationToReportStatus[input.status] } });
     await audit(tx, { actorId: user.id, action: 'case.verification_recorded', entityType: 'PublicReport', entityId: id, ipAddress: ip, metadata: { status: input.status } });
 
     if (input.status === 'NOT_VERIFIED') {

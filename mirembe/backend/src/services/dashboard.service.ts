@@ -54,9 +54,9 @@ export async function cboDashboard(user: OrgUser) {
     assignedReports, pendingVerification, verifiedCases, activeRequests, totalReferrals, acceptedReferrals,
     pendingResponses, unresolved, recentUpdates, byStatus, declinedReferrals, interventionsInProgress, completedCases,
   ] = await Promise.all([
-    prisma.publicReport.count({ where: { assignedCboId: org } }),
-    prisma.publicReport.count({ where: { assignedCboId: org, status: 'ASSIGNED' } }),
-    prisma.publicReport.count({ where: { assignedCboId: org, status: { in: ['VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'] } } }),
+    prisma.publicReport.count({ where: { assignedCboId: org, cboVisibility: 'ACTIVE' } }),
+    prisma.publicReport.count({ where: { assignedCboId: org, cboVisibility: 'ACTIVE', status: 'ASSIGNED' } }),
+    prisma.publicReport.count({ where: { assignedCboId: org, cboVisibility: 'ACTIVE', status: { in: ['VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'] } } }),
     prisma.supportRequest.count({ where: { cboId: org, status: { in: ACTIVE_REQUEST } } }),
     prisma.referral.count({ where: { supportRequest: { cboId: org } } }),
     prisma.referral.count({ where: { supportRequest: { cboId: org }, status: 'ACCEPTED' } }),

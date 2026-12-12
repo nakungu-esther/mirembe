@@ -6,7 +6,7 @@ import { analytics } from '../services/analytics.service.js';
 import { listCboInterventions } from '../services/intervention.service.js';
 import { currentOrgUser } from '../middleware/auth.js';
 import { idParam } from '../validators/common.js';
-import { reportListQuery, verifyCaseBody } from '../validators/report.validators.js';
+import { cboReportListQuery, cboReportVisibilityBody, editAssignedReportBody, verifyCaseBody } from '../validators/report.validators.js';
 import {
   interventionListQuery, createSupportRequestBody, dispatchReferralsBody, eligibleNgoQuery, informationReplyBody, ngoDirectoryQuery, outcomeBody, supportRequestListQuery,
 } from '../validators/supportRequest.validators.js';
@@ -20,9 +20,17 @@ export const interventions = async (req: Request, res: Response) => { paged(res,
 
 // Assigned reports and verification
 export const listReports = async (req: Request, res: Response) => {
-  paged(res, await reports.listReports(reportListQuery.parse(req.query), { cboId: currentOrgUser(req).organizationId }));
+  const { visibility, ...query } = cboReportListQuery.parse(req.query);
+  paged(res, await reports.listReports(query, { cboId: currentOrgUser(req).organizationId, visibility }));
 };
 export const getReport = async (req: Request, res: Response) => { ok(res, await reports.getReportForCbo(id(req), currentOrgUser(req))); };
+export const editReport = async (req: Request, res: Response) => {
+  ok(res, await reports.editAssignedReport(id(req), editAssignedReportBody.parse(req.body), currentOrgUser(req), ipOf(req)));
+};
+export const updateReportVisibility = async (req: Request, res: Response) => {
+  const { visibility } = cboReportVisibilityBody.parse(req.body);
+  ok(res, await reports.setAssignedReportVisibility(id(req), visibility, currentOrgUser(req), ipOf(req)));
+};
 export const verifyCase = async (req: Request, res: Response) => {
   created(res, await reports.verifyCase(id(req), verifyCaseBody.parse(req.body), currentOrgUser(req), ipOf(req)));
 };

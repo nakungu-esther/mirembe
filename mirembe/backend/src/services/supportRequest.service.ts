@@ -80,10 +80,16 @@ export async function flagOverdueRequests(now = new Date()) {
 export async function createSupportRequest(input: z.infer<typeof createSupportRequestBody>, user: OrgUser, ip?: string) {
   const settings = await getSettings();
   return prisma.$transaction(async (tx) => {
-    const report = await tx.publicReport.findFirst({ where: { id: input.reportId, assignedCboId: user.organizationId } });
+    const report = await tx.publicReport.findFirst({ where: { id: input.reportId, assignedCboId: user.organizationId, cboVisibility: 'ACTIVE' } });
     if (!report) throw notFound('Report');
     if (report.status === 'CONVERTED_TO_SUPPORT_REQUEST') throw conflict('A support request already exists for this report');
     if (report.status !== 'VERIFIED') throw invalidState('Verify the case before creating a support request');
+
+    const advanced = await tx.publicReport.updateMany({
+      where: { id: report.id, assignedCboId: user.organizationId, status: 'VERIFIED', cboVisibility: 'ACTIVE', updatedAt: report.updatedAt },
+      data: { status: 'CONVERTED_TO_SUPPORT_REQUEST' },
+    });
+    if (advanced.count !== 1) throw invalidState('This report changed. Refresh it and try again');
 
     const referenceNumber = await nextReference(tx, 'REQ');
     const request = await tx.supportRequest.create({
@@ -104,7 +110,6 @@ export async function createSupportRequest(input: z.infer<typeof createSupportRe
         status: 'OPEN',
       },
     });
-    await tx.publicReport.update({ where: { id: report.id }, data: { status: 'CONVERTED_TO_SUPPORT_REQUEST' } });
     await audit(tx, { actorId: user.id, action: 'support_request.created', entityType: 'SupportRequest', entityId: request.id, ipAddress: ip, metadata: { referenceNumber, reportId: report.id } });
     return request;
   });
