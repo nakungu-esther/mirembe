@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { StatisticCategory, type StatisticConnector, type StatisticUnit, type TrustedStatisticSource, type PublicationFileType } from '@prisma/client';
 import { relevance } from './classify.js';
 import { csvObjects, endYear, extractPdfCandidates, missingColumns, parseCsv, readExcel, strictNumber, tableMapping, tableRows, type PdfCandidate, type TableMapping } from './extract.js';
-import { readJson, SourceFetchError, type FetchedResource, type Fetcher } from './http.js';
+import { assertAllowedUrl, readJson, SourceFetchError, type FetchedResource, type Fetcher } from './http.js';
 import type { ImportRecord } from './validate.js';
 
 export interface DiscoveredPublication {
@@ -24,7 +24,7 @@ export interface DiscoveredPublication {
   url: string;
   fileType: PublicationFileType;
   publishedAt: Date | null;
-  publicationYear: number;
+  publicationYear: number | null;
   // Changes whenever the publisher updates or replaces the publication.
   contentVersion: string;
   relevance: string[];
@@ -59,7 +59,7 @@ export interface Connector<C> {
 }
 
 const hash = (b: Buffer | string) => createHash('sha256').update(b).digest('hex').slice(0, 32);
-const yearOf = (d: Date | null, fallback: number) => (d && !Number.isNaN(d.getTime()) ? d.getUTCFullYear() : fallback);
+const yearOf = (d: Date | null) => (d && !Number.isNaN(d.getTime()) ? d.getUTCFullYear() : null);
 const decodeEntities = (s: string) =>
   s.replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n))).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#8217;|&rsquo;/g, '’').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/<[^>]+>/g, '').trim();
 const PDF_REVIEW_REASON = 'Found in document text. Confirm the population, geography, data year, unit and methodology against the document before it becomes a statistic.';
@@ -81,6 +81,7 @@ async function pdfExtraction(ctx: ConnectorContext, url: string, maxCandidates: 
 const sdmxIndicator = z.object({
   code: z.string().min(2),
   category: z.enum(StatisticCategory),
+  publicationYear: z.number().int().min(1950).optional(),
   // The population the indicator's denominator covers, from the publisher's indicator definition.
   populationGroup: z.string().min(2).optional(),
   methodology: z.string().min(10).optional(),
@@ -134,8 +135,7 @@ const sdmx: Connector<SdmxConfig> = {
         url,
         fileType: 'API',
         publishedAt: null,
-        // The warehouse gives no release date; the year retrieved is recorded and explained in the caveats.
-        publicationYear: ctx.now.getUTCFullYear(),
+        publicationYear: ind.publicationYear ?? null,
         contentVersion: hash(file.body),
         relevance: [ind.category],
         payload: { rows, indicator: ind },
@@ -146,6 +146,7 @@ const sdmx: Connector<SdmxConfig> = {
   async extract(ctx, c, pub) {
     const { rows, indicator } = pub.payload as { rows: Record<string, string>[]; indicator: z.infer<typeof sdmxIndicator> };
     const records: ImportRecord[] = [];
+    const candidates: Extraction['candidates'] = [];
     const notes: string[] = [];
     let skipped = 0;
     // When the indicator is published for several age groups, age is a breakdown like sex.
@@ -175,9 +176,16 @@ const sdmx: Connector<SdmxConfig> = {
       ].filter(Boolean);
       const caveats = [
         row.SERIES_FOOTNOTE, row.OBS_FOOTNOTE,
-        `Retrieved from the ${ctx.source.organization} data warehouse in ${ctx.now.getUTCFullYear()}; the publication year shown is the retrieval year. Original data: ${dataSource || 'not stated'}.`,
+        `Retrieved from the ${ctx.source.organization} data warehouse in ${ctx.now.getUTCFullYear()}. Original data: ${dataSource || 'not stated'}.`,
       ].filter((x): x is string => !!x && x.trim().length > 0).join(' ').slice(0, 1000);
       const seriesKey = [row.REF_AREA, row.INDICATOR, ...dims.map((d) => row[d] || '_'), row.AGE || ''].join('.');
+      if (pub.publicationYear === null) {
+        candidates.push({ rawValue: row.OBS_VALUE ?? String(value), value, unit,
+          evidence: JSON.stringify(row).slice(0, 2000), sourceLocation: 'SDMX ' + seriesKey + ', period ' + row.TIME_PERIOD,
+          yearsMentioned: endYear(row.TIME_PERIOD ?? '') ? [endYear(row.TIME_PERIOD ?? '')!] : [],
+          suggestedCategory: indicator.category, extractionMethod: 'API', reason: 'The data service does not state the publication year. Check the original release before completing this statistic.' });
+        continue;
+      }
       records.push({
         title: breakdownLabels.length ? `${row.Indicator || indicator.code} (${breakdownLabels.join(', ')})` : row.Indicator || indicator.code,
         description: row.Indicator || indicator.code,
@@ -209,7 +217,7 @@ const sdmx: Connector<SdmxConfig> = {
       });
     }
     if (skipped) notes.push(`${skipped} observations skipped (other disaggregations, unreadable values or unsupported multipliers).`);
-    return { records, candidates: [], notes };
+    return { records, candidates, notes };
   },
 };
 
@@ -246,7 +254,7 @@ const knoema: Connector<KnoemaConfig> = {
           url: `${base}/${encodeURIComponent(d.id)}`,
           fileType: 'DATASET' as const,
           publishedAt: published,
-          publicationYear: yearOf(published, ctx.now.getUTCFullYear()),
+          publicationYear: yearOf(published),
           contentVersion: d.lastUpdatedOn ?? d.publicationDate ?? 'unknown',
           relevance: rel.categories,
         };
@@ -303,7 +311,7 @@ const wordpress: Connector<WordpressConfig> = {
           url: m.source_url,
           fileType: 'PDF',
           publishedAt: published,
-          publicationYear: yearOf(published, ctx.now.getUTCFullYear()),
+          publicationYear: yearOf(published),
           contentVersion: m.modified ?? m.date ?? 'unknown',
           relevance: rel.categories,
         });
@@ -365,7 +373,7 @@ const ckan: Connector<CkanConfig> = {
           url: r.url,
           fileType: type,
           publishedAt: published,
-          publicationYear: yearOf(published, ctx.now.getUTCFullYear()),
+          publicationYear: yearOf(published),
           contentVersion: r.last_modified ?? r.metadata_modified ?? pkg.metadata_modified ?? 'unknown',
           relevance: rel.categories,
         });
@@ -429,11 +437,11 @@ async function tableExtraction(ctx: ConnectorContext, pub: DiscoveredPublication
     const unit: StatisticUnit | null = m.columns.unit ? m.unitCodes[unitCode] ?? null : m.fixed.unit ?? (num?.percentSign ? 'PERCENT' : null);
     const period = cell(m.columns.period);
     const location = `${m.fixed.tableReference}, row ${row.rowNumber}`;
-    if (!num || !unit) {
+    if (!num || !unit || pub.publicationYear === null) {
       candidates.push({
         rawValue, value: num?.value ?? null, unit, evidence: JSON.stringify(row.cells).slice(0, 2000), sourceLocation: location,
         suggestedCategory: m.fixed.category, yearsMentioned: endYear(period) ? [endYear(period)!] : [], extractionMethod: method,
-        reason: !num ? `The value “${rawValue}” is not a plain number.` : `The unit “${unitCode}” is not mapped.`,
+        reason: pub.publicationYear === null ? 'Check the publication year in the original release.' : !num ? `The value “${rawValue}” is not a plain number.` : `The unit “${unitCode}” is not mapped.`,
       });
       continue;
     }
@@ -493,8 +501,90 @@ const pdfFile: Connector<z.infer<typeof pdfFileConfig>> = {
   },
 };
 
+// Documented public catalogue at https://opendata.ug/reference.
+const ugandaOpenDataConfig = z.object({
+  keywords: z.array(z.string()).default([]),
+  maxPages: z.number().int().min(1).max(20).default(5),
+  institutionId: z.guid().optional(),
+  maxCandidates: z.number().int().min(1).max(100).default(30),
+  mappings: z.record(z.string(), tableMapping).default({}),
+}).strict();
+interface UgandaDataset {
+  id: string; title: string; description?: string; reviewDate: string | null; lastUpdatedAt: string;
+  fileURL: string; visibility: string; status: string; accessPolicy: string;
+  institutionId: string | null; sourceOrganization?: string | null;
+  licence?: { canDownload: boolean; open: boolean };
+  currentUserAccess?: { canDownload: boolean };
+  files: { id: string; extension: string; isPrimary: boolean }[];
+}
+const ugandaOpenData: Connector<z.infer<typeof ugandaOpenDataConfig>> = {
+  label: 'Uganda Open Data Platform',
+  structured: false,
+  config: ugandaOpenDataConfig,
+  async discover(ctx, config) {
+    const output: DiscoveredPublication[] = [];
+    const base = ctx.source.baseUrl.replace(/\/$/, '');
+    const institutions = readJson<{ id: string; name: string; isVerified: boolean }[]>(
+      await ctx.fetch(base + '/institutions', { accept: 'application/json' }),
+    );
+    if (!Array.isArray(institutions)) throw new SourceFetchError('Uganda Open Data Platform did not return its publisher registry');
+    const publishers = new Map(institutions.filter((publisher) => publisher.isVerified === true).map((publisher) => [publisher.id, publisher.name]));
+    const publisherNames = new Set(publishers.values());
+    for (let page = 1; page <= config.maxPages; page++) {
+      const params = new URLSearchParams({ page: String(page), limit: '50', sortBy: 'lastUpdatedAt', sortOrder: 'DESC' });
+      if (config.institutionId) params.set('institutionId', config.institutionId);
+      const response = readJson<{ datasets: UgandaDataset[]; total: number }>(await ctx.fetch(base + '/datasets?' + params, { accept: 'application/json' }));
+      if (!Array.isArray(response.datasets)) throw new SourceFetchError('Uganda Open Data Platform did not return a dataset list');
+      for (const item of response.datasets) {
+        const verifiedPublisher = item.institutionId ? publishers.get(item.institutionId) : undefined;
+        const attributedPublisher = item.sourceOrganization && publisherNames.has(item.sourceOrganization) ? item.sourceOrganization : null;
+        const publisher = verifiedPublisher ?? attributedPublisher;
+        if (item.visibility !== 'PUBLIC' || item.status !== 'ACCEPTED' || !publisher ||
+          (config.institutionId && item.institutionId !== config.institutionId)) continue;
+        const related = relevance(item.title + ' ' + (item.description ?? ''), config.keywords);
+        const publishedAt = item.reviewDate ? new Date(item.reviewDate) : null;
+        if (!related.relevant || !publishedAt || Number.isNaN(publishedAt.getTime())) continue;
+        const primary = item.files?.find((file) => file.isPrimary);
+        const format = FORMAT[primary?.extension.replace(/^\./, '').toUpperCase() ?? ''];
+        const downloadable = !!verifiedPublisher && item.accessPolicy === 'OPEN' && item.licence?.open && item.licence.canDownload &&
+          item.currentUserAccess?.canDownload !== false;
+        let download: string | undefined;
+        if (downloadable && format && item.fileURL) {
+          try { download = assertAllowedUrl(item.fileURL, ctx.source.allowedHosts).href; }
+          catch { /* Keep the public record available for human review. */ }
+        }
+        output.push({
+          externalId: item.id, title: item.title, organization: publisher,
+          url: download ?? base + '/datasets/' + encodeURIComponent(item.id),
+          fileType: format ?? 'DATASET', publishedAt, publicationYear: publishedAt.getUTCFullYear(),
+          contentVersion: hash(JSON.stringify([item.lastUpdatedAt, item.fileURL, primary?.id])),
+          relevance: related.categories, payload: download,
+          note: verifiedPublisher ? undefined : 'Catalogue attribution only. Verify the original publisher and release before using this dataset.',
+        });
+      }
+      if (response.datasets.length < 50 || page * 50 >= response.total) break;
+    }
+    return output;
+  },
+  async extract(ctx, config, publication) {
+    const download = typeof publication.payload === 'string' ? publication.payload : null;
+    if (!download) return { records: [], candidates: [], needsReview: publication.note ?? 'Inspect the catalogue record for access terms and source context.', notes: [] };
+    if (publication.fileType === 'PDF') return pdfExtraction(ctx, download, config.maxCandidates);
+    const mapping = config.mappings[publication.externalId];
+    if (!mapping || !(await ctx.robotsAllow(download))) {
+      return { records: [], candidates: [], needsReview: 'Review the source metadata and configure an approved table mapping.', notes: [] };
+    }
+    if (publication.fileType !== 'CSV' && publication.fileType !== 'EXCEL') {
+      return { records: [], candidates: [], needsReview: 'This file format requires manual review.', notes: [] };
+    }
+    const result = await tableExtraction(ctx, publication, mapping, await ctx.fetch(download), publication.fileType);
+    return { ...result, records: result.records.map((record) => ({ ...record, methodologyFromPublisher: false })) };
+  },
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const CONNECTORS: Record<StatisticConnector, Connector<any>> = {
+  UGANDA_OPEN_DATA: ugandaOpenData,
   SDMX_API: sdmx,
   KNOEMA_CATALOGUE: knoema,
   WORDPRESS_MEDIA: wordpress,

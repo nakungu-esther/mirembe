@@ -77,6 +77,9 @@ export const COMPLIANCE_NOTICE = 'Mirembe stores and tracks these documents. It 
 
 /** Plain-language labels for audit actions shown in histories. */
 export const ACTION_LABEL: Record<string, string> = {
+  'referral.direct_created': 'Direct referral sent', 'referral.alternative_created': 'Alternative referral sent',
+  'referral.alternative_sent': 'Referred to another NGO', 'referral.followed_up': 'Follow-up sent',
+  'referral.accept': 'Accepted', 'referral.decline': 'Declined', 'referral.request_information': 'More information requested',
   'referrals.dispatched': 'Referral sent', 'referral.accepted': 'Accepted', 'referral.declined': 'Declined', 'referral.information_requested': 'More information requested',
   'referral.information_provided': 'Information provided', 'referral.cancelled': 'Withdrawn by the CBO',
   'membership.applied': 'Application received', 'membership.recorded': 'Application recorded', 'membership.approve': 'Approved', 'membership.decline': 'Declined',

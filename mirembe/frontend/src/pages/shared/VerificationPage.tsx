@@ -21,6 +21,7 @@ import { useAuth, useCurrentUser } from '@/hooks/useAuth';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { organizationService } from '@/services/organizationService';
 import { cn } from '@/lib/utils';
+import { VerificationWorkflow } from '@/components/verification/VerificationWorkflow';
 import type { VerificationDocument, VerificationDocumentType, VerificationInfo } from '@/types/api';
 import { formatDate, formatDateTime } from '@/utils/format';
 
@@ -80,10 +81,11 @@ export function VerificationPage() {
       </header>
 
       {editable && <StatusPanel info={v} />}
+      <VerificationWorkflow data={v.workflow} type={v.type} canEdit={user.role !== 'CBO' || !!user.permissions?.includes('PROFILE_MANAGE')} onChange={() => { void q.refetch(); }} />
 
       <div className="grid items-start gap-4 *:min-w-0 @min-[46rem]:grid-cols-[minmax(0,1.75fr)_minmax(16rem,1fr)]">
         <div className="space-y-4">
-          <Documents info={v} editable={editable} />
+          {v.verificationDocuments.some((document) => !document.fileId) && <Documents info={{ ...v, verificationDocuments: v.verificationDocuments.filter((document) => !document.fileId) }} editable={false} />}
           <SectionCard title={<span className="flex items-center gap-2"><FileText aria-hidden="true" className="size-4 text-brand-600" /> Registration details</span>} className="border-brand-200 [&>header]:bg-brand-50/80" action={editable && <Button asChild variant="ghost" size="sm"><Link to={paths.profile}>Edit profile <ArrowRight /></Link></Button>}>
             <div className="@container space-y-4">
               <RegistrationRows rows={[

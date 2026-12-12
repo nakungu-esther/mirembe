@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
 import * as stats from '../services/statistics.service.js';
 import { currentUser } from '../middleware/auth.js';
-import { idParam } from '../validators/common.js';
+import { z } from 'zod';
+import { idParam, recordId } from '../validators/common.js';
 import {
   adminStatisticListQuery,
   archiveStatisticBody,
@@ -23,7 +24,8 @@ export const adminList = async (req: Request, res: Response) => {
 export const adminSources = async (_req: Request, res: Response) => { ok(res, await stats.adminListSources()); };
 export const adminGet = async (req: Request, res: Response) => { ok(res, await stats.adminGetStatistic(id(req))); };
 export const create = async (req: Request, res: Response) => {
-  created(res, await stats.createStatistic(createStatisticBody.parse(req.body), currentUser(req), ipOf(req)));
+  const { candidateId } = z.object({ candidateId: recordId().optional() }).parse(req.body);
+  created(res, await stats.createStatistic(createStatisticBody.parse(req.body), currentUser(req), ipOf(req), candidateId));
 };
 export const update = async (req: Request, res: Response) => {
   ok(res, await stats.updateStatistic(id(req), updateStatisticBody.parse(req.body), currentUser(req), ipOf(req)));

@@ -10,6 +10,7 @@ export const links = {
   adminSupportRequest: (id: string) => `/admin/support-requests/${id}`,
   cboReport: (id: string) => `/cbo/assigned-reports/${id}`,
   cboSupportRequest: (id: string) => `/cbo/support-requests/${id}`,
+  cboDirectReferral: (id: string) => `/cbo/direct-referrals/${id}`,
   cboReferral: (id: string) => `/cbo/referral-tracking/${id}`,
   cboIntervention: (id: string) => `/cbo/interventions/${id}`,
   cboEscalations: '/cbo/escalations',

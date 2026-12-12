@@ -74,7 +74,8 @@ export function validateImport(r: ImportRecord, ctx: ValidationContext): Validat
     urlOk ? `Fetched from ${new URL(ctx.publicationUrl).hostname}` : `The address ${ctx.publicationUrl} is not one of the source’s official hosts`);
 
   const publishers = [ctx.source.organization, ...(ctx.source.acceptedPublishers ?? [])].map(norm);
-  const publisherOk = publishers.some((p) => norm(r.publisher).includes(p) || p.includes(norm(r.publisher)));
+  const publisher = norm(r.publisher);
+  const publisherOk = publisher.length >= 3 && publishers.some((p) => p === publisher);
   add('PUBLISHER', 'Publisher matches the source', publisherOk, publisherOk ? `Published by ${r.publisher}` : `Published by “${r.publisher}”, not ${ctx.source.organization}`);
 
   const traceable = !!r.sourceRecordRef && !!r.sourceLocation && Object.keys(r.raw).length > 0;

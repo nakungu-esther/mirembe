@@ -39,7 +39,7 @@ export function assertAllowedUrl(raw: string, allowedHosts: string[]): URL {
   } catch {
     throw new SourceFetchError(`Not a valid address: ${raw}`, undefined, false);
   }
-  if (url.protocol !== 'https:') throw new SourceFetchError(`Only https addresses are read (${url.href})`, undefined, false);
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) throw new SourceFetchError(`Only https addresses are read (${url.href})`, undefined, false);
   if (!hostAllowed(url.hostname, allowedHosts)) {
     throw new SourceFetchError(`${url.hostname} is not one of this source's allowed hosts`, undefined, false);
   }
@@ -175,9 +175,9 @@ export function createRobotsChecker(fetcher: Fetcher) {
         const r = await fetcher(`${url.origin}/robots.txt`, { maxBytes: 512 * 1024, timeoutMs: 20_000 });
         cache.set(url.origin, parseRobots(r.body.toString('utf8')));
       } catch (err) {
-        // No robots.txt (4xx) means no restrictions; a server error means stay away for now.
-        const status = (err as SourceFetchError).status;
-        cache.set(url.origin, status && status >= 400 && status < 500 ? [] : 'deny');
+        if (!(err instanceof SourceFetchError) || err.retryable) throw err;
+        // A missing policy differs from a forbidden policy. Fail closed if permission is unclear.
+        cache.set(url.origin, err.status === 404 || err.status === 410 ? [] : 'deny');
       }
     }
     const rules = cache.get(url.origin)!;

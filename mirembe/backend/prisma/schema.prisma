@@ -28,6 +28,7 @@ enum OrganizationType {
 }
 
 enum OrganizationVerificationStatus {
+  SUSPENDED
   PENDING
   UNDER_REVIEW
   VERIFIED
@@ -119,6 +120,11 @@ enum UnresolvedReason {
   INTERVENTIONS_UNSUCCESSFUL
 }
 
+enum ReferralOrigin {
+  DIRECT_REFERRAL
+  SUPPORT_REQUEST
+}
+
 enum ReferralStatus {
   PENDING
   ACCEPTED
@@ -176,35 +182,58 @@ enum CounsellingSessionStatus {
 // ---------- People and organisations ----------
 
 model User {
-  id             String        @id @default(uuid())
-  email          String        @unique
-  passwordHash   String
-  fullName       String
-  phone          String?
-  role           Role
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  isActive       Boolean       @default(true)
-  lastLoginAt    DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  referralFollowUps ReferralFollowUp[]
+  id                 String        @id @default(uuid())
+  email              String        @unique
+  passwordHash       String
+  fullName           String
+  phone              String?
+  role               Role
+  // CBO staff only: the user's job within the organisation and what it allows them to do. Null on
+  // accounts created before staff roles existed (the organisation's original account), which keep full access.
+  staffRole          CboStaffRole?
+  permissions        String[]      @default([])
+  deactivationReason String?
+  organizationId     String?
+  organization       Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  isActive           Boolean       @default(true)
+  lastLoginAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
   refreshTokens         RefreshToken[]
   notifications         Notification[]
   auditLogs             AuditLog[]
-  reviewedReports       PublicReport[]         @relation("ReportReviewer")
-  assignedReports       PublicReport[]         @relation("ReportAssigner")
+  reviewedReports       PublicReport[]                 @relation("ReportReviewer")
+  assignedReports       PublicReport[]                 @relation("ReportAssigner")
   caseVerifications     CaseVerification[]
-  createdRequests       SupportRequest[]       @relation("RequestCreator")
-  escalatedRequests     SupportRequest[]       @relation("RequestEscalator")
-  dispatchedReferrals   Referral[]             @relation("ReferralDispatcher")
-  respondedReferrals    Referral[]             @relation("ReferralResponder")
+  createdRequests       SupportRequest[]               @relation("RequestCreator")
+  escalatedRequests     SupportRequest[]               @relation("RequestEscalator")
+  dispatchedReferrals   Referral[]                     @relation("ReferralDispatcher")
+  respondedReferrals    Referral[]                     @relation("ReferralResponder")
   interventionUpdates   InterventionUpdate[]
-  verifiedOrganizations Organization[]         @relation("OrganizationVerifier")
+  verifiedOrganizations Organization[]                 @relation("OrganizationVerifier")
   submittedDocuments    VerificationDocument[]
-  reviewedCounsellors   Counsellor[]           @relation("CounsellorCredentialReviewer")
-  createdSessions       CounsellingSession[]   @relation("SessionCreator")
+  reviewedCounsellors   Counsellor[]                   @relation("CounsellorCredentialReviewer")
+  createdSessions       CounsellingSession[]           @relation("SessionCreator")
   counsellingNotes      CounsellingNote[]
+  createdStatistics     SocialStatistic[]              @relation("StatisticCreator")
+  reviewedStatistics    SocialStatistic[]              @relation("StatisticReviewer")
+  createdTrustedSources TrustedStatisticSource[]       @relation("TrustedSourceCreator")
+  triggeredSyncJobs     SourceSyncJob[]                @relation("SyncJobTrigger")
+  statisticDecisions    StatisticVerificationHistory[] @relation("StatisticVerificationActor")
+  reviewedCandidates    StatisticCandidate[]           @relation("CandidateReviewer")
+  verifiedReports       PublicReport[]                 @relation("ReportVerifier")
+  sentInvitations       OrganizationInvitation[]       @relation("InvitationSender")
+  uploadedFiles         StoredFile[]
+  organizationChecksReviewed OrganizationVerificationCheck[] @relation("OrganizationVerificationReviewer")
+  recordedMemberships   MembershipApplication[]        @relation("MembershipRecorder")
+  decidedMemberships    MembershipApplication[]        @relation("MembershipDecider")
+  needsAssessments      NeedsAssessment[]
+  complianceReports     ComplianceReport[]             @relation("ComplianceCreator")
+  reviewedCompliance    ComplianceReport[]             @relation("ComplianceReviewer")
+  caseOutcomes          CaseOutcome[]
+  escalationNotes       EscalationNote[]
 
   @@index([organizationId])
   @@index([role])
@@ -228,6 +257,7 @@ model RefreshToken {
 }
 
 model Organization {
+  capacityReportedAt DateTime?
   id                     String                         @id @default(uuid())
   name                   String                         @unique
   type                   OrganizationType
@@ -263,6 +293,12 @@ model Organization {
   verificationStatus     OrganizationVerificationStatus @default(PENDING)
   // Person the platform contacts about the organisation (may differ from the account holder).
   contactPerson          String?
+  subcounty              String?
+  parish                 String?
+  // How the organisation is governed (board, executive committee, general assembly...).
+  governanceStructure    String?
+  // Office bearers: [{ name, position, phone?, email? }].
+  leadership             Json?
   verificationNote       String?
   // Set when an administrator rejects the organisation; cleared when it resubmits.
   rejectionReason        String?
@@ -273,22 +309,32 @@ model Organization {
   createdAt              DateTime                       @default(now())
   updatedAt              DateTime                       @updatedAt
 
-  users                 User[]
-  verificationDocuments VerificationDocument[]
-  services              Service[]
-  assignedReports       PublicReport[]
-  caseVerifications     CaseVerification[]
-  supportRequests       SupportRequest[]
-  referrals             Referral[]
-  interventions         Intervention[]
-  counsellors           Counsellor[]
-  enquiries             SupportEnquiryRecipient[]
+  users                  User[]
+  verificationDocuments  VerificationDocument[]
+  verificationChecks     OrganizationVerificationCheck[]
+  services               Service[]
+  assignedReports        PublicReport[]
+  caseVerifications      CaseVerification[]
+  supportRequests        SupportRequest[]
+  referrals              Referral[]
+  directReferrals        Referral[] @relation("DirectReferralCbo")
+  interventions          Intervention[]
+  counsellors            Counsellor[]
+  enquiries              SupportEnquiryRecipient[]
+  invitations            OrganizationInvitation[]
+  files                  StoredFile[]
+  membershipApplications MembershipApplication[]
+  needsAssessments       NeedsAssessment[]
+  complianceReports      ComplianceReport[]
 
   @@index([type, verificationStatus])
+  @@index([verificationStatus, verificationExpiresAt])
   @@index([district])
 }
 
 model Service {
+  capacityReportedAt DateTime?
+  directReferrals Referral[]
   id                      String              @id @default(uuid())
   organizationId          String
   organization            Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -298,11 +344,17 @@ model Service {
   eligibility             String?
   assistanceType          String?
   districtsServed         String[]
+  subcounties             String[]            @default([])
   targetBeneficiaries     String[]
   availability            ServiceAvailability @default(AVAILABLE)
   availableCapacity       Int?
   referralRequirements    String?
   applicationInstructions String?
+  contactPerson           String?
+  contactPhone            String?
+  contactEmail            String?
+  // StoredFile ids (purpose SERVICE) of the organisation's own files.
+  documentIds             String[]            @default([])
   // Counselling services only: the kinds of counselling offered and how they are delivered.
   counsellingTypes        CounsellingType[]   @default([])
   deliveryModes           DeliveryMode[]      @default([])
@@ -321,29 +373,34 @@ model Service {
 // ---------- Case flow ----------
 
 model PublicReport {
-  id              String          @id @default(uuid())
-  referenceNumber String          @unique
-  category        SupportCategory
-  district        String
-  community       String
-  description     String
-  peopleAffected  Int
-  reporterName    String?
-  reporterContact String?
-  status          ReportStatus    @default(SUBMITTED)
+  id                String          @id @default(uuid())
+  referenceNumber   String          @unique
+  category          SupportCategory
+  district          String
+  community         String
+  description       String
+  peopleAffected    Int
+  reporterName      String?
+  reporterContact   String?
+  status            ReportStatus    @default(SUBMITTED)
   cboVisibility   CboReportVisibility @default(ACTIVE)
-  reviewNotes     String?
-  rejectionReason String?
-  reviewedById    String?
-  reviewedBy      User?           @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  reviewedAt      DateTime?
-  assignedCboId   String?
-  assignedCbo     Organization?   @relation(fields: [assignedCboId], references: [id], onDelete: SetNull)
-  assignedById    String?
-  assignedBy      User?           @relation("ReportAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
-  assignedAt      DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  reviewNotes       String?
+  rejectionReason   String?
+  reviewedById      String?
+  reviewedBy        User?           @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt        DateTime?
+  assignedCboId     String?
+  assignedCbo       Organization?   @relation(fields: [assignedCboId], references: [id], onDelete: SetNull)
+  assignedById      String?
+  assignedBy        User?           @relation("ReportAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  assignedAt        DateTime?
+  // Set by an administrator after confirming the need. Only verified reports can become support requests.
+  verifiedAt        DateTime?
+  verifiedById      String?
+  verifiedBy        User?           @relation("ReportVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  verificationNotes String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   verifications  CaseVerification[]
   supportRequest SupportRequest?
@@ -354,7 +411,8 @@ model PublicReport {
   @@index([district])
 }
 
-// Verification is kept as history: a CBO may first ask for more information, then verify.
+// Historical CBO field verifications. Verification is now done by administrators (PublicReport.verifiedAt);
+// these records are kept and shown as history only.
 model CaseVerification {
   id               String                 @id @default(uuid())
   reportId         String
@@ -374,40 +432,47 @@ model CaseVerification {
 }
 
 model SupportRequest {
-  id                  String               @id @default(uuid())
-  referenceNumber     String               @unique
-  reportId            String               @unique
-  report              PublicReport         @relation(fields: [reportId], references: [id], onDelete: Restrict)
-  cboId               String
-  cbo                 Organization         @relation(fields: [cboId], references: [id], onDelete: Restrict)
-  createdById         String
-  createdBy           User                 @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  title               String
-  category            SupportCategory
-  description         String
-  district            String
-  community           String
-  peopleAffected      Int
-  urgency             Urgency
-  requiredServices    String[]
-  status              SupportRequestStatus @default(OPEN)
+  id                     String               @id @default(uuid())
+  referenceNumber        String               @unique
+  reportId               String               @unique
+  report                 PublicReport         @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  cboId                  String
+  cbo                    Organization         @relation(fields: [cboId], references: [id], onDelete: Restrict)
+  createdById            String
+  createdBy              User                 @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  title                  String
+  category               SupportCategory
+  description            String
+  district               String
+  subcounty              String?
+  community              String
+  peopleAffected         Int
+  urgency                Urgency
+  requiredServices       String[]
+  expectedAssistanceDate DateTime?
+  additionalInformation  String?
+  // StoredFile ids (purpose SUPPORT_REQUEST) belonging to the CBO.
+  documentIds            String[]             @default([])
+  status                 SupportRequestStatus @default(OPEN)
   // How long NGOs have to respond after dispatch before the request is flagged.
-  responseWindowHours Int                  @default(72)
-  responseDeadline    DateTime?
-  dispatchedAt        DateTime?
-  unresolvedReason    UnresolvedReason?
-  unresolvedAt        DateTime?
-  escalatedAt         DateTime?
-  escalatedById       String?
-  escalatedBy         User?                @relation("RequestEscalator", fields: [escalatedById], references: [id], onDelete: SetNull)
-  escalationNotes     String?
-  outcomeSummary      String?
-  outcomeConfirmedAt  DateTime?
-  resolvedAt          DateTime?
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  responseWindowHours    Int                  @default(72)
+  responseDeadline       DateTime?
+  dispatchedAt           DateTime?
+  unresolvedReason       UnresolvedReason?
+  unresolvedAt           DateTime?
+  escalatedAt            DateTime?
+  escalatedById          String?
+  escalatedBy            User?                @relation("RequestEscalator", fields: [escalatedById], references: [id], onDelete: SetNull)
+  escalationNotes        String?
+  outcomeSummary         String?
+  outcomeConfirmedAt     DateTime?
+  resolvedAt             DateTime?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
 
-  referrals Referral[]
+  referrals         Referral[]
+  outcomes          CaseOutcome[]
+  escalationHistory EscalationNote[]
 
   @@index([cboId, status])
   @@index([status, responseDeadline])
@@ -415,14 +480,39 @@ model SupportRequest {
 
 model Referral {
   id                 String         @id @default(uuid())
-  supportRequestId   String
-  supportRequest     SupportRequest @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  origin             ReferralOrigin @default(SUPPORT_REQUEST)
+  supportRequestId   String?
+  supportRequest     SupportRequest? @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  cboId              String?
+  cbo                Organization?  @relation("DirectReferralCbo", fields: [cboId], references: [id], onDelete: Restrict)
+  serviceId          String?
+  service            Service?       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  alternativeForId   String?
+  alternativeFor     Referral?      @relation("AlternativeReferrals", fields: [alternativeForId], references: [id], onDelete: Restrict)
+  alternatives       Referral[]     @relation("AlternativeReferrals")
+  followUps          ReferralFollowUp[]
+  documentIds        String[]       @default([])
+  caseReference      String?
+  category           SupportCategory?
+  reason             String?
+  needDescription    String?
+  district           String?
+  subcounty          String?
+  community          String?
+  urgency            Urgency?
+  peopleAffected     Int?
+  preferredDate      DateTime?
+  consentedAt        DateTime?
+  message            String?
   ngoId              String
   ngo                Organization   @relation(fields: [ngoId], references: [id], onDelete: Restrict)
   status             ReferralStatus @default(PENDING)
   declineReason      String?
   informationRequest String?
   informationReply   String?
+  // Set when the CBO withdraws a referral the organisation has not yet accepted or declined.
+  cancellationReason String?
+  cancelledAt        DateTime?
   responseNote       String?
   respondedAt        DateTime?
   respondedById      String?
@@ -436,30 +526,54 @@ model Referral {
 
   // One referral per NGO per support request: the duplicate-referral guard.
   @@unique([supportRequestId, ngoId])
+  @@unique([cboId, ngoId, serviceId, caseReference])
+  @@index([cboId, status])
+  @@index([alternativeForId])
   @@index([ngoId, status])
 }
 
+model ReferralFollowUp {
+  id         String   @id @default(uuid())
+  referralId String
+  referral   Referral @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  message    String
+  createdAt  DateTime @default(now())
+
+  @@index([referralId, createdAt])
+}
+
 model Intervention {
-  id                 String             @id @default(uuid())
-  referralId         String             @unique
-  referral           Referral           @relation(fields: [referralId], references: [id], onDelete: Cascade)
-  ngoId              String
-  ngo                Organization       @relation(fields: [ngoId], references: [id], onDelete: Restrict)
-  assistanceProvided String
-  description        String?
-  status             InterventionStatus @default(NOT_STARTED)
-  progress           Int                @default(0)
-  startDate          DateTime?
-  completionDate     DateTime?
-  outcome            String?
+  id                     String             @id @default(uuid())
+  referralId             String             @unique
+  referral               Referral           @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  ngoId                  String
+  ngo                    Organization       @relation(fields: [ngoId], references: [id], onDelete: Restrict)
+  assistanceProvided     String
+  description            String?
+  status                 InterventionStatus @default(NOT_STARTED)
+  progress               Int                @default(0)
+  startDate              DateTime?
+  expectedCompletionDate DateTime?
+  completionDate         DateTime?
+  outcome                String?
+  challenges             String?
+  evidenceSummary        String?
+  // StoredFile ids (purpose INTERVENTION_EVIDENCE) uploaded by the delivering organisation.
+  evidenceFileIds        String[]           @default([])
+  // The CBO's latest request for a progress update; cleared when the organisation posts one.
+  updateRequestedAt      DateTime?
+  updateRequestNote      String?
   // Rehabilitation centres: the counsellor responsible for this person's counselling.
-  counsellorId       String?
-  counsellor         Counsellor?        @relation(fields: [counsellorId], references: [id], onDelete: SetNull)
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
+  counsellorId           String?
+  counsellor             Counsellor?        @relation(fields: [counsellorId], references: [id], onDelete: SetNull)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
 
   updates  InterventionUpdate[]
   sessions CounsellingSession[]
+  outcomes CaseOutcome[]
 
   @@index([ngoId, status])
 }
@@ -495,6 +609,7 @@ model Notification {
 }
 
 model AuditLog {
+  @@index([entityType, entityId, action, createdAt])
   id         String   @id @default(uuid())
   actorId    String?
   actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
@@ -535,7 +650,71 @@ enum VerificationDocumentType {
  * Evidence an organisation submits for verification. The MVP stores a reference to the document
  * (its number, or a link to where the organisation keeps it securely), not the file itself.
  */
+enum VerificationCheckKind {
+  URSB_REGISTRATION
+  NGO_CERTIFICATE
+  NGO_PERMIT
+  CBO_CERTIFICATE
+  CBO_PERMIT
+  REHAB_REGISTRATION
+  REHAB_LICENCE
+}
+
+enum VerificationCheckStatus {
+  NOT_STARTED
+  PENDING_DOCUMENTS
+  PENDING_EXTERNAL_VERIFICATION
+  PENDING_AUTHORITY_CONFIRMATION
+  VERIFIED
+  EXPIRED
+  REQUIRES_REVIEW
+  VERIFICATION_FAILED
+  SUSPENDED
+}
+
+enum VerificationResult {
+  MANUAL_CONFIRMATION_REQUIRED
+  RECORD_FOUND
+  RECORD_NOT_FOUND
+  DETAILS_MISMATCH
+  REGISTRY_UNAVAILABLE
+  NOT_APPLICABLE
+  DOCUMENTS_REQUESTED
+}
+
+model OrganizationVerificationCheck {
+  id                   String                  @id @default(uuid())
+  organizationId       String
+  organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  kind                 VerificationCheckKind
+  status               VerificationCheckStatus @default(NOT_STARTED)
+  result               VerificationResult?
+  provider             String
+  observed             Json?
+  evidenceDocumentId   String?
+  evidenceDocument     VerificationDocument?   @relation(fields: [evidenceDocumentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  authorityReference   String?
+  reviewerId           String?
+  reviewer             User?                   @relation("OrganizationVerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewedAt           DateTime?
+  applicantConfirmedAt DateTime?
+  expiresAt            DateTime?
+  reason               String?
+  updatedAt            DateTime                @updatedAt
+
+  @@unique([organizationId, kind])
+  @@index([kind, status])
+}
+
 model VerificationDocument {
+  fileId        String?                 @unique
+  file          StoredFile?             @relation(fields: [fileId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  checkKind     VerificationCheckKind?
+  withdrawnAt   DateTime?
+  extraction    Json?
+  checks        OrganizationVerificationCheck[]
+
+  @@unique([id, organizationId])
   id             String                   @id @default(uuid())
   organizationId String
   organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -660,7 +839,9 @@ model SupportEnquiry {
   @@index([createdAt])
 }
 
-/** One organisation's copy of an enquiry. Each organisation sees and updates only its own. */
+/**
+ * One organisation's copy of an enquiry. Each organisation sees and updates only its own.
+ */
 model SupportEnquiryRecipient {
   id             String         @id @default(uuid())
   enquiryId      String
@@ -677,4 +858,663 @@ model SupportEnquiryRecipient {
 
   @@unique([enquiryId, organizationId])
   @@index([organizationId, status, createdAt])
+}
+
+// ---------------------------------------------------------------- National social statistics
+// Externally published figures about social challenges in Uganda (UBOS, ministries, UN agencies,
+// peer-reviewed research). They are kept apart from Mirembe's own platform figures, which are always
+// computed from platform records and never stored here. Only VERIFIED statistics are public.
+
+enum StatisticCategory {
+  EDUCATION
+  STREET_CONNECTED_CHILDREN
+  SUBSTANCE_USE
+  CHILD_PROTECTION
+  POVERTY_BASIC_NEEDS
+  FOOD_INSECURITY
+  HEALTHCARE
+  SHELTER
+  DISABILITY
+  GENDER_BASED_VIOLENCE
+}
+
+enum StatisticUnit {
+  PERCENT
+  COUNT
+  // Rates as published, e.g. deaths per 1,000 live births. Never converted to percentages.
+  RATE_PER_1000
+  RATE_PER_100000
+}
+
+/**
+ * How the published value should be read: "over 2,600" is AT_LEAST, "roughly 3,600" APPROXIMATE.
+ */
+enum StatisticValueQualifier {
+  EXACT
+  APPROXIMATE
+  AT_LEAST
+}
+
+/**
+ * What the figure describes: the whole country, part of it, or one study's participants.
+ */
+enum GeographicLevel {
+  NATIONAL
+  REGIONAL
+  SUB_REGIONAL
+  DISTRICT
+  CITY
+  COMMUNITY
+  STUDY_POPULATION
+}
+
+enum StatisticVerificationStatus {
+  PENDING_REVIEW
+  VERIFIED
+  REJECTED
+  ARCHIVED
+}
+
+/**
+ * A publication: one report, article or dataset can be the source of many statistics. Entered by an
+ * administrator or discovered automatically from a trusted source (see TrustedStatisticSource).
+ */
+model StatisticSource {
+  id              String   @id @default(uuid())
+  organization    String
+  title           String
+  // The document itself (report PDF, article page, dataset query), not a news story about it.
+  url             String   @unique
+  publicationYear Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // ---- Set only for publications found by automated discovery ----
+  trustedSourceId String?
+  trustedSource   TrustedStatisticSource? @relation(fields: [trustedSourceId], references: [id], onDelete: SetNull)
+  // The publisher's own identifier (dataset id, media id, indicator code).
+  externalId      String?
+  fileType        PublicationFileType?
+  // Changes when the publisher replaces or updates the publication (modified date, ETag, hash).
+  contentVersion  String?
+  publishedAt     DateTime?
+  discoveredAt    DateTime?
+  lastCheckedAt   DateTime?
+  discoveryStatus PublicationStatus?
+  // Why discovery thought it relevant, e.g. matched categories.
+  relevance       String[]                @default([])
+  statusNote      String?
+  replacedById    String?
+  replacedBy      StatisticSource?        @relation("PublicationReplacement", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces        StatisticSource[]       @relation("PublicationReplacement")
+
+  statistics SocialStatistic[]
+  candidates StatisticCandidate[]
+  importLogs StatisticImportLog[]
+
+  @@unique([trustedSourceId, externalId])
+  @@index([discoveryStatus])
+}
+
+// ---------------------------------------------------------------- Automated statistics ingestion
+
+/**
+ * How a trusted source is read. Only documented APIs and published downloads are used.
+ */
+enum StatisticConnector {
+  UGANDA_OPEN_DATA // documented opendata.ug public catalogue
+  SDMX_API // SDMX REST data API (e.g. UNICEF Data Warehouse)
+  KNOEMA_CATALOGUE // Open Data for Africa / Knoema dataset catalogue (UBOS open data portal)
+  WORDPRESS_MEDIA // WordPress REST media listing of published PDFs (UBOS, ministries)
+  CKAN_API // CKAN open data catalogue API
+  CSV_FILE // One published CSV download
+  EXCEL_FILE // One published Excel download
+  PDF_FILE // One published PDF
+}
+
+enum StatisticSourceKind {
+  NATIONAL_STATISTICS_OFFICE
+  OPEN_DATA_PLATFORM
+  GOVERNMENT_MINISTRY
+  UN_AGENCY
+  RESEARCH_INSTITUTION
+}
+
+enum SyncFrequency {
+  DAILY
+  WEEKLY
+}
+
+enum PublicationFileType {
+  API
+  CSV
+  EXCEL
+  PDF
+  DATASET
+}
+
+enum PublicationStatus {
+  DISCOVERED // found, not yet extracted
+  EXTRACTED // statistics or candidates extracted
+  NEEDS_REVIEW // discovered but values cannot be extracted automatically
+  NO_STATISTICS // read, nothing relevant found
+  IGNORED // an administrator marked it not relevant
+  REPLACED // the publisher replaced it with a newer version
+  FAILED
+}
+
+enum SyncJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL // finished, with some publications failing
+  FAILED
+}
+
+enum SyncTrigger {
+  SCHEDULED
+  MANUAL
+  RETRY
+}
+
+enum ImportLogLevel {
+  INFO
+  WARNING
+  ERROR
+}
+
+enum StatisticOrigin {
+  MANUAL
+  IMPORTED
+}
+
+enum VerificationMethod {
+  AUTOMATIC
+  MANUAL
+}
+
+enum CandidateStatus {
+  PENDING_REVIEW
+  PROMOTED // an administrator completed it into a statistic
+  REJECTED
+}
+
+/**
+ * A trusted publisher Mirembe reads automatically, and how. Configured by administrators.
+ * (StatisticSource is the individual publication.)
+ */
+model TrustedStatisticSource {
+  id                  String              @id @default(uuid())
+  name                String              @unique
+  organization        String
+  kind                StatisticSourceKind
+  connector           StatisticConnector
+  // Catalogue or API root, e.g. https://sdmx.data.unicef.org/ws/public/sdmxapi/rest
+  baseUrl             String
+  // Hosts the source's documents may come from. A link on any other host is never followed.
+  allowedHosts        String[]
+  // Connector settings: indicators to read, keywords, column mappings. Validated per connector.
+  config              Json                @default("{}")
+  // Structured data from this source may be verified automatically when every check passes.
+  autoVerify          Boolean             @default(false)
+  isActive            Boolean             @default(true)
+  frequency           SyncFrequency       @default(WEEKLY)
+  lastSyncedAt        DateTime?
+  lastSuccessAt       DateTime?
+  nextSyncAt          DateTime?
+  consecutiveFailures Int                 @default(0)
+  lastError           String?
+  notes               String?
+  createdById         String?
+  createdBy           User?               @relation("TrustedSourceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  publications StatisticSource[]
+  jobs         SourceSyncJob[]
+  importLogs   StatisticImportLog[]
+  candidates   StatisticCandidate[]
+  statistics   SocialStatistic[]
+
+  @@index([isActive, nextSyncAt])
+}
+
+/**
+ * One synchronisation run of a trusted source. At most one is queued or running per source.
+ */
+model SourceSyncJob {
+  id                  String                 @id @default(uuid())
+  sourceId            String
+  source              TrustedStatisticSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  trigger             SyncTrigger
+  status              SyncJobStatus          @default(QUEUED)
+  attempt             Int                    @default(1)
+  runAfter            DateTime               @default(now())
+  startedAt           DateTime?
+  heartbeatAt         DateTime?
+  finishedAt          DateTime?
+  publicationsFound   Int                    @default(0)
+  publicationsNew     Int                    @default(0)
+  publicationsUpdated Int                    @default(0)
+  statisticsCreated   Int                    @default(0)
+  statisticsVerified  Int                    @default(0)
+  statisticsForReview Int                    @default(0)
+  candidatesCreated   Int                    @default(0)
+  duplicatesSkipped   Int                    @default(0)
+  errorMessage        String?
+  triggeredById       String?
+  triggeredBy         User?                  @relation("SyncJobTrigger", fields: [triggeredById], references: [id], onDelete: SetNull)
+  retryOfId           String?
+  createdAt           DateTime               @default(now())
+
+  logs StatisticImportLog[]
+
+  @@index([status, runAfter])
+  @@index([sourceId, createdAt])
+}
+
+/**
+ * What happened to each publication and record during a sync: the extraction audit trail.
+ */
+model StatisticImportLog {
+  id            String                  @id @default(uuid())
+  jobId         String?
+  job           SourceSyncJob?          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  sourceId      String?
+  source        TrustedStatisticSource? @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  publicationId String?
+  publication   StatisticSource?        @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+  statisticId   String?
+  candidateId   String?
+  level         ImportLogLevel          @default(INFO)
+  // e.g. publication.discovered, statistic.auto_verified, statistic.duplicate, statistic.conflict
+  action        String
+  message       String
+  details       Json?
+  createdAt     DateTime                @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([statisticId])
+  @@index([publicationId])
+}
+
+/**
+ * Every change of a statistic's verification status, automatic or by an administrator.
+ */
+model StatisticVerificationHistory {
+  id          String                       @id @default(uuid())
+  statisticId String
+  statistic   SocialStatistic              @relation(fields: [statisticId], references: [id], onDelete: Cascade)
+  fromStatus  StatisticVerificationStatus?
+  toStatus    StatisticVerificationStatus
+  method      VerificationMethod
+  actorId     String?
+  actor       User?                        @relation("StatisticVerificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  // The validation results at the time, for automatic decisions and reviews.
+  checks      Json?
+  note        String?
+  createdAt   DateTime                     @default(now())
+
+  @@index([statisticId, createdAt])
+}
+
+/**
+ * A figure found in a publication that cannot become a statistic automatically: text extracted
+ * from a PDF, an ambiguous table, or a value conflicting with an existing figure. It keeps only
+ * what was actually found; an administrator supplies the context and completes it, or rejects it.
+ */
+model StatisticCandidate {
+  id                String                 @id @default(uuid())
+  sourceId          String
+  source            TrustedStatisticSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  publicationId     String
+  publication       StatisticSource        @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  jobId             String?
+  extractionMethod  String
+  // The value and unit as printed, e.g. "34.2%". value/unit only when unambiguous.
+  rawValue          String
+  value             Decimal?               @db.Decimal(16, 3)
+  unit              StatisticUnit?
+  // The passage, table row or record it came from, verbatim.
+  evidence          String
+  sourceLocation    String
+  suggestedCategory StatisticCategory?
+  yearsMentioned    Int[]                  @default([])
+  reason            String
+  // Stable fingerprint so re-reading the same publication never adds the same candidate twice.
+  dedupeKey         String                 @unique
+  status            CandidateStatus        @default(PENDING_REVIEW)
+  statisticId       String?
+  reviewedById      String?
+  reviewedBy        User?                  @relation("CandidateReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewNote        String?
+  reviewedAt        DateTime?
+  createdAt         DateTime               @default(now())
+
+  @@index([status, createdAt])
+  @@index([publicationId])
+}
+
+model SocialStatistic {
+  id                 String                      @id @default(uuid())
+  // Stable key used by the dataset import so re-running it updates rather than duplicates.
+  slug               String                      @unique
+  title              String
+  description        String
+  category           StatisticCategory
+  // Observations with the same code are measured the same way and may be charted together.
+  indicatorCode      String
+  value              Decimal                     @db.Decimal(16, 3)
+  valueQualifier     StatisticValueQualifier     @default(EXACT)
+  unit               StatisticUnit
+  country            String                      @default("Uganda")
+  geographicLevel    GeographicLevel
+  geographicArea     String
+  populationGroup    String
+  ageRange           String?
+  // e.g. dimension "Sex", value "Female". Empty for the overall figure.
+  breakdownDimension String?
+  breakdownValue     String?
+  // As published ("2024/25", "2019–2020") and the year it ends, for ordering and age checks.
+  dataPeriod         String
+  dataYear           Int
+  publicationYear    Int
+  sourceId           String
+  source             StatisticSource             @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  // Where in the source the figure appears, e.g. "Table 3.4, p. 26".
+  sourceLocation     String?
+  methodology        String
+  // Limits a reader must know, e.g. "one study population, not a national estimate".
+  caveats            String?
+  // Shown prominently on the public page; overlapping figures are never added together.
+  isHeadline         Boolean                     @default(false)
+  // ---- Provenance of automatically imported figures ----
+  origin             StatisticOrigin             @default(MANUAL)
+  trustedSourceId    String?
+  trustedSource      TrustedStatisticSource?     @relation(fields: [trustedSourceId], references: [id], onDelete: SetNull)
+  // API, CSV, EXCEL or PDF.
+  extractionMethod   String?
+  // The publisher's key for the record, e.g. an SDMX series key.
+  sourceRecordRef    String?
+  // The record exactly as received, kept as evidence.
+  rawRecord          Json?
+  // Results of the automated validation checks.
+  validationChecks   Json?
+  importJobId        String?
+  verificationMethod VerificationMethod?
+  verificationStatus StatisticVerificationStatus @default(PENDING_REVIEW)
+  lastVerifiedAt     DateTime?
+  reviewedById       String?
+  reviewedBy         User?                       @relation("StatisticReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewNote         String?
+  archivedAt         DateTime?
+  archiveReason      String?
+  // A newer figure that replaces this one; set when the replacement is verified.
+  supersededById     String?
+  supersededBy       SocialStatistic?            @relation("StatisticSupersession", fields: [supersededById], references: [id], onDelete: SetNull)
+  supersedes         SocialStatistic[]           @relation("StatisticSupersession")
+  createdById        String?
+  createdBy          User?                       @relation("StatisticCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt          DateTime                    @default(now())
+  updatedAt          DateTime                    @updatedAt
+
+  verificationHistory StatisticVerificationHistory[]
+
+  @@index([verificationStatus, category])
+  @@index([indicatorCode, dataYear])
+  @@index([sourceId])
+}
+
+// ---------------------------------------------------------------- CBO operations
+
+/**
+ * A CBO staff member's job. Each carries default permissions; an administrator of the CBO may change them.
+ */
+enum CboStaffRole {
+  CBO_ADMINISTRATOR
+  CASE_COORDINATOR
+  COMMUNITY_OUTREACH_OFFICER
+  MEMBERSHIP_OFFICER
+  REPORTING_OFFICER
+}
+
+/**
+ * A single-use link for a colleague to join an organisation. Only a hash of the token is stored; the
+ * link is shown once to the inviting administrator, who shares it. Expires after 7 days.
+ */
+model OrganizationInvitation {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  fullName       String
+  staffRole      CboStaffRole
+  permissions    String[]
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  acceptedUserId String?
+  revokedAt      DateTime?
+  invitedById    String
+  invitedBy      User         @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}
+
+enum StoredFilePurpose {
+  VERIFICATION_EVIDENCE
+  DIRECT_REFERRAL
+  SUPPORT_REQUEST
+  NEEDS_ASSESSMENT
+  CASE_OUTCOME
+  INTERVENTION_EVIDENCE
+  SERVICE
+  MEMBERSHIP
+  ORGANISATION_DOCUMENT
+  COMPLIANCE
+}
+
+/**
+ * An uploaded file kept on the API server's private disk (UPLOAD_DIR), outside any web root. Served
+ * only through the API, to the owning organisation, administrators, and, for intervention evidence,
+ * the CBO whose request it belongs to.
+ */
+model StoredFile {
+  verificationDocuments VerificationDocument[]
+  @@unique([id, organizationId])
+  id             String            @id @default(uuid())
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  uploadedById   String?
+  uploadedBy     User?             @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  purpose        StoredFilePurpose
+  // Free label, e.g. "Permit to Operate" for organisation documents.
+  label          String?
+  originalName   String
+  mimeType       String
+  sizeBytes      Int
+  sha256         String
+  // File name inside UPLOAD_DIR. Never derived from user input.
+  storageKey     String            @unique
+  deletedAt      DateTime?
+  createdAt      DateTime          @default(now())
+
+  @@index([organizationId, purpose])
+}
+
+enum MembershipStatus {
+  PENDING
+  MORE_INFORMATION_REQUIRED
+  APPROVED
+  DECLINED
+  DEACTIVATED
+}
+
+/**
+ * Someone asking to become a member of a CBO. A membership record only: approving it never creates
+ * a platform login. Platform accounts are managed separately under organisation users.
+ */
+model MembershipApplication {
+  id                 String           @id @default(uuid())
+  organizationId     String
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fullName           String
+  phone              String
+  email              String?
+  district           String
+  subcounty          String?
+  reason             String
+  experience         String?
+  documentIds        String[]         @default([])
+  consentedAt        DateTime
+  // PUBLIC: submitted by the applicant; RECORDED: entered by CBO staff from a paper form.
+  source             String           @default("PUBLIC")
+  recordedById       String?
+  recordedBy         User?            @relation("MembershipRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  status             MembershipStatus @default(PENDING)
+  decisionReason     String?
+  informationRequest String?
+  decidedById        String?
+  decidedBy          User?            @relation("MembershipDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt          DateTime?
+  deactivatedAt      DateTime?
+  deactivationReason String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([organizationId, status, createdAt])
+}
+
+/**
+ * A CBO's own assessment of local needs. CBO-reported information, not official statistics.
+ */
+model NeedsAssessment {
+  id                    String          @id @default(uuid())
+  organizationId        String
+  organization          Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById           String
+  createdBy             User            @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  title                 String
+  district              String
+  subcounty             String
+  parish                String?
+  village               String?
+  assessmentDate        DateTime
+  category              SupportCategory
+  description           String
+  estimatedAffected     Int?
+  ageGroup              String?
+  evidenceSource        String
+  priority              Urgency
+  existingInterventions String?
+  unmetNeeds            String
+  recommendedSupport    String
+  documentIds           String[]        @default([])
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([organizationId, assessmentDate])
+  @@index([organizationId, category])
+}
+
+enum ComplianceReportType {
+  ACTIVITY_REPORT
+  FINANCIAL_REPORT
+  WORK_PLAN_BUDGET
+  ANNUAL_RETURN
+}
+
+enum ComplianceReportStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  CHANGES_REQUESTED
+}
+
+/**
+ * Reports and returns a CBO keeps on Mirembe. Mirembe stores and tracks them, and administrators may
+ * review them; nothing is sent to any government authority.
+ */
+model ComplianceReport {
+  id               String                 @id @default(uuid())
+  organizationId   String
+  organization     Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type             ComplianceReportType
+  title            String
+  periodStart      DateTime
+  periodEnd        DateTime
+  summary          String?
+  totalIncome      Decimal?               @db.Decimal(16, 2)
+  totalExpenditure Decimal?               @db.Decimal(16, 2)
+  budgetAmount     Decimal?               @db.Decimal(16, 2)
+  documentIds      String[]               @default([])
+  status           ComplianceReportStatus @default(DRAFT)
+  submittedAt      DateTime?
+  reviewNote       String?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  reviewedBy       User?                  @relation("ComplianceReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdById      String
+  createdBy        User                   @relation("ComplianceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@index([organizationId, type, periodEnd])
+  @@index([status])
+}
+
+enum CaseOutcomeStatus {
+  SUCCESSFULLY_SUPPORTED
+  PARTIALLY_SUPPORTED
+  UNRESOLVED
+  REFERRED_TO_ANOTHER_PROVIDER
+  CLOSED_WITH_EXPLANATION
+}
+
+/**
+ * The CBO's confirmation of what a support request achieved. Kept as history; the latest one counts.
+ */
+model CaseOutcome {
+  id                 String            @id @default(uuid())
+  supportRequestId   String
+  supportRequest     SupportRequest    @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  interventionId     String?
+  intervention       Intervention?     @relation(fields: [interventionId], references: [id], onDelete: SetNull)
+  status             CaseOutcomeStatus
+  assistanceReceived String
+  peopleSupported    Int
+  description        String
+  remainingNeeds     String?
+  followUpRequired   Boolean           @default(false)
+  followUpDate       DateTime?
+  documentIds        String[]          @default([])
+  confirmedById      String
+  confirmedBy        User              @relation(fields: [confirmedById], references: [id], onDelete: Restrict)
+  createdAt          DateTime          @default(now())
+
+  @@index([supportRequestId, createdAt])
+}
+
+enum EscalationNoteKind {
+  FOLLOW_UP
+  ALTERNATIVE_PROVIDER_REQUEST
+  ADMIN_ESCALATION
+}
+
+/**
+ * The escalation history of a support request: CBO follow-up notes, requests to the administrator, escalations.
+ */
+model EscalationNote {
+  id               String             @id @default(uuid())
+  supportRequestId String
+  supportRequest   SupportRequest     @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  authorId         String?
+  author           User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  kind             EscalationNoteKind
+  note             String
+  createdAt        DateTime           @default(now())
+
+  @@index([supportRequestId, createdAt])
 }

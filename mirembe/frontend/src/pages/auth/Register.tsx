@@ -16,7 +16,7 @@ import { ServiceRegistrationForm, emptyService, type ServiceFormValue } from '@/
 import { CategoryChip } from '@/components/directory/OrganisationCard';
 import { AVAILABILITY, ORGANISATION_TYPES, availabilityInfo, isOrganisationType, organisationType, serviceCategory } from '@/constants/directory';
 import { authService } from '@/services/authService';
-import { ApiError, errorMessage } from '@/services/api';
+import { api, ApiError, errorMessage } from '@/services/api';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/utils/format';
@@ -71,7 +71,8 @@ const schema = z
     website: text(200).refine((v) => !v || /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(v), 'Enter a valid web address'),
     // Step 2. Which of these are required depends on the type (see superRefine below).
     ursbNumber: text(80), ngoBureauNumber: text(80), certificateNumber: text(80), permitNumber: text(80), permitExpiry: text(10),
-    cboRegistrationNumber: text(80), registrationDistrict: text(80),
+    cboRegistrationNumber: text(80), registrationDistrict: text(80), subcounty: text(80), issuingAuthority: text(160),
+    legalEntityType: text(100), certificateIssueDate: text(10), permitIssueDate: text(10), licenceIssueDate: text(10),
     legalRegistrationNumber: text(80), licenceType: text(160), licensingAuthority: text(160), licenceNumber: text(80), licenceExpiry: text(10),
     // Step 3
     categories: z.array(z.string()).min(1, 'Choose at least one service your organisation provides'),
@@ -97,6 +98,8 @@ const schema = z
     const need = (field: keyof typeof v, message: string) => { if (!String(v[field] ?? '').trim()) ctx.addIssue({ code: 'custom', path: [field], message }); };
     const notPast = (field: 'permitExpiry' | 'licenceExpiry', message: string) => { const d = v[field]; if (d && d < today()) ctx.addIssue({ code: 'custom', path: [field], message }); };
     if (v.type === 'NGO') {
+      need('ursbNumber', 'Enter the URSB registration number');
+      need('permitIssueDate', 'Enter the permit issue date');
       need('ngoBureauNumber', 'Enter the NGO Bureau registration number');
       need('permitNumber', 'Enter the permit of operation number');
       need('permitExpiry', 'Enter the permit expiry date');
@@ -104,11 +107,16 @@ const schema = z
     } else if (v.type === 'CBO') {
       need('cboRegistrationNumber', 'Enter the CBO registration number');
       need('registrationDistrict', 'Choose the district of registration');
+      need('subcounty', 'Enter the subcounty');
+      need('issuingAuthority', 'Enter the issuing district authority');
+      if (v.permitNumber) { need('permitIssueDate', 'Enter the Form L1 issue date'); need('permitExpiry', 'Enter the Form L1 expiry date'); }
     } else if (v.type === 'REHABILITATION_CENTRE') {
       need('legalRegistrationNumber', 'Enter the legal registration number');
       need('licenceType', 'Name the operating licence or facility approval');
       need('licensingAuthority', 'Name the licensing authority');
       need('licenceNumber', 'Enter the licence number');
+      need('licenceIssueDate', 'Enter the licence issue date');
+      need('licenceExpiry', 'Enter the licence expiry date');
       notPast('licenceExpiry', 'This licence has expired. Renew it before registering.');
     }
     for (const c of v.categories) {
@@ -120,7 +128,7 @@ type Values = z.infer<typeof schema>;
 
 const STEPS: { title: string; short: string; fields: FieldPath<Values>[] }[] = [
   { title: 'Organisation type and identity', short: 'Identity', fields: ['type', 'name', 'description', 'email', 'phone', 'district', 'address', 'latitude', 'longitude', 'website'] },
-  { title: 'Official registration details', short: 'Registration', fields: ['ursbNumber', 'ngoBureauNumber', 'certificateNumber', 'permitNumber', 'permitExpiry', 'cboRegistrationNumber', 'registrationDistrict', 'legalRegistrationNumber', 'licenceType', 'licensingAuthority', 'licenceNumber', 'licenceExpiry'] },
+  { title: 'Official registration details', short: 'Registration', fields: ['subcounty', 'issuingAuthority', 'legalEntityType', 'certificateIssueDate', 'permitIssueDate', 'licenceIssueDate', 'ursbNumber', 'ngoBureauNumber', 'certificateNumber', 'permitNumber', 'permitExpiry', 'cboRegistrationNumber', 'registrationDistrict', 'legalRegistrationNumber', 'licenceType', 'licensingAuthority', 'licenceNumber', 'licenceExpiry'] },
   { title: 'Services provided', short: 'Services', fields: ['categories', 'services'] },
   { title: 'Service delivery', short: 'Delivery', fields: ['districtsServed', 'communitiesServed', 'operatingHours', 'availability', 'capacity', 'locationVisibility', 'acceptsPublicEnquiries', 'requiresReferral'] },
   { title: 'Account administrator', short: 'Account', fields: ['fullName', 'adminEmail', 'adminPhone', 'password', 'confirm'] },
@@ -157,9 +165,9 @@ const opt = (v: string) => v.trim() || undefined;
 
 function toRequest(x: Values): OrganisationRegistrationRequest {
   const registration: RegistrationDetailsInput =
-    x.type === 'NGO' ? { kind: 'NGO', ursbNumber: opt(x.ursbNumber), ngoBureauNumber: x.ngoBureauNumber, certificateNumber: opt(x.certificateNumber), permitNumber: x.permitNumber, permitExpiry: x.permitExpiry }
-      : x.type === 'CBO' ? { kind: 'CBO', cboRegistrationNumber: x.cboRegistrationNumber, registrationDistrict: x.registrationDistrict, certificateNumber: opt(x.certificateNumber), permitNumber: opt(x.permitNumber) }
-        : { kind: 'REHABILITATION_CENTRE', legalRegistrationNumber: x.legalRegistrationNumber, licenceType: x.licenceType, licensingAuthority: x.licensingAuthority, licenceNumber: x.licenceNumber, licenceExpiry: opt(x.licenceExpiry) };
+    x.type === 'NGO' ? { kind: 'NGO', ursbNumber: opt(x.ursbNumber), legalEntityType: opt(x.legalEntityType), issuingAuthority: opt(x.issuingAuthority), permitIssueDate: opt(x.permitIssueDate), ngoBureauNumber: x.ngoBureauNumber, certificateNumber: opt(x.certificateNumber), permitNumber: x.permitNumber, permitExpiry: x.permitExpiry }
+      : x.type === 'CBO' ? { kind: 'CBO', cboRegistrationNumber: x.cboRegistrationNumber, registrationDistrict: x.registrationDistrict, issuingAuthority: opt(x.issuingAuthority), certificateIssueDate: opt(x.certificateIssueDate), certificateNumber: opt(x.certificateNumber), permitNumber: opt(x.permitNumber), permitIssueDate: opt(x.permitIssueDate), permitExpiry: opt(x.permitExpiry) }
+        : { kind: 'REHABILITATION_CENTRE', legalRegistrationNumber: x.legalRegistrationNumber, licenceType: x.licenceType, licensingAuthority: x.licensingAuthority, licenceNumber: x.licenceNumber, licenceIssueDate: opt(x.licenceIssueDate), licenceExpiry: opt(x.licenceExpiry) };
   // Only services under a category that is still selected are sent.
   const services = x.services.filter((s) => x.categories.includes(s.category)).map((s) => ({
     category: s.category as ServiceCategoryKey, name: s.name, description: s.description, assistanceType: s.assistanceType, eligibility: s.eligibility,
@@ -172,6 +180,7 @@ function toRequest(x: Values): OrganisationRegistrationRequest {
       type: x.type, name: x.name, description: x.description, email: x.email, phone: x.phone, district: x.district, address: x.address,
       location: { latitude: Number(x.latitude), longitude: Number(x.longitude), visibility: x.locationVisibility as LocationVisibility },
       website: opt(x.website),
+      subcounty: x.type === 'CBO' ? opt(x.subcounty) : undefined,
       registrationNumber: x.type === 'NGO' ? x.ngoBureauNumber : x.type === 'CBO' ? x.cboRegistrationNumber : x.legalRegistrationNumber,
       districtsServed: [...new Set([...x.districtsServed, ...services.flatMap((s) => s.districtsServed)])].sort(),
       availableCapacity: capacity,
@@ -225,6 +234,7 @@ export function RegisterPage() {
     defaultValues: {
       type: isOrganisationType(presetType) ? presetType : undefined,
       name: '', description: '', email: '', phone: '', district: '', address: '', latitude: '', longitude: '', website: '',
+      subcounty: '', issuingAuthority: '', legalEntityType: '', certificateIssueDate: '', permitIssueDate: '', licenceIssueDate: '',
       ursbNumber: '', ngoBureauNumber: '', certificateNumber: '', permitNumber: '', permitExpiry: '', cboRegistrationNumber: '', registrationDistrict: '',
       legalRegistrationNumber: '', licenceType: '', licensingAuthority: '', licenceNumber: '', licenceExpiry: '',
       categories: [], services: [],
@@ -426,9 +436,13 @@ export function RegisterPage() {
                       <>
                         <div className="grid gap-4 sm:grid-cols-2">
                           <TextField control={form.control} name="ngoBureauNumber" label="NGO Bureau registration number" />
-                          <TextField control={form.control} name="ursbNumber" label="URSB registration number" optional description="If registered with URSB, e.g. as a company limited by guarantee." />
+                          <TextField control={form.control} name="ursbNumber" label="URSB registration number" description="Use the number shown on your incorporation record." />
                         </div>
-                        <TextField control={form.control} name="certificateNumber" label="Certificate of Registration number" optional />
+                        <UrsbLookupNotice name={v.name} registrationNumber={v.ursbNumber} />
+                        <TextField control={form.control} name="legalEntityType" label="URSB legal entity type" optional />
+                        <TextField control={form.control} name="certificateNumber" label="NGO Bureau certificate number" optional />
+                        <TextField control={form.control} name="issuingAuthority" label="NGO Bureau issuing authority" optional />
+                        <TextField control={form.control} name="permitIssueDate" label="Permit issue date" type="date" />
                         <div className="grid gap-4 sm:grid-cols-2">
                           <TextField control={form.control} name="permitNumber" label="Permit of Operation number" />
                           <TextField control={form.control} name="permitExpiry" label="Permit expiry date" type="date" min={today()} />
@@ -440,10 +454,15 @@ export function RegisterPage() {
                         <div className="grid gap-4 sm:grid-cols-2">
                           <TextField control={form.control} name="cboRegistrationNumber" label="CBO registration number" />
                           <DistrictField control={form.control} name="registrationDistrict" label="District of registration" />
+                          <TextField control={form.control} name="subcounty" label="Subcounty" />
+                          <TextField control={form.control} name="issuingAuthority" label="Issuing district authority" />
                         </div>
                         <div className="grid gap-4 sm:grid-cols-2">
-                          <TextField control={form.control} name="certificateNumber" label="Certificate of Registration number" optional />
-                          <TextField control={form.control} name="permitNumber" label="Permit to Operate number" optional description="Where your district requires one." />
+                          <TextField control={form.control} name="certificateNumber" label="Form L certificate number" optional />
+                          <TextField control={form.control} name="certificateIssueDate" label="Form L issue date" type="date" optional />
+                          <TextField control={form.control} name="permitNumber" label="Form L1 permit number" optional description="Where applicable. The reviewer confirms this with the district." />
+                          <TextField control={form.control} name="permitIssueDate" label="Form L1 issue date" type="date" optional={!v.permitNumber} />
+                          <TextField control={form.control} name="permitExpiry" label="Form L1 expiry date" type="date" optional={!v.permitNumber} min={today()} />
                         </div>
                       </>
                     )}
@@ -456,7 +475,7 @@ export function RegisterPage() {
                           <TextField control={form.control} name="licensingAuthority" label="Licensing authority" description="The body that issued the licence." />
                           <TextField control={form.control} name="licenceNumber" label="Licence number" />
                         </div>
-                        <TextField control={form.control} name="licenceExpiry" label="Licence expiry date" type="date" optional min={today()} className="sm:max-w-[50%]" description="If your licence expires." />
+                        <div className="grid gap-4 sm:grid-cols-2"><TextField control={form.control} name="licenceIssueDate" label="Licence issue date" type="date" /><TextField control={form.control} name="licenceExpiry" label="Licence expiry date" type="date" min={today()} /></div>
                       </>
                     )}
                   </>
@@ -575,6 +594,24 @@ export function RegisterPage() {
 // ---------------- Pieces ----------------
 
 /** The picker's value, when both form fields hold valid numbers. */
+function UrsbLookupNotice({ name, registrationNumber }: { name: string; registrationNumber: string }) {
+  const [state, setState] = useState<'idle' | 'waiting' | 'manual' | 'failed'>('idle');
+  async function check() {
+    setState('waiting');
+    try {
+      await api.post('/organizations/ursb-lookup', { name, registrationNumber });
+      setState('manual');
+    } catch { setState('failed'); }
+  }
+  return <div className="flex flex-wrap items-center gap-3 rounded-lg bg-brand-50 p-3 text-sm text-ink-muted">
+    <Button type="button" variant="outline" size="sm" disabled={registrationNumber.trim().length < 2 || name.trim().length < 3 || state === 'waiting'} onClick={() => void check()}>Check URSB lookup</Button>
+    <a href="https://eregistry.ursb.go.ug/search" target="_blank" rel="noreferrer" className="font-semibold text-brand-700 hover:underline">Official URSB search</a>
+    <p role="status" className="basis-full">{state === 'manual' ? 'Manual confirmation required. A reviewer will check the official registry after registration. Confirm the matching result in Verification.' :
+      state === 'failed' ? 'Lookup instructions are temporarily unavailable. Continue registration and request the check after signing in.' :
+      'An authorised reviewer checks the official registry.'}</p>
+  </div>;
+}
+
 function coords(lat: string, lng: string) {
   const latitude = Number(lat);
   const longitude = Number(lng);

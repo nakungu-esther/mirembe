@@ -24,6 +24,11 @@ export const CATEGORY_LABELS: Record<StatisticCategory, string> = {
   SUBSTANCE_USE: 'Substance use and rehabilitation',
   CHILD_PROTECTION: 'Child protection',
   POVERTY_BASIC_NEEDS: 'Poverty and basic needs',
+  DISABILITY: 'Disability',
+  FOOD_INSECURITY: 'Food insecurity',
+  GENDER_BASED_VIOLENCE: 'Gender-based violence',
+  HEALTHCARE: 'Healthcare',
+  SHELTER: 'Shelter',
 };
 const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS) as StatisticCategory[];
 
@@ -42,6 +47,11 @@ export const sameMeasure = (s: Pick<SocialStatistic, 'indicatorCode' | 'geograph
   breakdownValue: s.breakdownValue,
   dataPeriod: { equals: s.dataPeriod, mode: 'insensitive' as const },
 });
+
+export async function lockStatisticMeasure(db: Db, s: Parameters<typeof sameMeasure>[0]) {
+  const key = JSON.stringify([s.indicatorCode, s.geographicArea.toLowerCase(), s.breakdownDimension, s.breakdownValue, s.dataPeriod.toLowerCase()]);
+  await db.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+}
 
 type WithSource = SocialStatistic & { source: StatisticSource };
 
@@ -139,7 +149,7 @@ export async function getPublicStatistic(id: string) {
 
 interface ChartSource { organization: string; title: string; url: string; publicationYear: number }
 const chartSources = (items: PublicStatistic[]): ChartSource[] =>
-  [...new Map(items.map((s) => [s.source.url, { organization: s.source.organization, title: s.source.title, url: s.source.url, publicationYear: s.source.publicationYear }])).values()];
+  [...new Map(items.map((s) => [s.source.url, { organization: s.source.organization, title: s.source.title, url: s.source.url, publicationYear: s.source.publicationYear ?? s.publicationYear }])).values()];
 
 /**
  * A line over time: the same indicator, area and breakdown observed in at least two different
@@ -246,7 +256,7 @@ export async function publicStatisticsOverview() {
 export async function platformImpact() {
   const acceptedRequestWhere: Prisma.SupportRequestWhereInput = { referrals: { some: { status: 'ACCEPTED' } } };
   const rehabRequestWhere: Prisma.SupportRequestWhereInput = { referrals: { some: { ngo: { type: 'REHABILITATION_CENTRE' } } } };
-  const [reports, requests, educationCases, referrals, accepted, rehabReferrals, rehabPeople, completed, connected] = await Promise.all([
+  const [reports, requests, educationCases, referrals, accepted, rehabReferrals, rehabPeople, completed, acceptedPeople, outcomes] = await Promise.all([
     prisma.publicReport.count(),
     prisma.supportRequest.count(),
     prisma.supportRequest.count({ where: { category: 'EDUCATION' } }),
@@ -256,6 +266,7 @@ export async function platformImpact() {
     prisma.supportRequest.aggregate({ where: rehabRequestWhere, _sum: { peopleAffected: true } }),
     prisma.intervention.count({ where: { status: 'COMPLETED' } }),
     prisma.supportRequest.aggregate({ where: acceptedRequestWhere, _sum: { peopleAffected: true } }),
+    prisma.caseOutcome.findMany({ distinct: ['supportRequestId'], orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { status: true, peopleSupported: true } }),
   ]);
   const notRecorded = (reason: string) => ({ value: null, notRecordedReason: reason });
   return {
@@ -270,7 +281,8 @@ export async function platformImpact() {
       { key: 'rehabilitationReferrals', label: 'Referrals to rehabilitation centres', value: rehabReferrals, definition: 'Referrals sent to verified rehabilitation centres.' },
       { key: 'peopleReferredForRehabilitation', label: 'People referred for rehabilitation', value: rehabPeople._sum.peopleAffected ?? 0, definition: 'People affected, as recorded on support requests referred to at least one rehabilitation centre.' },
       { key: 'interventionsCompleted', label: 'Interventions completed', value: completed, definition: 'Interventions an organisation marked completed.' },
-      { key: 'peopleConnected', label: 'People connected to services', value: connected._sum.peopleAffected ?? 0, definition: 'People affected, as recorded on support requests that at least one organisation accepted.' },
+      { key: 'peopleOnAcceptedRequests', label: 'People on accepted support requests', value: acceptedPeople._sum.peopleAffected ?? 0, definition: 'People recorded on requests accepted by at least one provider. Acceptance records a provider decision.' },
+      { key: 'peopleConnected', label: 'People confirmed supported', value: outcomes.reduce((total, outcome) => total + (outcome.status === 'SUCCESSFULLY_SUPPORTED' ? outcome.peopleSupported : 0), 0), definition: 'People supported in the latest CBO-confirmed successful outcome per support request. Counts are recorded per case.' },
       { key: 'childrenReferred', label: 'Children referred for support', ...notRecorded('Mirembe does not record the ages of the people in a report, so children cannot be counted separately.'), definition: 'Not available.' },
       { key: 'streetConnectedChildrenSupported', label: 'Street-connected children supported', ...notRecorded('Mirembe does not record whether a person is street-connected.'), definition: 'Not available.' },
     ],
@@ -364,10 +376,11 @@ export async function adminListSources() {
   }));
 }
 
-export async function createStatistic(input: CreateStatisticInput, user: AuthUser, ip?: string) {
+export async function createStatistic(input: CreateStatisticInput, user: AuthUser, ip?: string, candidateId?: string) {
   const { source, supersedesId, ...data } = input;
   assertConsistent({ ...data, caveats: data.caveats });
   return prisma.$transaction(async (tx) => {
+    await lockStatisticMeasure(tx, data);
     await assertNoActiveDuplicate(tx, data, supersedesId ? [supersedesId] : []);
     if (supersedesId) {
       const old = await tx.socialStatistic.findUnique({ where: { id: supersedesId }, select: { verificationStatus: true, supersededById: true } });
@@ -375,10 +388,26 @@ export async function createStatistic(input: CreateStatisticInput, user: AuthUse
       if (old.verificationStatus !== 'VERIFIED') throw invalidState('Only a verified statistic can be replaced by a newer one');
       if (old.supersededById) throw invalidState('A replacement for this statistic is already waiting for review');
     }
-    const src = await upsertSource(tx, source);
+    const candidate = candidateId ? await tx.statisticCandidate.findFirst({
+      where: { id: candidateId, status: 'PENDING_REVIEW' }, include: { publication: true },
+    }) : null;
+    if (candidateId && !candidate) throw notFound('Pending candidate');
+    if (candidate && (candidate.publication.url !== source.url || (candidate.publication.publicationYear !== null && candidate.publication.publicationYear !== source.publicationYear) ||
+      candidate.publication.organization !== source.organization || candidate.publication.title !== source.title || candidate.sourceLocation !== data.sourceLocation)) {
+      throw badRequest('Keep the original publication and source location when completing a candidate');
+    }
+    const src = candidate?.publication ?? await upsertSource(tx, source);
+    if (candidate && src.publicationYear === null) await tx.statisticSource.update({ where: { id: src.id }, data: { publicationYear: source.publicationYear } });
     const created = await tx.socialStatistic.create({
-      data: { ...data, value: new Prisma.Decimal(data.value), slug: slugFor(data), sourceId: src.id, createdById: user.id, verificationStatus: 'PENDING_REVIEW' },
+      data: { ...data, value: new Prisma.Decimal(data.value), slug: slugFor(data), sourceId: src.id, createdById: user.id, verificationStatus: 'PENDING_REVIEW',
+        ...(candidate && { origin: 'IMPORTED', trustedSourceId: candidate.sourceId, extractionMethod: candidate.extractionMethod,
+          sourceRecordRef: candidate.dedupeKey, importJobId: candidate.jobId, rawRecord: { candidateId, rawValue: candidate.rawValue, evidence: candidate.evidence } }) },
     });
+    if (candidate) {
+      const promoted = await tx.statisticCandidate.updateMany({ where: { id: candidate.id, status: 'PENDING_REVIEW' },
+        data: { status: 'PROMOTED', statisticId: created.id, reviewedById: user.id, reviewedAt: new Date() } });
+      if (!promoted.count) throw invalidState('The candidate has already been reviewed');
+    }
     // The old figure stays public until its replacement is verified; then it is archived.
     if (supersedesId) await tx.socialStatistic.update({ where: { id: supersedesId }, data: { supersededById: created.id } });
     await audit(tx, { actorId: user.id, action: 'statistic.created', entityType: 'SocialStatistic', entityId: created.id, ipAddress: ip, metadata: { indicatorCode: created.indicatorCode, dataPeriod: created.dataPeriod, supersedesId: supersedesId ?? null, sourceUrl: src.url } });
@@ -399,6 +428,7 @@ export async function updateStatistic(id: string, input: UpdateStatisticInput, u
     const { source, ...changes } = input;
     const merged = { ...current, ...changes, value: changes.value ?? Number(current.value) };
     assertConsistent(merged);
+    await lockStatisticMeasure(tx, merged);
     await assertNoActiveDuplicate(tx, merged, [id]);
     const src = source ? await upsertSource(tx, source) : null;
     // Any edit sends the figure back for review: the public never sees an unchecked change.
@@ -410,8 +440,12 @@ export async function updateStatistic(id: string, input: UpdateStatisticInput, u
         ...(changes.value !== undefined ? { value: new Prisma.Decimal(changes.value) } : {}),
         ...(src ? { sourceId: src.id } : {}),
         verificationStatus: 'PENDING_REVIEW',
+        verificationMethod: null,
       },
     });
+    if (current.verificationStatus !== 'PENDING_REVIEW') await tx.statisticVerificationHistory.create({ data: {
+      statisticId: id, fromStatus: current.verificationStatus, toStatus: 'PENDING_REVIEW', method: 'MANUAL', actorId: user.id,
+    } });
     await audit(tx, {
       actorId: user.id, action: 'statistic.updated', entityType: 'SocialStatistic', entityId: id, ipAddress: ip,
       metadata: { fields: Object.keys(input), previousStatus: current.verificationStatus, ...(changes.value !== undefined ? { previousValue: Number(current.value), value: changes.value } : {}) },
@@ -429,10 +463,12 @@ export async function reviewStatistic(id: string, input: ReviewStatisticInput, u
     if (input.decision === 'VERIFY') {
       if (current.verificationStatus === 'REJECTED') throw invalidState('Edit a rejected statistic before verifying it; editing sends it back for review');
       if (!current.source.url.startsWith('https://')) throw badRequest('The source link must be an https address before the figure can be verified');
+      assertConsistent({ ...current, value: Number(current.value) });
+      await lockStatisticMeasure(tx, current);
       await assertNoActiveDuplicate(tx, current, [id, ...current.supersedes.map((s) => s.id)]);
       await tx.socialStatistic.update({
         where: { id },
-        data: { verificationStatus: 'VERIFIED', lastVerifiedAt: now, reviewedById: user.id, reviewNote: input.note ?? null },
+        data: { verificationStatus: 'VERIFIED', verificationMethod: 'MANUAL', lastVerifiedAt: now, reviewedById: user.id, reviewNote: input.note ?? null },
       });
       // A verified replacement retires the figure it replaces.
       for (const old of current.supersedes) {
@@ -447,6 +483,8 @@ export async function reviewStatistic(id: string, input: ReviewStatisticInput, u
       // A rejected replacement no longer replaces anything.
       if (current.supersedes.length) await tx.socialStatistic.updateMany({ where: { supersededById: id }, data: { supersededById: null } });
     }
+    await tx.statisticVerificationHistory.create({ data: { statisticId: id, fromStatus: current.verificationStatus,
+      toStatus: input.decision === 'VERIFY' ? 'VERIFIED' : 'REJECTED', method: 'MANUAL', actorId: user.id, note: input.note } });
     await audit(tx, {
       actorId: user.id, action: input.decision === 'VERIFY' ? 'statistic.verified' : 'statistic.rejected', entityType: 'SocialStatistic', entityId: id, ipAddress: ip,
       metadata: { previousStatus: current.verificationStatus, sourceUrl: current.source.url, note: input.note ?? null },
@@ -461,6 +499,8 @@ export async function archiveStatistic(id: string, reason: string, user: AuthUse
     if (!current) throw notFound('Statistic');
     if (current.verificationStatus === 'ARCHIVED') throw invalidState('This statistic is already archived');
     await tx.socialStatistic.update({ where: { id }, data: { verificationStatus: 'ARCHIVED', archivedAt: new Date(), archiveReason: reason } });
+    await tx.statisticVerificationHistory.create({ data: { statisticId: id, fromStatus: current.verificationStatus,
+      toStatus: 'ARCHIVED', method: 'MANUAL', actorId: user.id, note: reason } });
     // If it was the replacement for another figure, that figure stays as it is.
     await tx.socialStatistic.updateMany({ where: { supersededById: id }, data: { supersededById: null } });
     await audit(tx, { actorId: user.id, action: 'statistic.archived', entityType: 'SocialStatistic', entityId: id, ipAddress: ip, metadata: { reason, previousStatus: current.verificationStatus } });

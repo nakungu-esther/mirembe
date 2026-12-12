@@ -14,9 +14,13 @@ export type UpdateOrganizationInput = Partial<
 
 export interface EnquiryPage { data: OrganisationEnquiry[]; meta: PageMeta & { countsByStatus: Partial<Record<EnquiryStatus, number>> } }
 
-export interface DocumentInput { type: VerificationDocumentType; title: string; reference: string; note?: string }
+export interface DocumentInput { type: VerificationDocumentType; title: string; reference: string; note?: string; checkKind?: string; fileId?: string }
+
+export interface CapacityReport { id: string; createdAt: string; actor: { fullName: string } | null;
+  metadata: { previous: { availableCapacity: number | null; availability: string }; current: { availableCapacity: number | null; availability: string } }; }
 
 export const organizationService = {
+  capacityHistory: async (page: number) => paged(await api.get<Paged<CapacityReport>>('/organizations/me/capacity-history', { params: { page, pageSize: 10 } })),
   mine: async () => data(await api.get<ApiData<Organization>>('/organizations/me')),
   updateMine: async (input: UpdateOrganizationInput) => data(await api.patch<ApiData<Organization>>('/organizations/me', input)),
   directory: async (f?: ListParams & { type?: OrganizationType; district?: string; category?: SupportCategory }) =>

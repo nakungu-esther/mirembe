@@ -5,7 +5,7 @@
 import type { CaseOutcomeStatus, Prisma, ReferralStatus, SupportRequestStatus } from '@prisma/client';
 import type { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { badRequest, invalidState, notFound } from '../utils/errors.js';
+import { badRequest, conflict, invalidState, notFound } from '../utils/errors.js';
 import { links } from '../utils/links.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
@@ -80,19 +80,21 @@ const CANCELLABLE: ReferralStatus[] = ['PENDING', 'MORE_INFORMATION_REQUIRED'];
 export async function cancelReferral(id: string, reason: string, user: OrgUser, ip?: string) {
   return prisma.$transaction(async (tx) => {
     const referral = await tx.referral.findFirst({
-      where: { id, supportRequest: { cboId: user.organizationId } },
+      where: { id, OR: [{ supportRequest: { cboId: user.organizationId } }, { origin: 'DIRECT_REFERRAL', cboId: user.organizationId }] },
       include: { supportRequest: { select: { referenceNumber: true } }, ngo: { select: { type: true } } },
     });
     if (!referral) throw notFound('Referral');
     if (!CANCELLABLE.includes(referral.status)) {
       throw invalidState('Only referrals still waiting for an answer can be cancelled; the organisation has already decided');
     }
-    const updated = await tx.referral.update({ where: { id }, data: { status: 'CANCELLED', cancellationReason: reason, cancelledAt: new Date() } });
-    await syncRequestStatus(tx, referral.supportRequestId);
+    const changed = await tx.referral.updateMany({ where: { id, status: referral.status, updatedAt: referral.updatedAt }, data: { status: 'CANCELLED', cancellationReason: reason, cancelledAt: new Date() } });
+    if (!changed.count) throw conflict('The referral changed. Refresh it and try again.');
+    const updated = await tx.referral.findUniqueOrThrow({ where: { id } });
+    if (referral.supportRequestId) await syncRequestStatus(tx, referral.supportRequestId);
     await notifyOrganization(tx, referral.ngoId, {
       type: 'REFERRAL_CANCELLED',
       title: 'Referral withdrawn',
-      message: `${referral.supportRequest.referenceNumber} was withdrawn by the CBO: ${reason}`,
+      message: `${referral.supportRequest?.referenceNumber ?? 'A direct referral'} was withdrawn by the CBO: ${reason}`,
       link: links.referral(referral.ngo.type, id),
     });
     await audit(tx, { actorId: user.id, action: 'referral.cancelled', entityType: 'Referral', entityId: id, ipAddress: ip, metadata: { reason } });

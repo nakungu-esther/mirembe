@@ -60,6 +60,7 @@ export const INTERVENTION_STATUS: Record<InterventionStatus, StatusMeta> = {
 };
 
 export const ORG_STATUS: Record<OrganizationVerificationStatus, StatusMeta> = {
+  SUSPENDED: { label: 'Suspended', tone: 'danger' },
   PENDING: { label: 'Pending verification', tone: 'waiting' },
   UNDER_REVIEW: { label: 'Under review', tone: 'info' },
   VERIFIED: { label: 'Verified', tone: 'success' },
@@ -70,6 +71,7 @@ export const ORG_STATUS: Record<OrganizationVerificationStatus, StatusMeta> = {
 
 /** What an organisation that is not (or no longer) verified should do next. */
 export const ORGANISATION_STATUS_NOTE: Record<OrganizationVerificationStatus, string> = {
+  SUSPENDED: 'Your organisation is suspended. Contact the Mirembe team for the next steps.',
   PENDING: 'Your registration is waiting for verification. Complete your profile and add documents on the Verification page.',
   UNDER_REVIEW: 'An administrator is reviewing your registration documents.',
   VERIFIED: 'Your organisation is verified.',

@@ -1,5 +1,5 @@
 // National social statistics management. Administrators only (the API refuses everyone else).
-// A statistic is public only once an administrator has opened its source and verified it; any later
+// CBOs can see a statistic after its source has been verified. Any later
 // edit sends it back for review. Mirembe's own platform figures are never entered here.
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -38,6 +38,8 @@ import { formatDate, formatDateTime } from '@/utils/format';
 
 // ---------------------------------------------------------------- list
 
+import type { ReviewCandidate } from './AdminStatisticsIngestionPage';
+
 /** /admin/statistics */
 export function AdminStatisticsPage() {
   const list = useListState(['status', 'category', 'outdated'] as const);
@@ -75,11 +77,12 @@ export function AdminStatisticsPage() {
   ];
   return (
     <>
-      <PageHeader title="Social statistics" description="Published national figures shown on the public Statistics page. Each one is public only after you check it against its source."
+      <PageHeader title="Social statistics" description="Review source evidence before making figures visible in the CBO workspace."
         actions={<Button onClick={() => setAdding(true)}><Plus /> Add statistic</Button>} />
+      <div className="mb-4"><Button variant="outline" asChild><Link to="/admin/statistics/ingestion">Manage sources and imports</Link></Button></div>
       <MetricStrip className="mb-5" items={[
-        { label: 'Awaiting review', value: counts.PENDING_REVIEW ?? 0, hint: 'Not public yet' },
-        { label: 'Verified', value: counts.VERIFIED ?? 0, hint: 'Shown publicly' },
+        { label: 'Awaiting review', value: counts.PENDING_REVIEW ?? 0, hint: 'Awaiting source review' },
+        { label: 'Verified', value: counts.VERIFIED ?? 0, hint: 'Visible to CBOs' },
         { label: 'Rejected', value: counts.REJECTED ?? 0 },
         { label: 'Archived', value: counts.ARCHIVED ?? 0 },
       ]} />
@@ -197,7 +200,7 @@ function VerifyDialog({ statistic: s, onClose }: { statistic: AdminStatistic; on
   const [note, setNote] = useState('');
   const verify = useActionMutation({
     mutationFn: () => statisticsService.review(s.id, { decision: 'VERIFY', sourceChecked: true, note: note.trim() || undefined }),
-    success: 'Statistic verified', successDescription: 'It is now shown on the public Statistics page.', invalidate: invalidateAll, onSuccess: onClose,
+    success: 'Statistic verified', successDescription: 'CBOs can now view this statistic.', invalidate: invalidateAll, onSuccess: onClose,
   });
   return (
     <Dialog open onOpenChange={(o) => !o && !verify.isPending && onClose()}>
@@ -237,7 +240,7 @@ function ReasonDialog({ statistic: s, kind, onClose }: { statistic: AdminStatist
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{kind === 'reject' ? 'Reject this statistic' : 'Archive this statistic'}</DialogTitle>
-          <DialogDescription>{kind === 'reject' ? 'Say what did not match the source, so it can be corrected.' : 'It will no longer be shown publicly. The record and its history are kept.'}</DialogDescription>
+          <DialogDescription>{kind === 'reject' ? 'Say what did not match the source, so it can be corrected.' : 'The figure will be removed from the CBO workspace. Its record and history are kept.'}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
           <Label htmlFor="reason">Reason</Label>
@@ -271,7 +274,7 @@ function initialState(from?: AdminStatistic, replacing?: AdminStatistic): FormSt
     dataPeriod: from?.dataPeriod ?? '', dataYear: from ? String(from.dataYear) : '', publicationYear: from ? String(from.publicationYear) : '',
     sourceLocation: from?.sourceLocation ?? '', methodology: s?.methodology ?? '', caveats: s?.caveats ?? '', isHeadline: s?.isHeadline ?? false,
     sourceOrganization: from?.source.organization ?? '', sourceTitle: from?.source.title ?? '', sourceUrl: from?.source.url ?? '',
-    sourcePublicationYear: from ? String(from.source.publicationYear) : '',
+    sourcePublicationYear: from?.source.publicationYear?.toString() ?? '',
   };
 }
 
@@ -289,10 +292,18 @@ function toInput(f: FormState): StatisticInput {
 }
 
 /** Add a statistic, edit one (which sends it back for review), or add a newer figure replacing one. */
-function StatisticFormDialog({ statistic, replacing, onClose, onSaved }: {
-  statistic?: AdminStatistic; replacing?: AdminStatistic; onClose: () => void; onSaved?: (s: AdminStatistic) => void;
+export function StatisticFormDialog({ statistic, replacing, candidate, onClose, onSaved }: {
+  statistic?: AdminStatistic; replacing?: AdminStatistic; candidate?: ReviewCandidate; onClose: () => void; onSaved?: (s: AdminStatistic) => void;
 }) {
-  const [f, setF] = useState<FormState>(() => initialState(statistic, replacing));
+  const [f, setF] = useState<FormState>(() => {
+    const initial = initialState(statistic, replacing);
+    if (!candidate) return initial;
+    const source = candidate.publication;
+    return { ...initial, value: candidate.value ?? '', unit: candidate.unit ?? initial.unit,
+      category: candidate.suggestedCategory ?? initial.category, sourceLocation: candidate.sourceLocation,
+      sourceOrganization: source.organization, sourceTitle: source.title, sourceUrl: source.url,
+      publicationYear: source.publicationYear?.toString() ?? '', sourcePublicationYear: source.publicationYear?.toString() ?? '' };
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -300,11 +311,11 @@ function StatisticFormDialog({ statistic, replacing, onClose, onSaved }: {
     mutationFn: () => {
       const input = toInput(f);
       if (statistic) return statisticsService.update(statistic.id, input);
-      return statisticsService.create({ ...input, ...(replacing ? { supersedesId: replacing.id } : {}) });
+      return statisticsService.create({ ...input, ...(replacing ? { supersedesId: replacing.id } : {}), ...(candidate ? { candidateId: candidate.id } : {}) });
     },
     success: statistic ? 'Changes saved' : 'Statistic added',
-    successDescription: 'It waits for review and is not public until verified.',
-    invalidate: invalidateAll,
+    successDescription: 'It is ready for verification before appearing in the CBO workspace.',
+    invalidate: [...invalidateAll, ['statistics', 'ingestion']],
     onSuccess: (s) => { onClose(); onSaved?.(s); },
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -322,8 +333,8 @@ function StatisticFormDialog({ statistic, replacing, onClose, onSaved }: {
         <DialogHeader>
           <DialogTitle>{statistic ? 'Edit statistic' : replacing ? 'Add a newer figure' : 'Add a statistic'}</DialogTitle>
           <DialogDescription>
-            {statistic?.verificationStatus === 'VERIFIED' ? 'Saving any change hides this figure publicly until it is verified again. ' : ''}
-            {replacing ? 'The current figure stays public until this one is verified, then it is archived. ' : ''}
+            {statistic?.verificationStatus === 'VERIFIED' ? 'Saving changes sends this figure back for verification. ' : ''}
+            {replacing ? 'CBOs continue to see the current figure until the replacement is verified. ' : ''}
             Enter the figure exactly as the source publishes it. Never estimate or combine figures.
           </DialogDescription>
         </DialogHeader>

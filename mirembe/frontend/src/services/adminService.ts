@@ -7,7 +7,7 @@ import type {
 import type { CounsellorCredentialItem, CredentialStatus } from '@/types/counselling';
 
 export interface ReportFilters extends ListParams { status?: ReportStatus; category?: SupportCategory; district?: string; assignedCboId?: string }
-export interface OrganizationFilters extends ListParams { type?: OrganizationType; status?: OrganizationVerificationStatus; district?: string; category?: SupportCategory }
+export interface OrganizationFilters extends ListParams { type?: OrganizationType; status?: OrganizationVerificationStatus; district?: string; category?: SupportCategory; provider?: string }
 export interface RequestFilters extends ListParams { status?: SupportRequestStatus[]; category?: SupportCategory; urgency?: Urgency; escalated?: boolean }
 export interface UserFilters extends ListParams { role?: Role; organizationId?: string; isActive?: boolean }
 export interface AuditFilters extends ListParams { entityType?: string; entityId?: string; actorId?: string; action?: string }
@@ -32,7 +32,7 @@ export const adminService = {
   listOrganizations: async (f?: OrganizationFilters) => paged(await api.get<Paged<Organization>>('/admin/organizations', { params: cleanParams(f) })),
   getOrganization: async (id: string) => data(await api.get<ApiData<Organization>>(`/admin/organizations/${id}`)),
   /** UNAVAILABLE needs a note explaining why verification could not be completed. */
-  verifyOrganization: async (id: string, status: 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED' | 'UNAVAILABLE', note?: string, expiresAt?: string) =>
+  verifyOrganization: async (id: string, status: 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED' | 'UNAVAILABLE' | 'SUSPENDED', note?: string, expiresAt?: string) =>
     data(await api.patch<ApiData<Organization>>(`/admin/organizations/${id}/verify`, { status, note, expiresAt })),
   serviceCategories: async () => data(await api.get<ApiData<ServiceCategoryOverview[]>>('/admin/service-categories')),
 

@@ -14,7 +14,7 @@ export type ProviderRole = 'NGO' | 'REHABILITATION_CENTRE';
  * EXPIRED: the permit or licence the verification relied on has lapsed.
  * UNAVAILABLE: verification could not be completed (for example a registry could not be reached).
  */
-export type OrganizationVerificationStatus = 'PENDING' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED' | 'EXPIRED' | 'UNAVAILABLE';
+export type OrganizationVerificationStatus = 'PENDING' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED' | 'EXPIRED' | 'UNAVAILABLE' | 'SUSPENDED';
 export type ServiceAvailability = 'AVAILABLE' | 'LIMITED' | 'WAITLIST' | 'UNAVAILABLE';
 export type LocationVisibility = 'EXACT' | 'APPROXIMATE';
 export type VerificationDocumentType = 'REGISTRATION_CERTIFICATE' | 'OPERATING_PERMIT' | 'CONSTITUTION' | 'TAX_CLEARANCE' | 'REFERENCE_LETTER' | 'OTHER';
@@ -143,10 +143,12 @@ export interface Organization {
   _count?: { users: number; assignedReports: number; referrals: number; supportRequests: number };
   users?: { id: string; fullName: string; email: string; isActive: boolean; lastLoginAt: ISODate | null }[];
   verifiedBy?: PersonRef | null;
+  workflow?: import('@/components/verification/VerificationWorkflow').Workflow;
 }
 
 export interface VerificationDocument {
   id: string;
+  fileId?: string | null;
   type: VerificationDocumentType;
   title: string;
   reference: string;
@@ -157,6 +159,7 @@ export interface VerificationDocument {
 
 /** An organisation's own view of its verification (GET /organizations/me/verification). */
 export interface VerificationInfo {
+  workflow: import('@/components/verification/VerificationWorkflow').Workflow;
   id: string;
   name: string;
   type: OrganizationType;
@@ -269,6 +272,7 @@ export interface ReportDetail extends ReportListItem {
   supportRequest: { id: string; referenceNumber: string; status: SupportRequestStatus; title: string } | null;
   verificationNotes?: string | null;
   verifiedBy?: PersonRef | null;
+  workflow?: import('@/components/verification/VerificationWorkflow').Workflow;
   /** CBO view only: verified by an administrator and not yet turned into a support request. */
   readyForRequest?: boolean;
   /** CBO view only: what happened to the report, without who did it. */
@@ -322,7 +326,8 @@ export interface Intervention {
 
 export interface Referral {
   id: string;
-  supportRequestId: string;
+  supportRequestId: string | null;
+  origin?: 'DIRECT_REFERRAL' | 'SUPPORT_REQUEST';
   ngoId: string;
   status: ReferralStatus;
   declineReason: string | null;
@@ -386,6 +391,10 @@ export interface SupportRequestListItem extends SupportRequest {
 }
 
 export interface SupportRequestDetail extends SupportRequest {
+  progressBrief?: { open: boolean; declined: number; completed: number; actions: {
+    referralId: string; provider: string; overdue: boolean; dueAt: ISODate | null;
+    kind: 'INFORMATION_NEEDED' | 'AWAITING_RESPONSE' | 'AWAITING_INTERVENTION' | 'INTERVENTION_IN_PROGRESS';
+  }[] };
   cbo: Ref & { district: string; email: string; phone: string | null };
   createdBy: PersonRef;
   escalatedBy: PersonRef | null;
@@ -434,15 +443,28 @@ export interface NgoRequestView {
   cbo: Ref & { email: string; phone: string | null; district: string };
 }
 
+export interface DirectCaseContext {
+  id: string; referenceNumber: string; title: string; category: SupportCategory;
+  district: string; community: string; urgency: Urgency;
+  cbo: Ref & { email: string; phone: string | null; district: string };
+}
+
 export interface NgoReferral extends Referral {
-  supportRequest: NgoRequestView;
+  supportRequest: NgoRequestView | null;
+  directCase: DirectCaseContext | null;
+  reason: string | null; needDescription: string | null; message: string | null; subcounty: string | null;
+  peopleAffected: number | null; preferredDate: ISODate | null;
+  service: { name: string } | null;
+  documents?: import('./cbo').StoredFile[];
+  followUps?: { id: string; message: string; createdAt: ISODate }[];
   intervention: (Intervention & { updates?: InterventionUpdate[] }) | null;
 }
 
 export interface NgoInterventionListItem extends Intervention {
   referral: {
     id: string;
-    supportRequest: { id: string; referenceNumber: string; title: string; district: string; community: string; urgency: Urgency; cbo: { name: string } };
+    directCase: DirectCaseContext | null;
+    supportRequest: { id: string; referenceNumber: string; title: string; district: string; community: string; urgency: Urgency; cbo: { name: string } } | null;
   };
 }
 
@@ -451,11 +473,12 @@ export interface InterventionDetail extends Intervention {
   updates: InterventionUpdate[];
   referral: {
     id: string; status: ReferralStatus; createdAt: ISODate; respondedAt: ISODate | null;
+    directCase: DirectCaseContext | null;
     supportRequest: {
       id: string; referenceNumber: string; title: string; description: string; category: SupportCategory; urgency: Urgency;
       district: string; community: string; peopleAffected: number; status: SupportRequestStatus;
       cbo: { id: string; name: string; phone: string | null; email: string };
-    };
+    } | null;
   };
 }
 
@@ -544,7 +567,7 @@ export interface NgoDashboard {
     incomingReferrals: number; pendingResponses: number; acceptedReferrals: number; declinedReferrals: number;
     moreInformationRequired: number; activeInterventions: number; completedInterventions: number; availableCapacity: number;
   };
-  recentReferrals: { id: string; status: ReferralStatus; createdAt: ISODate; supportRequest: Pick<SupportRequest, 'referenceNumber' | 'title' | 'urgency' | 'district'> }[];
+  recentReferrals: { id: string; status: ReferralStatus; createdAt: ISODate; supportRequest: Pick<SupportRequest, 'referenceNumber' | 'title' | 'urgency' | 'district'> | null; directCase: DirectCaseContext | null }[];
   /** Rehabilitation centres only. Counts and dates; never note content. */
   rehabilitation?: {
     stats: {
@@ -570,10 +593,11 @@ export interface AdminReferral {
   informationRequest: string | null;
   overdue: boolean;
   ngo: { id: string; name: string; type: OrganizationType };
+  directCase: DirectCaseContext | null;
   supportRequest: {
     id: string; referenceNumber: string; title: string; category: SupportCategory; urgency: Urgency; district: string;
     status: SupportRequestStatus; responseDeadline: ISODate | null; cbo: Ref;
-  };
+  } | null;
   intervention: { id: string; status: InterventionStatus; progress: number } | null;
 }
 

@@ -37,6 +37,10 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold tracking-[0.12em] text-brand-200 uppercase">{type.label}</span>
                   <VerificationBadge status={org.verificationStatus} verifiedAt={org.verifiedAt} />
+                  {org.confirmedChecks?.includes('URSB_REGISTRATION') && <span className="text-xs font-medium text-brand-700">Legal incorporation confirmed</span>}
+                  {org.confirmedChecks?.includes('NGO_PERMIT') && <span className="text-xs font-medium text-brand-700">Operating permit confirmed</span>}
+                  {org.confirmedChecks?.includes('CBO_CERTIFICATE') && <span className="text-xs font-medium text-brand-700">District registration confirmed</span>}
+                  {org.confirmedChecks?.includes('REHAB_LICENCE') && <span className="text-xs font-medium text-brand-700">Facility licence confirmed</span>}
                 </div>
                 <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">{org.name}</h1>
                 <p className="mt-2 flex items-center gap-1.5 text-mist-100/75"><MapPin className="size-4" />{org.district}{org.address ? ` · ${org.address}` : ''}</p>

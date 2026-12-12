@@ -6,7 +6,10 @@ import { checkPendingMigrations } from './lib/schemaCheck.js';
 import { flagOverdueRequests } from './services/supportRequest.service.js';
 import { expireLapsedVerifications } from './services/organization.service.js';
 
+import { startStatisticsWorker } from './services/statisticsIngestion/jobs.js';
+
 const app = createApp();
+const stopStatisticsWorker = startStatisticsWorker();
 const server = app.listen(env.PORT, () => {
   logger.info(`Mirembe API listening on http://localhost:${env.PORT} (docs at /api/docs)`);
 });
@@ -26,6 +29,7 @@ async function shutdown(signal: string) {
   logger.info(`${signal} received, shutting down`);
   clearInterval(sweep);
   server.close();
+  await stopStatisticsWorker();
   await prisma.$disconnect();
   process.exit(0);
 }

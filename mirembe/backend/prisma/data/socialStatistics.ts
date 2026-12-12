@@ -15,9 +15,7 @@
  * towns", attributed in news reports to a 2018 Ministry of Gender / Retrak study. Neither number appears
  * in that study (the enumeration report below), which estimates over 2,600 children living and about
  * 1,400 working on the streets in Kampala. No current official enumeration was found.
- * Also left out for lack of a source that could be opened and checked: IPC acute food insecurity
- * figures (the IPC and ReliefWeb sites refused automated access) and a national figure for access
- * to rehabilitation services (none found).
+ * A national figure for access to rehabilitation services was left out because none was found.
  */
 import type { GeographicLevel, StatisticCategory, StatisticUnit, StatisticValueQualifier, StatisticVerificationStatus } from '@prisma/client';
 
@@ -32,6 +30,18 @@ export interface DatasetSource {
 }
 
 export const SOURCES = {
+  ipc2025: {
+    organization: 'Integrated Food Security Phase Classification (Uganda IPC Technical Working Group)',
+    title: 'Uganda Acute Food Insecurity and Acute Malnutrition Analysis, April 2025 to February 2026',
+    url: 'https://www.ipcinfo.org/fileadmin/user_upload/ipcinfo/docs/IPC_Uganda_Acute_Food_Insecurity_Acute_Malnutrition_Apr2025_Feb2026_Report.pdf',
+    publicationYear: 2025,
+  },
+  bec: {
+    organization: 'Uganda Bureau of Statistics (UBOS), with the Ministry of Education and Sports',
+    title: 'Baseline Education Census (BEC) 2025 Report: Executive Summary',
+    url: 'https://www.ubos.org/wp-content/uploads/2026/09/Baseline-Education-Census-BEC-2025-Report-%E2%80%94-Executive-Summary.pdf',
+    publicationYear: 2026,
+  },
   uhis: {
     organization: 'Uganda Bureau of Statistics (UBOS)',
     title: 'Uganda Harmonised Integrated Survey 2021/22, 2023/24, 2024/25 Report',
@@ -267,6 +277,21 @@ export const STATISTICS: DatasetStatistic[] = [
     sourceLocation: 'Table 3.1: School attendance status by sex and rural-urban for children aged 6–12',
     methodology: UHIS_PANEL,
   })),
+  ...([
+    { area: 'Uganda', level: 'NATIONAL', value: 70.8 },
+    { area: 'Buganda', level: 'REGIONAL', value: 83.8 },
+    { area: 'Karamoja', level: 'REGIONAL', value: 16.5 },
+  ] as const).map((row): DatasetStatistic => ({
+    slug: 'bec-2025-primary-net-attendance-' + row.area.toLowerCase(),
+    title: 'Primary net attendance rate',
+    description: 'Share of children aged 6 to 12 attending primary school at the appropriate level.',
+    category: 'EDUCATION', indicatorCode: 'BEC_PRIMARY_NET_ATTENDANCE_6_12',
+    unit: 'PERCENT', value: row.value, geographicLevel: row.level, geographicArea: row.area,
+    populationGroup: 'Children aged 6 to 12', ageRange: '6 to 12 years',
+    dataPeriod: '2025', dataYear: 2025, source: 'bec', sourceLocation: 'Executive summary, Primary Education',
+    methodology: 'Nationwide census of formal education institutions. Enumerators verified learners present during school visits from April to November 2025.',
+    caveats: 'Measures attendance at the official primary level for the age group. The complement cannot be interpreted as a count or rate of children out of school.',
+  })),
   {
     slug: 'census-2024-idle-children-14-17',
     title: 'Children aged 14–17 out of school and not working',
@@ -375,6 +400,18 @@ export const STATISTICS: DatasetStatistic[] = [
     geographicArea: 'Iganga, Jinja, Kampala and Mbale',
     populationGroup: 'Children working on the streets',
     sourceLocation: 'Key findings',
+  },
+  {
+    ...(BASE.enum as DatasetStatistic),
+    slug: 'enumeration-2017-four-towns-living-or-working-on-streets',
+    title: 'Children living or working on the streets in four towns',
+    description: 'The report estimates that about 15,500 children aged 7 to 17 were living or working on the streets across Iganga, Jinja, Kampala and Mbale.',
+    indicatorCode: 'ENUMERATION_LIVING_OR_WORKING_ON_STREETS_TOTAL',
+    value: 15500, valueQualifier: 'APPROXIMATE', geographicLevel: 'REGIONAL',
+    geographicArea: 'Iganga, Jinja, Kampala and Mbale',
+    populationGroup: 'Children living or working on the streets',
+    sourceLocation: 'Key findings and policy recommendations, pages 62 and 71',
+    caveats: ENUMERATION_CAVEAT + ' This figure overlaps the estimates shown separately for children living or working on the streets.',
   },
   {
     ...(BASE.enum as DatasetStatistic),
@@ -831,6 +868,17 @@ export const STATISTICS: DatasetStatistic[] = [
     sourceLocation: 'Section 15.3: Children with disability',
     methodology: 'National Population and Housing Census 2024, Washington Group/UNICEF Child Functioning questions.',
     caveats: 'Disability figures depend on the questions and threshold used: the census also publishes a much higher figure that counts people with “some difficulty”.',
+  },
+  {
+    slug: 'ipc-karamoja-phase3plus-count-2025-apr-jul',
+    title: 'People facing crisis-level acute food insecurity',
+    description: 'People in Karamoja classified in IPC Phase 3 (Crisis) or above during April to July 2025.',
+    category: 'FOOD_INSECURITY', indicatorCode: 'IPC_ACUTE_FOOD_INSECURITY_PHASE3PLUS_COUNT',
+    value: 442474, valueQualifier: 'APPROXIMATE', unit: 'COUNT', geographicLevel: 'REGIONAL', geographicArea: 'Karamoja',
+    populationGroup: 'Population analysed in Karamoja (1,496,117 people)', dataPeriod: 'April to July 2025', dataYear: 2025,
+    source: 'ipc2025', sourceLocation: 'Current acute food insecurity map and population table, Karamoja row, Phase 3+ column, page 4',
+    methodology: 'IPC analysis classifies acute food insecurity by severity. The reported total combines the estimated populations assigned to phases 3, 4, and 5.',
+    caveats: 'Historical regional estimate for the period analysed. It does not measure food insecurity across Uganda or describe current conditions.',
   },
   {
     slug: 'udhs-2022-stunting-under-5',

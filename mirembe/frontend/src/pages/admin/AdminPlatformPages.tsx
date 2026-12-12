@@ -401,7 +401,8 @@ const ORG_TYPE_ROWS: { type: OrganizationType; label: string; to: string }[] = [
 ];
 const ORG_STATUS_COLUMNS: OrganizationVerificationStatus[] = ['VERIFIED', 'PENDING', 'UNDER_REVIEW', 'EXPIRED', 'UNAVAILABLE', 'REJECTED'];
 /** Short column headings; the full status name is in the tooltip. */
-const ORG_STATUS_SHORT: Record<OrganizationVerificationStatus, string> = { VERIFIED: 'Verified', PENDING: 'Pending', UNDER_REVIEW: 'In review', EXPIRED: 'Expired', UNAVAILABLE: 'Unavailable', REJECTED: 'Rejected' };
+const ORG_STATUS_SHORT: Record<OrganizationVerificationStatus, string> = {
+  SUSPENDED: '#9f1239', VERIFIED: 'Verified', PENDING: 'Pending', UNDER_REVIEW: 'In review', EXPIRED: 'Expired', UNAVAILABLE: 'Unavailable', REJECTED: 'Rejected' };
 
 /** Organisations by type and verification status, from the API's grouped counts. */
 function OrganisationsByType({ rows }: { rows: AdminDashboard['organizationsByTypeAndStatus'] }) {

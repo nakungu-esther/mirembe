@@ -50,6 +50,7 @@ export interface PublicOrganisationSummary {
   type: DirectoryOrganisationType;
   verificationStatus: PublicVerificationStatus;
   verifiedAt: string | null;
+  confirmedChecks?: string[];
   district: string;
   districtsServed: string[];
   description: string | null;
@@ -130,6 +131,7 @@ export interface PublicServiceResult extends PublicService {
     type: DirectoryOrganisationType;
     verificationStatus: PublicVerificationStatus;
     verifiedAt: string | null;
+  confirmedChecks?: string[];
     district: string;
     acceptsPublicEnquiries: boolean;
     operatingHours: string | null;
@@ -157,9 +159,9 @@ export interface ServiceRegistrationInput {
 }
 
 export type RegistrationDetailsInput =
-  | { kind: 'NGO'; ursbNumber?: string; ngoBureauNumber: string; certificateNumber?: string; permitNumber: string; permitExpiry: string }
-  | { kind: 'CBO'; cboRegistrationNumber: string; registrationDistrict: string; certificateNumber?: string; permitNumber?: string }
-  | { kind: 'REHABILITATION_CENTRE'; legalRegistrationNumber: string; licenceType: string; licensingAuthority: string; licenceNumber: string; licenceExpiry?: string };
+  | { kind: 'NGO'; ursbNumber?: string; legalEntityType?: string; ngoBureauNumber: string; certificateNumber?: string; permitNumber: string; permitExpiry: string; permitIssueDate?: string; issuingAuthority?: string; certificateIssueDate?: string }
+  | { kind: 'CBO'; cboRegistrationNumber: string; registrationDistrict: string; certificateNumber?: string; permitNumber?: string; issuingAuthority?: string; certificateIssueDate?: string; permitIssueDate?: string; permitExpiry?: string }
+  | { kind: 'REHABILITATION_CENTRE'; legalRegistrationNumber: string; licenceType: string; licensingAuthority: string; licenceNumber: string; licenceExpiry?: string; licenceIssueDate?: string };
 
 export interface ServiceDeliveryInput {
   districtsServed: string[];
@@ -187,6 +189,7 @@ export interface OrganisationRegistrationRequest {
     location: { latitude: number; longitude: number; visibility: LocationVisibility };
     website?: string;
     registrationNumber?: string;
+    subcounty?: string;
     districtsServed: string[];
     availableCapacity?: number;
     registration: RegistrationDetailsInput;

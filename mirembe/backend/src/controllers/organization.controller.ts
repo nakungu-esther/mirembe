@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { capacityHistory } from '../services/capacityReporting.service.js';
 import * as orgs from '../services/organization.service.js';
 import * as offerings from '../services/offering.service.js';
 import * as notifications from '../services/notification.service.js';
@@ -31,6 +32,9 @@ export const resubmit = async (req: Request, res: Response) => { ok(res, await o
 
 export const list = async (req: Request, res: Response) => { paged(res, await orgs.listOrganizations(organizationListQuery.parse(req.query))); };
 export const getOne = async (req: Request, res: Response) => { ok(res, await orgs.getOrganization(id(req), currentUser(req))); };
+
+export const ownCapacityHistory = async (req: Request, res: Response) => { paged(res, await capacityHistory(currentOrgUser(req), z.object(paginationQuery).parse(req.query))); };
+export const serviceCapacityHistory = async (req: Request, res: Response) => { paged(res, await capacityHistory(currentOrgUser(req), z.object(paginationQuery).parse(req.query), id(req))); };
 
 // Services offered
 export const createService = async (req: Request, res: Response) => {

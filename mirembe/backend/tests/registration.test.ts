@@ -106,7 +106,10 @@ describe('Organisation verification workflow', () => {
     expect((await api().get('/api/organizations/me/verification').set(bearer(token))).body.data.verificationStatus).toBe('PENDING');
     await api().post('/api/organizations/me/verification/resubmit').set(bearer(token)).expect(409);
 
-    await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED' }).expect(200);
+    const { prepareApprovedEvidence } = await import('./helpers.js');
+    const administrator = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
+    await prepareApprovedEvidence(org.id, administrator.id);
+    await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED', note: 'Evidence confirmed.' }).expect(200);
     // The same access token now works: status is read from the database on every request.
     await api().get('/api/ngo/dashboard').set(bearer(token)).expect(200);
     await api().get('/api/ngo/referrals').set(bearer(token)).expect(200);

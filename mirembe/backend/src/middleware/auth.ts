@@ -15,7 +15,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: { organization: { select: { type: true, verificationStatus: true } } },
+    include: { organization: { select: { type: true, verificationStatus: true, verificationExpiresAt: true } } },
   });
   if (!user || !user.isActive) throw unauthorized('Account is not active');
 
@@ -26,7 +26,8 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     role: user.role,
     organizationId: user.organizationId,
     organizationType: user.organization?.type ?? null,
-    organizationStatus: user.organization?.verificationStatus ?? null,
+    organizationStatus: user.organization?.verificationStatus === 'VERIFIED' && user.organization.verificationExpiresAt && user.organization.verificationExpiresAt < new Date()
+      ? 'EXPIRED' : user.organization?.verificationStatus ?? null,
     staffRole: user.staffRole,
     permissions: effectivePermissions(user),
   };

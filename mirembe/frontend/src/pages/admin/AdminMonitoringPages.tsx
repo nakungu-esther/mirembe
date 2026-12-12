@@ -45,13 +45,13 @@ export function AdminReferralMonitoringPage() {
   const columns: ColumnDef<AdminReferral>[] = [
     { header: 'Request', cell: ({ row: { original: r } }) => (
       <div className="min-w-0">
-        <Link to={`/admin/support-requests/${r.supportRequest.id}`} className="tabular font-semibold text-brand-700 hover:underline">{r.supportRequest.referenceNumber}</Link>
-        <p className="truncate text-xs text-ink-muted">{r.supportRequest.title} · {r.supportRequest.district}</p>
+        {r.supportRequest ? <Link to={`/admin/support-requests/${r.supportRequest.id}`} className="tabular font-semibold text-brand-700 hover:underline">{r.supportRequest.referenceNumber}</Link> : <span className="font-semibold">{r.directCase?.referenceNumber}</span>}
+        <p className="truncate text-xs text-ink-muted">{(r.supportRequest ?? r.directCase)?.title} · {(r.supportRequest ?? r.directCase)?.district}</p>
       </div>
     ) },
-    { header: 'From CBO', cell: ({ row: { original: r } }) => r.supportRequest.cbo.name },
+    { header: 'From CBO', cell: ({ row: { original: r } }) => (r.supportRequest ?? r.directCase)?.cbo.name },
     { header: 'To', cell: ({ row: { original: r } }) => <Link to={`/admin/organisations/${r.ngo.id}`} className="hover:underline">{r.ngo.name}</Link> },
-    { header: 'Urgency', cell: ({ row: { original: r } }) => <StatusBadge meta={URGENCY[r.supportRequest.urgency]} size="sm" /> },
+    { header: 'Urgency', cell: ({ row: { original: r } }) => <StatusBadge meta={URGENCY[(r.supportRequest ?? r.directCase)?.urgency ?? 'MEDIUM']} size="sm" /> },
     { header: 'Answer', cell: ({ row: { original: r } }) => (
       <div className="space-y-1">
         <StatusBadge meta={r.overdue ? { label: 'Overdue', tone: 'danger', hint: 'No answer before the response deadline' } : REFERRAL_STATUS[r.status]} size="sm" />

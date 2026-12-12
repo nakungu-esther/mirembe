@@ -18,6 +18,7 @@ const summarySelect = {
   id: true, name: true, type: true, verificationStatus: true, verifiedAt: true, district: true, districtsServed: true,
   description: true, eligibilityCriteria: true, availability: true, acceptsPublicEnquiries: true,
   locationVisibility: true, publicLatitude: true, publicLongitude: true,
+  verificationChecks: { where: { status: 'VERIFIED', result: { not: 'NOT_APPLICABLE' } }, select: { kind: true } },
   services: {
     where: PUBLIC_SERVICE,
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
@@ -81,6 +82,7 @@ function summary(o: Row) {
     type: o.type,
     verificationStatus: o.verificationStatus,
     verifiedAt: o.verifiedAt,
+    confirmedChecks: o.verificationChecks.map((check) => check.kind),
     district: o.district,
     districtsServed: o.districtsServed,
     description: o.description,
@@ -135,10 +137,11 @@ export async function getDirectoryOrganisation(id: string) {
   });
   if (!o) throw notFound('Organisation');
   const loc = location(o, o.services.map((s) => s.category));
-  const { services, eligibilityCriteria, locationVisibility: _v, publicLatitude: _a, publicLongitude: _b, ...rest } = o;
+  const { services, eligibilityCriteria, verificationChecks, locationVisibility: _v, publicLatitude: _a, publicLongitude: _b, ...rest } = o;
   return {
     ...rest,
     eligibilitySummary: eligibilityCriteria,
+    confirmedChecks: verificationChecks.map((check) => check.kind),
     location: loc,
     // The street address would reveal what an approximate area is meant to hide.
     address: loc?.precision === 'EXACT' ? o.address : null,

@@ -302,7 +302,8 @@ describe('Mirembe platform impact', () => {
     expect(value('rehabilitationReferrals')).toBe(1);
     expect(value('peopleReferredForRehabilitation')).toBe(3);
     expect(value('interventionsCompleted')).toBe(1);
-    expect(value('peopleConnected')).toBe(3);
+    expect(value('peopleConnected')).toBe(0);
+    expect(value('peopleOnAcceptedRequests')).toBe(3);
     expect(value('educationSupportCases')).toBe(0);
   });
 });

@@ -3,9 +3,12 @@ import type { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { logger } from '../lib/logger.js';
 import { prisma } from '../lib/prisma.js';
-import { conflict, invalidState, notFound } from '../utils/errors.js';
+import { badRequest, conflict, forbidden, invalidState, notFound } from '../utils/errors.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
+import { capacitySnapshot } from './capacityReporting.service.js';
+import { CHECKS, endOfUgandaDay, getVerificationWorkflow, lockVerification, recordLookup, requireEvidenceForApproval, submitted } from './organizationVerification.service.js';
+import { assertOwnFiles, verificationTextSignals } from './file.service.js';
 import { hashPassword } from './auth.service.js';
 import { notifyAdmins, notifyOrganization } from './notification.service.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
@@ -56,6 +59,9 @@ export async function registerOrganization(input: z.infer<typeof registerOrganiz
       data: { email: contact.email, fullName: contact.fullName, phone: contact.phone, passwordHash, role: organization.type, organizationId: org.id },
       select: { id: true, email: true, fullName: true, role: true },
     });
+    if (registration?.kind === 'NGO' && registration.ursbNumber) {
+      await recordLookup(tx, org.id, user.id, registration.ursbNumber, org.name);
+    }
     await audit(tx, { actorId: user.id, action: 'organization.registered', entityType: 'Organization', entityId: org.id, ipAddress: ip, metadata: { type: org.type } });
     await notifyAdmins(tx, {
       type: 'ORGANIZATION_REGISTERED',
@@ -91,15 +97,26 @@ export async function updateMyOrganization(input: z.infer<typeof updateOrganizat
     const hide = mustHideExactLocation(current.type, current.services.map((x) => x.category));
     location = { latitude: lat, longitude: lng, ...publicPoint(lat, lng, locationVisibility ?? current.locationVisibility, hide) };
   }
-  const updated = await prisma.organization.update({ where: { id: user.organizationId }, data: { ...rest, ...location }, include: orgDetailInclude });
-  await audit(prisma, { actorId: user.id, action: 'organization.profile_updated', entityType: 'Organization', entityId: user.organizationId, ipAddress: ip, metadata: { fields: Object.keys(input) } });
-  return updated;
+  const reportsCapacity = rest.availableCapacity !== undefined || rest.availability !== undefined;
+  return prisma.$transaction(async (tx) => {
+    const previous = reportsCapacity ? await tx.$queryRaw<{ availableCapacity: number; availability: import('@prisma/client').ServiceAvailability }[]>`
+      SELECT "availableCapacity", "availability" FROM "Organization" WHERE id = ${user.organizationId} FOR UPDATE
+    ` : [];
+    const updated = await tx.organization.update({ where: { id: user.organizationId },
+      data: { ...rest, ...location, ...(reportsCapacity && { capacityReportedAt: new Date() }) }, include: orgDetailInclude });
+    await audit(tx, { actorId: user.id, action: 'organization.profile_updated', entityType: 'Organization', entityId: user.organizationId, ipAddress: ip, metadata: { fields: Object.keys(input) } });
+    if (reportsCapacity && previous[0]) await audit(tx, { actorId: user.id, action: 'capacity.reported',
+      entityType: 'Organization', entityId: user.organizationId, ipAddress: ip,
+      metadata: { previous: capacitySnapshot(previous[0]), current: capacitySnapshot(updated) } });
+    return updated;
+  });
 }
 
 function orgWhere(q: z.infer<typeof organizationListQuery>): Prisma.OrganizationWhereInput {
   return {
     type: q.type,
     verificationStatus: q.status,
+    ...(q.provider && { verificationChecks: { some: { provider: q.provider } } }),
     ...(q.district && { OR: [{ district: { equals: q.district, mode: 'insensitive' } }, { districtsServed: { has: q.district } }] }),
     ...(q.category && { services: { some: { category: q.category, isActive: true } } }),
     ...(q.search && { name: { contains: q.search, mode: 'insensitive' } }),
@@ -165,11 +182,11 @@ export async function adminGetOrganization(id: string) {
       ...orgDetailInclude,
       users: { select: { id: true, fullName: true, email: true, isActive: true, lastLoginAt: true } },
       verifiedBy: { select: { id: true, fullName: true } },
-      verificationDocuments: { select: documentSelect, orderBy: { createdAt: 'desc' } },
+      verificationDocuments: { where: { withdrawnAt: null }, select: documentSelect, orderBy: { createdAt: 'desc' } },
     },
   });
   if (!org) throw notFound('Organisation');
-  return org;
+  return { ...org, workflow: await getVerificationWorkflow(id, true) };
 }
 
 /**
@@ -179,16 +196,19 @@ export async function adminGetOrganization(id: string) {
 export async function verifyOrganization(id: string, input: z.infer<typeof verifyOrganizationBody>, actor: AuthUser, ip?: string) {
   // Read and validate outside the transaction: nothing here needs a lock, and the update below is
   // guarded on the status we validated against, so a concurrent decision cannot be overwritten.
+  if (actor.role !== 'ADMIN') throw forbidden();
   const org = await prisma.organization.findUnique({ where: { id }, select: { verificationStatus: true, registrationDetails: true, type: true } });
   if (!org) throw notFound('Organisation');
-  if (input.status === 'UNDER_REVIEW' && org.verificationStatus !== 'PENDING') {
+  if (input.status === 'UNDER_REVIEW' && !['PENDING', 'SUSPENDED', 'UNAVAILABLE', 'EXPIRED', 'REJECTED'].includes(org.verificationStatus)) {
     throw invalidState('Only organisations waiting for verification can be put under review');
   }
+  if (input.status === 'VERIFIED' && !['PENDING', 'UNDER_REVIEW'].includes(org.verificationStatus)) throw invalidState('Reopen or resubmit this verification before approval.');
+  if (input.status === 'REJECTED' && !['PENDING', 'UNDER_REVIEW', 'UNAVAILABLE'].includes(org.verificationStatus)) throw invalidState('Reject an open review, or suspend an approved organisation.');
   if (input.status === org.verificationStatus) throw invalidState(`This organisation is already ${org.verificationStatus.toLowerCase().replace('_', ' ')}`);
 
   const now = new Date();
   // Verification lasts until the permit or licence it relied on expires (or a date the administrator gives).
-  const expiresAt = input.expiresAt ? new Date(`${input.expiresAt}T23:59:59Z`) : registrationExpiry(org.registrationDetails);
+  const expiresAt = input.expiresAt ? endOfUgandaDay(input.expiresAt) : registrationExpiry(org.registrationDetails);
   if (input.status === 'VERIFIED' && expiresAt && expiresAt < now) throw invalidState('The permit or licence on record has expired. Ask the organisation to submit a current one first.');
   // Scalar verifiedById (the authenticated admin) rather than a relation connect, which costs Prisma
   // extra queries inside the transaction.
@@ -200,13 +220,20 @@ export async function verifyOrganization(id: string, input: z.infer<typeof verif
         : input.status === 'UNAVAILABLE'
           // The registry or documents could not be checked: not approved, not rejected.
           ? { verificationStatus: 'UNAVAILABLE', verificationNote: input.note!, verifiedAt: null, verifiedById: actor.id }
-          : { verificationStatus: 'REJECTED', rejectionReason: input.note!, verificationNote: null, verifiedAt: null, verificationExpiresAt: null, verifiedById: actor.id };
+          : input.status === 'SUSPENDED'
+            ? { verificationStatus: 'SUSPENDED', rejectionReason: input.note!, verificationNote: null, verifiedById: actor.id }
+            : { verificationStatus: 'REJECTED', rejectionReason: input.note!, verificationNote: null, verifiedAt: null, verificationExpiresAt: null, verifiedById: actor.id };
 
   // The decision and its audit entry commit together; nothing else runs inside the transaction.
   const updated = await prisma.$transaction(async (tx) => {
+    await lockVerification(tx, id);
+    if (input.status === 'VERIFIED') {
+      const verifiedExpiry = await requireEvidenceForApproval(tx, id);
+      data.verificationExpiresAt = expiresAt && verifiedExpiry ? new Date(Math.min(+expiresAt, +verifiedExpiry)) : verifiedExpiry ?? expiresAt;
+    }
     const result = await tx.organization.updateMany({ where: { id, verificationStatus: org.verificationStatus }, data });
     if (result.count === 0) throw invalidState('This organisation\'s verification status changed while you were reviewing it. Reload and try again.');
-    await audit(tx, { actorId: actor.id, action: `organization.${input.status.toLowerCase()}`, entityType: 'Organization', entityId: id, ipAddress: ip, metadata: { from: org.verificationStatus, note: input.note ?? null } });
+    await audit(tx, { actorId: actor.id, action: `organization.${input.status.toLowerCase()}`, entityType: 'Organization', entityId: id, ipAddress: ip, metadata: { from: org.verificationStatus, to: input.status, note: input.note ?? null } });
     return tx.organization.findUniqueOrThrow({ where: { id } });
   });
 
@@ -220,7 +247,7 @@ export async function verifyOrganization(id: string, input: z.infer<typeof verif
           ? { type: 'ORGANIZATION_UNDER_REVIEW', title: 'Verification in progress', message: 'An administrator has started reviewing your organisation.', link: links.verification(org.type) }
           : input.status === 'UNAVAILABLE'
             ? { type: 'ORGANIZATION_VERIFICATION_UNAVAILABLE', title: 'Verification could not be completed', message: input.note!, link: links.verification(org.type) }
-            : { type: 'ORGANIZATION_REJECTED', title: 'Verification not approved', message: input.note!, link: links.verification(org.type) });
+            : { type: input.status === 'SUSPENDED' ? 'ORGANIZATION_SUSPENDED' : 'ORGANIZATION_REJECTED', title: input.status === 'SUSPENDED' ? 'Verification suspended' : 'Verification not approved', message: input.note!, link: links.verification(org.type) });
   } catch (err) {
     logger.error({ err, organizationId: id, status: input.status }, 'Organisation verification saved, but notifying its users failed');
   }
@@ -229,7 +256,7 @@ export async function verifyOrganization(id: string, input: z.infer<typeof verif
 
 // ---------------------------------------------------------------- Self-service verification
 
-const documentSelect = { id: true, type: true, title: true, reference: true, note: true, createdAt: true, submittedBy: { select: { id: true, fullName: true } } } satisfies Prisma.VerificationDocumentSelect;
+const documentSelect = { id: true, type: true, title: true, reference: true, note: true, checkKind: true, fileId: true, extraction: true, createdAt: true, submittedBy: { select: { id: true, fullName: true } } } satisfies Prisma.VerificationDocumentSelect;
 
 /** What an organisation sees about its own verification. Internal admin notes are not included. */
 export async function getVerification(user: OrgUser) {
@@ -241,7 +268,7 @@ export async function getVerification(user: OrgUser) {
       verificationExpiresAt: true, verificationMethod: true, registrationDetails: true,
       // UNAVAILABLE: the note explains what could not be checked, so the organisation can act on it.
       verificationNote: true,
-      verificationDocuments: { select: documentSelect, orderBy: { createdAt: 'desc' } },
+      verificationDocuments: { where: { withdrawnAt: null }, select: documentSelect, orderBy: { createdAt: 'desc' } },
       _count: { select: { services: true } },
     },
   });
@@ -253,30 +280,56 @@ export async function getVerification(user: OrgUser) {
     ...(org.type !== 'CBO' ? [{ key: 'services', label: 'Services you offer', done: org._count.services > 0 }] : []),
   ];
   const { verificationNote, ...visible } = org;
-  return { ...visible, unavailableReason: org.verificationStatus === 'UNAVAILABLE' ? verificationNote : null, checklist };
+  return { ...visible, workflow: await getVerificationWorkflow(user.organizationId), unavailableReason: org.verificationStatus === 'UNAVAILABLE' ? verificationNote : null, checklist };
 }
 
 async function assertEditable(user: OrgUser) {
   const org = await prisma.organization.findUniqueOrThrow({ where: { id: user.organizationId }, select: { verificationStatus: true } });
-  if (org.verificationStatus === 'VERIFIED') throw invalidState('Your organisation is already verified');
+  if (org.verificationStatus === 'SUSPENDED') throw invalidState('An administrator must reopen the suspended verification.');
   return org;
 }
 
 export async function addVerificationDocument(input: z.infer<typeof verificationDocumentBody>, user: OrgUser, ip?: string) {
   await assertEditable(user);
-  const count = await prisma.verificationDocument.count({ where: { organizationId: user.organizationId } });
-  if (count >= 20) throw invalidState('You can submit up to 20 documents');
-  const doc = await prisma.verificationDocument.create({ data: { ...input, organizationId: user.organizationId, submittedById: user.id }, select: documentSelect });
-  await audit(prisma, { actorId: user.id, action: 'organization.document_added', entityType: 'Organization', entityId: user.organizationId, ipAddress: ip, metadata: { documentId: doc.id, type: doc.type } });
-  return doc;
+  const org = await prisma.organization.findUniqueOrThrow({ where: { id: user.organizationId } });
+  if (input.checkKind && !CHECKS[org.type].includes(input.checkKind)) throw badRequest('Choose a verification document for your organisation type.');
+  const expected = input.checkKind ? submitted(org, input.checkKind) : { name: org.name, number: input.reference };
+  const extraction = input.fileId ? await verificationTextSignals(org.id, input.fileId, expected) : undefined;
+  return prisma.$transaction(async (tx) => {
+    await lockVerification(tx, org.id);
+    const live = await tx.organization.findUniqueOrThrow({ where: { id: org.id }, select: { verificationStatus: true } });
+    if (live.verificationStatus === 'SUSPENDED') throw invalidState('An administrator must reopen the suspended verification.');
+    if (live.verificationStatus === 'VERIFIED' && !input.fileId) throw invalidState('Upload a renewal file to add evidence to a verified organisation.');
+    if (input.fileId) await assertOwnFiles(tx, org.id, [input.fileId], 'VERIFICATION_EVIDENCE');
+    const count = await tx.verificationDocument.count({ where: { organizationId: org.id, withdrawnAt: null } });
+    if (count >= 20) throw invalidState('You can submit up to 20 current documents');
+    const doc = await tx.verificationDocument.create({
+      data: { ...input, extraction: extraction as Prisma.InputJsonValue | undefined, organizationId: org.id, submittedById: user.id }, select: documentSelect,
+    });
+    if (input.checkKind) {
+      await tx.organizationVerificationCheck.updateMany({
+        where: { organizationId: org.id, kind: input.checkKind, status: { in: ['NOT_STARTED', 'PENDING_DOCUMENTS'] } },
+        data: { status: 'PENDING_AUTHORITY_CONFIRMATION' },
+      });
+    }
+    await audit(tx, { actorId: user.id, action: 'organization.document_added', entityType: 'Organization', entityId: org.id, ipAddress: ip,
+      metadata: { documentId: doc.id, type: doc.type, checkKind: input.checkKind ?? null, fileId: input.fileId ?? null } });
+    return doc;
+  });
 }
 
 export async function removeVerificationDocument(documentId: string, user: OrgUser, ip?: string) {
   await assertEditable(user);
-  // Scoped to the caller's organisation: another organisation's document is simply "not found".
-  const { count } = await prisma.verificationDocument.deleteMany({ where: { id: documentId, organizationId: user.organizationId } });
-  if (count === 0) throw notFound('Document');
-  await audit(prisma, { actorId: user.id, action: 'organization.document_removed', entityType: 'Organization', entityId: user.organizationId, ipAddress: ip, metadata: { documentId } });
+  await prisma.$transaction(async (tx) => {
+    await lockVerification(tx, user.organizationId);
+    const doc = await tx.verificationDocument.findFirst({ where: { id: documentId, organizationId: user.organizationId, withdrawnAt: null } });
+    if (!doc) throw notFound('Document');
+    if (await tx.organizationVerificationCheck.count({ where: { evidenceDocumentId: doc.id } })) {
+      throw invalidState('This document is part of a recorded authority check and is retained for the audit trail.');
+    }
+    await tx.verificationDocument.update({ where: { id: documentId }, data: { withdrawnAt: new Date() } });
+    await audit(tx, { actorId: user.id, action: 'organization.document_removed', entityType: 'Organization', entityId: user.organizationId, ipAddress: ip, metadata: { documentId } });
+  });
 }
 
 /** After a rejection the organisation fixes its details and asks to be reviewed again. */
@@ -296,13 +349,34 @@ export async function resubmitForVerification(user: OrgUser, ip?: string) {
  * organisations lose operational access until they submit a current document and are re-verified.
  */
 export async function expireLapsedVerifications(now = new Date()) {
+  const warningLimit = new Date(now.getTime() + 30 * 86_400_000);
+  const approaching = await prisma.organization.findMany({ where: { verificationStatus: 'VERIFIED', verificationExpiresAt: { gte: now, lte: warningLimit } }, select: { id: true } });
+  for (const { id } of approaching) {
+    await prisma.$transaction(async (tx) => {
+      await lockVerification(tx, id);
+      const org = await tx.organization.findUniqueOrThrow({ where: { id }, select: { name: true, type: true, verificationStatus: true, verificationExpiresAt: true } });
+      const expiry = org.verificationExpiresAt;
+      if (org.verificationStatus !== 'VERIFIED' || !expiry || expiry < now || expiry > warningLimit) return;
+      const expiresAt = expiry.toISOString();
+      const sent = await tx.auditLog.findFirst({ where: { entityType: 'Organization', entityId: id, action: 'organization.expiry_reminder', metadata: { path: ['expiresAt'], equals: expiresAt } } });
+      if (sent) return;
+      await audit(tx, { actorId: null, action: 'organization.expiry_reminder', entityType: 'Organization', entityId: id, metadata: { expiresAt } });
+      await notifyOrganization(tx, id, { type: 'ORGANIZATION_EXPIRING', title: 'Your verified permit or licence expires soon', message: 'Submit current renewal evidence on your Verification page.', link: links.verification(org.type) });
+      await notifyAdmins(tx, { type: 'ORGANIZATION_EXPIRING', title: 'Organisation permit expires soon', message: org.name + ' has a permit or licence expiring within 30 days.', link: links.adminOrganisation(id) });
+    });
+  }
   const lapsed = await prisma.organization.findMany({
     where: { verificationStatus: 'VERIFIED', verificationExpiresAt: { lt: now } },
     select: { id: true, type: true, name: true },
   });
+  let expired = 0;
   for (const org of lapsed) {
     await prisma.$transaction(async (tx) => {
-      await tx.organization.update({ where: { id: org.id }, data: { verificationStatus: 'EXPIRED' } });
+      const result = await tx.organization.updateMany({ where: { id: org.id, verificationStatus: 'VERIFIED', verificationExpiresAt: { lt: now } },
+        data: { verificationStatus: 'EXPIRED' } });
+      if (!result.count) return;
+      await tx.organizationVerificationCheck.updateMany({ where: { organizationId: org.id, expiresAt: { lt: now } }, data: { status: 'EXPIRED' } });
+      expired++;
       await audit(tx, { actorId: null, action: 'organization.expired', entityType: 'Organization', entityId: org.id, metadata: { reason: 'permit_or_licence_expired' } });
       await notifyOrganization(tx, org.id, {
         type: 'ORGANIZATION_EXPIRED', title: 'Your verification has expired',
@@ -311,7 +385,7 @@ export async function expireLapsedVerifications(now = new Date()) {
       await notifyAdmins(tx, { type: 'ORGANIZATION_EXPIRED', title: 'Organisation verification expired', message: `${org.name}’s permit or licence has expired.`, link: links.adminOrganisation(org.id) });
     });
   }
-  return lapsed.length;
+  return expired;
 }
 
 /**

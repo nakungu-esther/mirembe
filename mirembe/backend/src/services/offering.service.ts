@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from './audit.service.js';
+import { capacitySnapshot } from './capacityReporting.service.js';
 import { mustHideExactLocation, publicPoint } from '../utils/location.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
 import type { createServiceBody, serviceListQuery, updateServiceBody } from '../validators/organization.validators.js';
@@ -73,15 +74,19 @@ async function ownedOffering(id: string, user: OrgUser) {
 }
 
 export async function updateOffering(id: string, input: z.infer<typeof updateServiceBody>, user: OrgUser, ip?: string) {
-  const current = await ownedOffering(id, user);
-  const documentIds = input.documentIds ? await assertOwnFiles(prisma, user.organizationId, input.documentIds, 'SERVICE') : undefined;
-  const service = await prisma.service.update({
-    where: { id },
-    data: {
-      ...input,
-      documentIds,
+  const reportsCapacity = input.availableCapacity !== undefined || input.availability !== undefined;
+  const service = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Service" WHERE id = ${id} AND "organizationId" = ${user.organizationId} FOR UPDATE`;
+    const current = await tx.service.findFirst({ where: { id, organizationId: user.organizationId } });
+    if (!current) throw notFound('Service');
+    const documentIds = input.documentIds ? await assertOwnFiles(tx, user.organizationId, input.documentIds, 'SERVICE') : undefined;
+    const updated = await tx.service.update({ where: { id }, data: {
+      ...input, documentIds, ...(reportsCapacity && { capacityReportedAt: new Date() }),
       ...counsellingFields(input.category ?? current.category, input.counsellingTypes ?? current.counsellingTypes, input.deliveryModes ?? current.deliveryModes),
-    },
+    } });
+    if (reportsCapacity) await audit(tx, { actorId: user.id, action: 'capacity.reported', entityType: 'Service', entityId: id, ipAddress: ip,
+      metadata: { previous: capacitySnapshot(current), current: capacitySnapshot(updated) } });
+    return updated;
   });
   await protectLocation(user.organizationId);
   await audit(prisma, { actorId: user.id, action: 'service.updated', entityType: 'Service', entityId: id, ipAddress: ip });

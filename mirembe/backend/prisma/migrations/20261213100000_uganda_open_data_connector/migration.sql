@@ -1,0 +1,1 @@
+ALTER TYPE "StatisticConnector" ADD VALUE 'UGANDA_OPEN_DATA';

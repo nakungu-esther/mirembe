@@ -14,7 +14,7 @@
 import { Prisma, type StatisticSource, type TrustedStatisticSource } from '@prisma/client';
 import { prisma, txOptions } from '../../lib/prisma.js';
 import { audit } from '../audit.service.js';
-import { sameMeasure } from '../statistics.service.js';
+import { lockStatisticMeasure, sameMeasure } from '../statistics.service.js';
 import { CONNECTORS, type ConnectorContext, type DiscoveredPublication, type Extraction } from './connectors.js';
 import { fingerprint } from './extract.js';
 import { createFetcher, createRobotsChecker, SourceFetchError } from './http.js';
@@ -211,28 +211,31 @@ export async function saveRecord(
 ) {
   const slugBase = `imp-${fingerprint(source.id, r.indicatorCode, r.geographicArea.toLowerCase(), r.breakdownDimension, r.breakdownValue, r.dataPeriod.toLowerCase()).slice(0, 24)}`;
   const config = (source.config ?? {}) as { acceptedPublishers?: string[] };
+  const measure = { indicatorCode: r.indicatorCode, geographicArea: r.geographicArea, breakdownDimension: r.breakdownDimension, breakdownValue: r.breakdownValue, dataPeriod: r.dataPeriod };
   const outcome = await prisma.$transaction(async (tx) => {
+    await lockStatisticMeasure(tx, measure);
     const family = await tx.socialStatistic.findMany({ where: { slug: { startsWith: slugBase } }, orderBy: { createdAt: 'desc' } });
     const latest = family[0];
     const same = (s: { value: Prisma.Decimal; unit: string }) => Number(s.value) === r.value && s.unit === r.unit;
     if (latest && same(latest)) return { kind: 'duplicate' as const, id: latest.id, message: `Already recorded (${latest.verificationStatus.toLowerCase().replace('_', ' ')}): ${r.title}, ${r.dataPeriod}` };
 
-    const measure = { indicatorCode: r.indicatorCode, geographicArea: r.geographicArea, breakdownDimension: r.breakdownDimension, breakdownValue: r.breakdownValue, dataPeriod: r.dataPeriod };
-    const other = await tx.socialStatistic.findFirst({
+    const otherSource = await tx.socialStatistic.findFirst({
       where: { ...sameMeasure(measure), verificationStatus: { in: ['PENDING_REVIEW', 'VERIFIED'] }, NOT: { slug: { startsWith: slugBase } } },
       select: { id: true, value: true, unit: true, verificationStatus: true },
     });
+    const other = otherSource ?? (latest && latest.sourceId !== publication.id && latest.verificationStatus === 'VERIFIED' ? latest : null);
     if (other && same(other)) return { kind: 'duplicate' as const, id: other.id, message: `Already recorded from another publication: ${r.title}, ${r.dataPeriod}` };
 
     // Not storable as a statistic: conflicting, or missing a unit or year. Kept as a candidate.
+    const invalidValue = !Number.isFinite(r.value) || r.value < 0 || (r.unit === 'PERCENT' && r.value > 100) || (r.unit === 'COUNT' && !Number.isInteger(r.value));
     const problem = other
       ? `Conflicts with an existing ${other.verificationStatus.toLowerCase().replace('_', ' ')} figure of ${Number(other.value)} for the same measure.`
-      : r.unit === null ? 'The unit could not be identified.' : r.dataYear === null ? `No year could be read from the period “${r.dataPeriod}”.` : null;
+      : invalidValue ? 'The value is invalid for the stated unit.' : r.unit === null ? 'The unit could not be identified.' : r.dataYear === null ? `No year could be read from the period “${r.dataPeriod}”.` : null;
     if (problem) {
       const cand = await tx.statisticCandidate.upsert({
         where: { dedupeKey: fingerprint(slugBase, r.value, r.unit, 'record') },
         create: {
-          sourceId: source.id, publicationId: publication.id, jobId, extractionMethod: r.extractionMethod, rawValue: String(r.value), value: new Prisma.Decimal(r.value),
+          sourceId: source.id, publicationId: publication.id, jobId, extractionMethod: r.extractionMethod, rawValue: String(r.value), value: Number.isFinite(r.value) && Math.abs(r.value) < 1e13 ? new Prisma.Decimal(r.value) : null,
           unit: r.unit, evidence: JSON.stringify(r.raw).slice(0, 4000), sourceLocation: r.sourceLocation.slice(0, 300), suggestedCategory: r.category,
           yearsMentioned: r.dataYear ? [r.dataYear] : [], reason: problem, dedupeKey: fingerprint(slugBase, r.value, r.unit, 'record'),
         },

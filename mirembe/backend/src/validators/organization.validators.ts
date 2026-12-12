@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CounsellingType, DeliveryMode, LocationVisibility, OrganizationType, OrganizationVerificationStatus, Role, ServiceAvailability, VerificationDocumentType } from '@prisma/client';
+import { VerificationCheckKind, CounsellingType, DeliveryMode, LocationVisibility, OrganizationType, OrganizationVerificationStatus, Role, ServiceAvailability, VerificationDocumentType } from '@prisma/client';
 import { category, district, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 
@@ -25,7 +25,7 @@ const profileFields = {
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD');
+const isoDate = z.iso.date();
 const notExpired = (msg: string) => isoDate.refine((d) => d >= today(), msg);
 const regNo = (msg: string) => z.string().trim().min(2, msg).max(80);
 
@@ -34,6 +34,10 @@ export const registrationDetails = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('NGO'),
     ursbNumber: optionalText(80),
+    legalEntityType: optionalText(100),
+    issuingAuthority: optionalText(160),
+    certificateIssueDate: isoDate.optional(),
+    permitIssueDate: isoDate.optional(),
     ngoBureauNumber: regNo('Enter the NGO Bureau registration number'),
     certificateNumber: optionalText(80),
     permitNumber: regNo('Enter the permit of operation number'),
@@ -43,6 +47,10 @@ export const registrationDetails = z.discriminatedUnion('kind', [
     kind: z.literal('CBO'),
     cboRegistrationNumber: regNo('Enter the CBO registration number'),
     registrationDistrict: district,
+    issuingAuthority: optionalText(160),
+    certificateIssueDate: isoDate.optional(),
+    permitIssueDate: isoDate.optional(),
+    permitExpiry: notExpired('This permit has expired').optional(),
     certificateNumber: optionalText(80),
     permitNumber: optionalText(80),
   }),
@@ -53,6 +61,7 @@ export const registrationDetails = z.discriminatedUnion('kind', [
     licenceType: z.string().trim().min(3, 'Name the operating licence or facility approval').max(160),
     licensingAuthority: z.string().trim().min(2, 'Name the licensing authority').max(160),
     licenceNumber: regNo('Enter the licence number'),
+    licenceIssueDate: isoDate.optional(),
     licenceExpiry: notExpired('This licence has expired').optional(),
   }),
 ]);
@@ -91,6 +100,7 @@ export const registerOrganizationBody = z.object({
       name: z.string().trim().min(3, 'Organisation name is required').max(160),
       type: z.enum(OrganizationType),
       registrationNumber: optionalText(80),
+      subcounty: optionalText(80),
       ...profileFields,
       website: optionalText(200),
       location: z.object({ latitude, longitude, visibility: z.enum(LocationVisibility) }).optional(),
@@ -155,6 +165,7 @@ export const organizationListQuery = listQuery(['name', 'createdAt', 'district',
   status: z.enum(OrganizationVerificationStatus).optional(),
   district: z.string().trim().max(80).optional(),
   category: category.optional(),
+  provider: z.enum(['URSB_MANUAL', 'NGO_BUREAU_MANUAL', 'DISTRICT_AUTHORITY_MANUAL', 'LEGAL_AUTHORITY_MANUAL', 'LICENSING_AUTHORITY_MANUAL']).optional(),
   search: z.string().trim().max(100).optional(),
 });
 
@@ -162,19 +173,22 @@ export const organizationListQuery = listQuery(['name', 'createdAt', 'district',
 export const verifyOrganizationBody = z
   .object({
     // EXPIRED is set by the system when a permit or licence lapses, never by hand.
-    status: z.enum(['UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'UNAVAILABLE']),
+    status: z.enum(['UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'UNAVAILABLE', 'SUSPENDED']),
     expiresAt: isoDate.optional(),
     note: optionalText(1000),
   })
+  .refine((v) => !['VERIFIED', 'SUSPENDED'].includes(v.status) || (v.note && v.note.length >= 5), { message: 'Give a reason for the decision', path: ['note'] })
   .refine((v) => v.status !== 'REJECTED' || (v.note && v.note.length >= 5), { message: 'Give a reason for rejecting', path: ['note'] })
   .refine((v) => v.status !== 'UNAVAILABLE' || (v.note && v.note.length >= 5), { message: 'Explain why verification could not be completed', path: ['note'] });
 
 export const verificationDocumentBody = z.object({
+  fileId: recordId().optional(),
+  checkKind: z.enum(VerificationCheckKind).optional(),
   type: z.enum(VerificationDocumentType),
   title: z.string().trim().min(3, 'Name the document').max(120),
   reference: z.string().trim().min(3, 'Give the document number or a secure link').max(300),
   note: optionalText(500),
-});
+}).refine((v) => !v.checkKind || !!v.fileId, { message: 'Upload the document for this check', path: ['fileId'] });
 
 // ---- Services offered ----
 

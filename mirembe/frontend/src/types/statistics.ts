@@ -7,7 +7,7 @@ export type StatisticValueQualifier = 'EXACT' | 'APPROXIMATE' | 'AT_LEAST';
 export type GeographicLevel = 'NATIONAL' | 'REGIONAL' | 'SUB_REGIONAL' | 'DISTRICT' | 'CITY' | 'COMMUNITY' | 'STUDY_POPULATION';
 export type StatisticVerificationStatus = 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED' | 'ARCHIVED';
 
-export interface StatisticSource { id: string; organization: string; title: string; url: string; publicationYear: number }
+export interface StatisticSource { id: string; organization: string; title: string; url: string; publicationYear: number | null }
 export type ChartSource = Omit<StatisticSource, 'id'>;
 
 export interface PublicStatistic {

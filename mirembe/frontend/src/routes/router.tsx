@@ -24,6 +24,7 @@ const adminOrgs = () => import('@/pages/admin/AdminOrganizationsPages');
 const adminPlatform = () => import('@/pages/admin/AdminPlatformPages');
 const cboCases = () => import('@/pages/cbo/CboCasesPages');
 const cboRequests = () => import('@/pages/cbo/CboRequestsPages');
+const directReferralPages = () => import('@/pages/cbo/CboDirectReferralPages');
 const cboCoordination = () => import('@/pages/cbo/CboCoordinationPages');
 const cboOutcomes = () => import('@/pages/cbo/CboOutcomePages');
 const cboStatistics = () => import('@/pages/cbo/CboStatisticsPage');
@@ -33,6 +34,7 @@ const cboCompliance = () => import('@/pages/cbo/CboCompliancePages');
 const providerPages = () => import('@/pages/provider/ProviderPages');
 const counsellingPages = () => import('@/pages/provider/CounsellingPages');
 const adminMonitoring = () => import('@/pages/admin/AdminMonitoringPages');
+const statisticsIngestion = () => import('@/pages/admin/AdminStatisticsIngestionPage');
 const adminStatistics = () => import('@/pages/admin/AdminStatisticsPages');
 const adminCompliance = () => import('@/pages/admin/AdminCompliancePages');
 const workspacePages = () => import('@/pages/shared/WorkspacePages');
@@ -100,7 +102,7 @@ const routes: RouteObject[] = [
     r('counsellor-credentials', 'Counsellor credentials', page(adminMonitoring, 'AdminCounsellorCredentialsPage')),
     r('service-categories', 'Service categories', page(adminOrgs, 'AdminServiceCategoriesPage')),
     r('analytics', 'Analytics and reports', page(adminPlatform, 'AdminAnalyticsPage')),
-    r('statistics', 'Social statistics', page(adminStatistics, 'AdminStatisticsPage'), [r(':id', 'Statistic', page(adminStatistics, 'AdminStatisticDetailPage'))]),
+    r('statistics', 'Social statistics', page(adminStatistics, 'AdminStatisticsPage'), [r('ingestion', 'Statistics ingestion', page(statisticsIngestion, 'AdminStatisticsIngestionPage')), r(':id', 'Statistic', page(adminStatistics, 'AdminStatisticDetailPage'))]),
     r('compliance', 'CBO compliance', page(adminCompliance, 'AdminComplianceReportsPage'), [r(':id', 'Report', page(adminCompliance, 'AdminComplianceReportPage'))]),
     r('audit-logs', 'Audit logs', page(adminPlatform, 'AdminActivityPage')),
     r('users', 'Users', page(adminPlatform, 'AdminUsersPage')),
@@ -121,9 +123,15 @@ const routes: RouteObject[] = [
     // Community case management
     r('assigned-reports', 'Assigned reports', page(cboCases, 'CboReportsPage'), [r(':id', 'Report', page(cboCases, 'CboReportDetailPage'))]),
     r('create-support-request', 'Create support request', can('CASES_MANAGE', page(cboRequests, 'CboNewSupportRequestPage'))),
-    r('support-requests', 'Support requests', page(cboRequests, 'CboSupportRequestsPage'), [r(':id', 'Request', page(cboRequests, 'CboSupportRequestPage'))]),
+    r('support-requests', 'Support requests', page(cboRequests, 'CboSupportRequestsPage'), [r(':id', 'Support request details', page(cboRequests, 'CboSupportRequestPage'))]),
     r('ngo-directory', 'NGO directory', page(cboCoordination, 'CboNgoDirectoryPage'), [r(':id', 'Organisation', page(cboCoordination, 'CboNgoDetailPage'))]),
-    r('referral-tracking', 'Referral tracking', page(cboCoordination, 'CboReferralTrackingPage'), [
+    r('create-direct-referral', 'Create direct referral', can('CASES_MANAGE', page(directReferralPages, 'CboCreateDirectReferralPage'))),
+    r('direct-referrals', 'Direct referrals', page(directReferralPages, 'CboDirectReferralsPage'), [
+      r(':id', 'Referral details', page(directReferralPages, 'CboDirectReferralDetailPage')),
+    ]),
+    r('direct-referral-tracking', 'Referral tracking', page(directReferralPages, 'CboDirectReferralTrackingPage')),
+    r('direct-referral-follow-ups', 'Referral follow-ups', page(directReferralPages, 'CboDirectReferralFollowUpsPage')),
+    r('referral-tracking', 'Multi-NGO referral tracking', page(cboCoordination, 'CboReferralTrackingPage'), [
       r('new', 'Eligible NGO search', can('CASES_MANAGE', page(cboCoordination, 'CboReferralWizardPage'))),
       r(':id', 'Referral', page(cboCoordination, 'CboReferralDetailPage')),
     ]),

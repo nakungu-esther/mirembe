@@ -75,10 +75,16 @@ function Hero() {
         </div>
         <figure className="group relative isolate min-w-0 px-2 py-1 motion-safe:animate-rise [animation-delay:200ms] sm:px-4 sm:py-2">
           <div aria-hidden="true" className="pointer-events-none absolute -inset-x-1 inset-y-[6%] -z-10 rotate-[-7deg] rounded-[29%_63%_33%_67%/62%_34%_66%_38%] bg-brand-300/55 motion-safe:transition-[border-radius,rotate] motion-safe:duration-700 motion-safe:ease-in-out motion-safe:group-hover:rotate-[-2deg] motion-safe:group-hover:rounded-[43%_57%_47%_53%/55%_42%_58%_45%]" />
-          <div className="overflow-hidden rounded-[37%_61%_59%_30%/39%_45%_55%_47%] bg-brand-100 motion-safe:transition-[border-radius,translate] motion-safe:duration-700 motion-safe:ease-in-out motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rounded-[47%_53%_47%_38%/35%_52%_48%_53%]">
-            <img src="/images/community-women.jpg" alt="Women celebrating together at a community gathering in Uganda" width={1280} height={850}
+          <div className="relative overflow-hidden rounded-[37%_61%_59%_30%/39%_45%_55%_47%] bg-brand-100 motion-safe:transition-[border-radius,translate] motion-safe:duration-700 motion-safe:ease-in-out motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rounded-[47%_53%_47%_38%/35%_52%_48%_53%]">
+            <img src="/images/student-returning-to-school.jpg" alt="Illustrated story of a pregnant Ugandan student sitting alone, then studying at school with a local mentor" width={1448} height={1086}
               className="aspect-[16/11] w-full object-cover object-[50%_47%] motion-safe:animate-ken-burns lg:aspect-[6/5]" fetchPriority="high" />
+            <div className="absolute bottom-[12%] left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-800 shadow-lg sm:gap-2.5 sm:px-4 sm:py-2 sm:text-sm">
+              <img src="/images/mirembe-dove-mark.png" alt="" width={32} height={32} className="size-6 shrink-0 object-contain sm:size-8" />
+              <span>Support found through Mirembe</span>
+              <ArrowRight aria-hidden="true" className="hidden size-4 shrink-0 sm:block" />
+            </div>
           </div>
+          <figcaption className="mx-auto mt-2 max-w-sm text-center text-xs leading-relaxed text-ink-muted">A fictional story about returning to school with local support.</figcaption>
         </figure>
       </div>
     </section>

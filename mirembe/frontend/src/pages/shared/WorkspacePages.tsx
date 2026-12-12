@@ -233,6 +233,13 @@ export function CapacityPage() {
   const user = useCurrentUser();
   const rehab = user.role === 'REHABILITATION_CENTRE';
   const q = useQuery({ queryKey: ['organization', 'me'], queryFn: organizationService.mine });
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyServiceId, setHistoryServiceId] = useState('');
+  const ownServices = useQuery({ queryKey: [...servicesKey, user.organization?.id], queryFn: () => serviceService.list({ organizationId: user.organization?.id, includeInactive: true }), enabled: !!user.organization });
+  const history = useQuery({
+    queryKey: ['organization', 'capacity-history', historyServiceId, historyPage],
+    queryFn: () => historyServiceId ? serviceService.capacityHistory(historyServiceId, historyPage) : organizationService.capacityHistory(historyPage),
+  });
   const form = useForm<CapacityValues>({ resolver: zodResolver(capacitySchema), defaultValues: { availableCapacity: '0', availability: 'AVAILABLE', operatingHours: '', districtsServed: [], acceptsPublicEnquiries: true, requiresReferral: false } });
   useEffect(() => {
     if (q.data) form.reset({
@@ -245,7 +252,7 @@ export function CapacityPage() {
       availableCapacity: Number(v.availableCapacity), availability: v.availability, districtsServed: v.districtsServed,
       acceptsPublicEnquiries: v.acceptsPublicEnquiries, requiresReferral: v.requiresReferral, ...(v.operatingHours && { operatingHours: v.operatingHours }),
     }),
-    success: 'Capacity saved', invalidate: [['organization'], ['provider']], onError: (err) => applyServerErrors(form, err),
+    success: 'Capacity saved', invalidate: [['organization'], ['provider'], ['cbo']], onError: (err) => applyServerErrors(form, err), onSuccess: () => setHistoryPage(1),
   });
   const capacity = Number(form.watch('availableCapacity'));
   return (
@@ -277,7 +284,7 @@ export function CapacityPage() {
                     )} />
                   ))}
                 </div>
-                <div className="flex justify-end"><Button type="submit" disabled={save.isPending || !form.formState.isDirty}>{save.isPending && <Loader2 className="animate-spin" />} Save capacity</Button></div>
+                <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>{save.isPending && <Loader2 className="animate-spin" />} Report capacity</Button></div>
               </form>
             </Form>
           </SectionCard>
@@ -289,10 +296,32 @@ export function CapacityPage() {
                 <p className="text-sm text-ink-muted">{capacity > 0 ? 'Shown as available for new referrals' : 'Not offered as available'}</p>
               </div>
             </div>
-            <p className="mt-4 text-xs text-ink-subtle">Per-service places are set on each service. This number is the total you can take on across all services.</p>
+            <p className="mt-4 text-xs text-ink-subtle">Per-service places are set on each service. CBOs see when a capacity report is over seven days old.</p>
           </SectionCard>
         </div>
       )}
+      <SectionCard title="Capacity report history">
+        <label className="mb-3 flex flex-wrap items-center gap-2 text-sm font-medium">
+          Show reports for
+          <select className="rounded-lg border border-mist-300 bg-white px-3 py-2" value={historyServiceId}
+            onChange={(event) => { setHistoryServiceId(event.target.value); setHistoryPage(1); }}>
+            <option value="">Entire organisation</option>
+            {ownServices.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        {history.isPending ? <p role="status">Loading reports…</p> : history.error ? <ErrorState error={history.error} onRetry={() => void history.refetch()} /> :
+          !history.data.data.length ? <p className="text-sm text-ink-muted">No capacity reports yet.</p> :
+            <>
+              <ul className="divide-y divide-mist-200">{history.data.data.map((entry) => <li key={entry.id} className="py-3 text-sm">
+                <p className="font-medium">{entry.metadata.current.availableCapacity === null ? 'Capacity unspecified' : `${entry.metadata.current.availableCapacity} places`} · {entry.metadata.current.availability.toLowerCase().replaceAll('_', ' ')}</p>
+                <p className="text-ink-muted">{entry.actor?.fullName ?? 'Former user'} · {formatDateTime(entry.createdAt)}</p>
+              </li>)}</ul>
+              <nav className="mt-3 flex gap-2" aria-label="Capacity report pages">
+                <Button size="sm" variant="outline" disabled={historyPage <= 1} onClick={() => setHistoryPage(historyPage - 1)}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={historyPage >= history.data.meta.totalPages} onClick={() => setHistoryPage(historyPage + 1)}>Next</Button>
+              </nav>
+            </>}
+      </SectionCard>
     </>
   );
 }

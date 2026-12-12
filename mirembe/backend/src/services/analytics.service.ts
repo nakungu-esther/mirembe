@@ -10,7 +10,7 @@ export type AnalyticsScope = { kind: 'platform' } | { kind: 'cbo'; cboId: string
 const count = <K extends string>(rows: { key: K; _count: { _all: number } }[]) => rows.map((r) => ({ key: r.key, count: r._count._all }));
 
 function referralWhere(scope: AnalyticsScope): Prisma.ReferralWhereInput {
-  if (scope.kind === 'cbo') return { supportRequest: { cboId: scope.cboId } };
+  if (scope.kind === 'cbo') return { OR: [{ cboId: scope.cboId }, { supportRequest: { cboId: scope.cboId } }] };
   if (scope.kind === 'ngo') return { ngoId: scope.ngoId };
   return {};
 }
@@ -20,7 +20,7 @@ function requestWhere(scope: AnalyticsScope): Prisma.SupportRequestWhereInput {
   return {};
 }
 function interventionWhere(scope: AnalyticsScope): Prisma.InterventionWhereInput {
-  if (scope.kind === 'cbo') return { referral: { supportRequest: { cboId: scope.cboId } } };
+  if (scope.kind === 'cbo') return { referral: referralWhere(scope) };
   if (scope.kind === 'ngo') return { ngoId: scope.ngoId };
   return {};
 }
@@ -36,10 +36,10 @@ function lastSixMonths(rows: { month: Date; count: bigint | number }[]) {
 /** Average hours between a referral being sent and the NGO answering, over answered referrals. */
 async function averageResponseHours(scope: AnalyticsScope): Promise<number | null> {
   const filter =
-    scope.kind === 'cbo' ? Prisma.sql`AND sr."cboId" = ${scope.cboId}` : scope.kind === 'ngo' ? Prisma.sql`AND r."ngoId" = ${scope.ngoId}` : Prisma.empty;
+    scope.kind === 'cbo' ? Prisma.sql`AND COALESCE(r."cboId", sr."cboId") = ${scope.cboId}` : scope.kind === 'ngo' ? Prisma.sql`AND r."ngoId" = ${scope.ngoId}` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ hours: number | null }[]>`
     SELECT AVG(EXTRACT(EPOCH FROM (r."respondedAt" - r."createdAt")) / 3600.0)::float AS hours
-    FROM "Referral" r JOIN "SupportRequest" sr ON sr.id = r."supportRequestId"
+    FROM "Referral" r LEFT JOIN "SupportRequest" sr ON sr.id = r."supportRequestId"
     WHERE r."respondedAt" IS NOT NULL ${filter}`;
   const hours = rows[0]?.hours;
   return hours === null || hours === undefined ? null : Math.round(hours * 10) / 10;

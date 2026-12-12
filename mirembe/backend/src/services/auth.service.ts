@@ -99,12 +99,14 @@ export async function getProfile(userId: string) {
     where: { id: userId },
     select: {
       id: true, email: true, fullName: true, phone: true, role: true, lastLoginAt: true, createdAt: true, staffRole: true, permissions: true,
-      organization: { select: { id: true, name: true, type: true, verificationStatus: true, district: true } },
+      organization: { select: { id: true, name: true, type: true, verificationStatus: true, verificationExpiresAt: true, district: true } },
     },
   });
   if (!user) throw notFound('User');
   // Effective permissions, so the app can hide actions the API would refuse.
-  return { ...user, permissions: effectivePermissions(user) };
+  const organization = user.organization;
+  const expired = organization?.verificationStatus === 'VERIFIED' && organization.verificationExpiresAt && organization.verificationExpiresAt < new Date();
+  return { ...user, organization: organization && { ...organization, verificationStatus: expired ? 'EXPIRED' as const : organization.verificationStatus }, permissions: effectivePermissions(user) };
 }
 
 /** The signed-in user's own name and phone. Email and role cannot be changed here. */

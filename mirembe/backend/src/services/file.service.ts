@@ -41,10 +41,10 @@ const uploadRoot = () => path.resolve(env.UPLOAD_DIR);
 
 /** Which organisations upload which documents, and, for CBO staff, the permission each needs. */
 const CBO_PURPOSE: Partial<Record<StoredFilePurpose, CboPermission>> = {
-  SUPPORT_REQUEST: 'CASES_MANAGE', CASE_OUTCOME: 'CASES_MANAGE', NEEDS_ASSESSMENT: 'NEEDS_MANAGE', SERVICE: 'SERVICES_MANAGE',
+  VERIFICATION_EVIDENCE: 'PROFILE_MANAGE', DIRECT_REFERRAL: 'CASES_MANAGE', SUPPORT_REQUEST: 'CASES_MANAGE', CASE_OUTCOME: 'CASES_MANAGE', NEEDS_ASSESSMENT: 'NEEDS_MANAGE', SERVICE: 'SERVICES_MANAGE',
   MEMBERSHIP: 'MEMBERSHIP_MANAGE', ORGANISATION_DOCUMENT: 'PROFILE_MANAGE', COMPLIANCE: 'COMPLIANCE_MANAGE',
 };
-const PROVIDER_PURPOSES: StoredFilePurpose[] = ['INTERVENTION_EVIDENCE', 'SERVICE', 'ORGANISATION_DOCUMENT'];
+const PROVIDER_PURPOSES: StoredFilePurpose[] = ['INTERVENTION_EVIDENCE', 'SERVICE', 'ORGANISATION_DOCUMENT', 'VERIFICATION_EVIDENCE'];
 
 function assertMayUpload(purpose: StoredFilePurpose, user: OrgUser) {
   if (user.role === 'CBO') {
@@ -66,6 +66,7 @@ export async function saveUpload(
   const buf = input.body;
   if (buf.length > env.UPLOAD_MAX_BYTES) throw badRequest('Files can be at most 10 MB');
   const kind = detect(buf);
+  if (kind === 'docx' && input.purpose === 'VERIFICATION_EVIDENCE') throw badRequest('Upload a PDF, JPG or PNG for verification.');
   if (!kind) throw badRequest(`Only ${ALLOWED_UPLOADS} files can be uploaded`);
   const name = cleanName(input.name);
   if (!(TYPES[kind].ext as readonly string[]).includes(path.extname(name).toLowerCase())) {
@@ -108,6 +109,26 @@ export async function assertOwnFiles(db: Db, organizationId: string, ids: string
   return unique;
 }
 
+/** Limited automatic extraction. Only comparison flags are retained, never the document text. */
+export async function verificationTextSignals(organizationId: string, fileId: string, expected: Record<string, string | undefined>) {
+  const file = await prisma.storedFile.findFirst({ where: { id: fileId, organizationId, purpose: 'VERIFICATION_EVIDENCE', deletedAt: null } });
+  if (!file) throw notFound('Verification file');
+  if (file.mimeType !== 'application/pdf' || file.sizeBytes > 2_000_000) return { status: 'MANUAL_READING_REQUIRED' };
+  try {
+    const { getDocumentProxy, extractText } = await import('unpdf');
+    const pdf = await getDocumentProxy(new Uint8Array(await fs.readFile(path.join(uploadRoot(), path.basename(file.storageKey)))));
+    try {
+      if (pdf.numPages > 6) return { status: 'MANUAL_READING_REQUIRED' };
+      const { text } = await extractText(pdf, { mergePages: true });
+      const normal = (str: string) => str.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      const content = normal(text);
+      if (content.length < 16) return { status: 'MANUAL_READING_REQUIRED' };
+      return { status: 'TEXT_SCREENED', fields: Object.fromEntries(Object.entries(expected).flatMap(([key, value]) =>
+        value ? [[key, content.includes(normal(value)) ? 'PRESENT' : 'NOT_LOCATED']] : [])) };
+    } finally { await pdf.cleanup(); }
+  } catch { return { status: 'MANUAL_READING_REQUIRED' }; }
+}
+
 /** File details for display next to a record. */
 export async function describeFiles(db: Db, ids: string[]) {
   if (ids.length === 0) return [];
@@ -121,6 +142,7 @@ export async function describeFiles(db: Db, ids: string[]) {
  */
 async function canRead(file: { id: string; organizationId: string; purpose: StoredFilePurpose }, user: AuthUser) {
   if (user.role === 'ADMIN') return true;
+  if (file.purpose === 'VERIFICATION_EVIDENCE') return file.organizationId === user.organizationId && (user.role !== 'CBO' || user.permissions.includes('PROFILE_MANAGE'));
   if (!user.organizationId || user.organizationStatus !== 'VERIFIED') return false;
   if (file.organizationId === user.organizationId) {
     return file.purpose !== 'MEMBERSHIP' || user.permissions.includes('MEMBERSHIP_VIEW');
@@ -128,6 +150,13 @@ async function canRead(file: { id: string; organizationId: string; purpose: Stor
   if (file.purpose === 'INTERVENTION_EVIDENCE' && user.role === 'CBO') {
     return !!(await prisma.intervention.findFirst({
       where: { evidenceFileIds: { has: file.id }, referral: { supportRequest: { cboId: user.organizationId } } },
+      select: { id: true },
+    }));
+  }
+  if (file.purpose === 'DIRECT_REFERRAL' && user.role === 'NGO') {
+    return !!(await prisma.referral.findFirst({
+      where: { origin: 'DIRECT_REFERRAL', ngoId: user.organizationId, cboId: file.organizationId,
+        consentedAt: { not: null }, documentIds: { has: file.id }, status: { not: 'CANCELLED' } },
       select: { id: true },
     }));
   }

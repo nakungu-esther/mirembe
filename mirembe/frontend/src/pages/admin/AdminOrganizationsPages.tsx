@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { ROLE_LABEL } from '@/constants/navigation';
 import { availabilityInfo } from '@/constants/directory';
 import { registrationRows } from '@/pages/shared/SharedPages';
+import { VerificationHistory, VerificationWorkflow } from '@/components/verification/VerificationWorkflow';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -102,18 +103,18 @@ export const AdminAllOrganisationsPage = () => <Directory type={null} />;
 
 // ---------------------------------------------------------------- Verification monitoring
 const STAGES: [OrganizationVerificationStatus, string][] = [
-  ['PENDING', 'Waiting'], ['UNDER_REVIEW', 'Under review'], ['EXPIRED', 'Expired'], ['UNAVAILABLE', 'Unavailable'], ['REJECTED', 'Rejected'],
+  ['PENDING', 'Waiting'], ['UNDER_REVIEW', 'Under review'], ['EXPIRED', 'Expired'], ['UNAVAILABLE', 'Unavailable'], ['REJECTED', 'Rejected'], ['SUSPENDED', 'Suspended'],
 ];
 const STAGE_EMPTY: Partial<Record<OrganizationVerificationStatus, string>> = {
   PENDING: 'No organisations waiting', UNDER_REVIEW: 'Nothing under review', EXPIRED: 'No expired verifications', UNAVAILABLE: 'No verifications marked unavailable', REJECTED: 'No rejected registrations',
 };
 export function AdminVerificationPage() {
-  const list = useListState(['stage'] as const);
+  const list = useListState(['stage', 'type', 'district', 'provider'] as const);
   const columns = useOrgColumns(null);
   const status: OrganizationVerificationStatus = STAGES.some(([k]) => k === list.filters.stage) ? (list.filters.stage as OrganizationVerificationStatus) : 'PENDING';
   const q = useQuery({
-    queryKey: [...adminKeys.orgs, 'queue', status, list.page],
-    queryFn: () => adminService.listOrganizations({ status, page: list.page, pageSize: list.pageSize, sortBy: 'createdAt', sortOrder: 'asc' }),
+    queryKey: [...adminKeys.orgs, 'queue', status, list.page, list.filters],
+    queryFn: () => adminService.listOrganizations({ status, type: (list.filters.type || undefined) as OrganizationType | undefined, district: list.filters.district || undefined, provider: list.filters.provider || undefined, page: list.page, pageSize: list.pageSize, sortBy: 'createdAt', sortOrder: 'asc' }),
     placeholderData: (prev) => prev,
   });
   const counts = useQuery({
@@ -130,6 +131,16 @@ export function AdminVerificationPage() {
       <div className="mb-4 flex gap-3 rounded-xl bg-mist-50 p-4 text-sm text-ink-muted ring-1 ring-mist-200">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-600" />
         <p>Uganda’s URSB, NGO Bureau and licensing registries do not offer a public verification API, so verification is a <strong className="text-ink">document review</strong>: check the submitted registration numbers and documents with the issuing authority, then decide. Verifications lapse automatically (<em>Expired</em>) when the permit or licence they relied on expires.</p>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <select className="rounded-lg border border-mist-300 bg-white p-2 text-sm" aria-label="Organisation type" value={list.filters.type} onChange={(event) => list.setFilter('type', event.target.value)}>
+          <option value="">All organisation types</option><option value="NGO">NGO</option><option value="CBO">CBO</option><option value="REHABILITATION_CENTRE">Rehabilitation centre</option>
+        </select>
+        <Input className="w-48" aria-label="District" placeholder="District" value={list.filters.district} onChange={(event) => list.setFilter('district', event.target.value)} />
+        <select className="rounded-lg border border-mist-300 bg-white p-2 text-sm" aria-label="Verification source" value={list.filters.provider} onChange={(event) => list.setFilter('provider', event.target.value)}>
+          <option value="">All verification sources</option><option value="URSB_MANUAL">URSB</option><option value="NGO_BUREAU_MANUAL">NGO Bureau</option>
+          <option value="DISTRICT_AUTHORITY_MANUAL">District authority</option><option value="LEGAL_AUTHORITY_MANUAL">Legal authority</option><option value="LICENSING_AUTHORITY_MANUAL">Licensing authority</option>
+        </select>
       </div>
       <div role="tablist" className="mb-4 inline-flex max-w-full flex-wrap rounded-xl border border-mist-300 bg-white p-1 shadow-card">
         {tabs.map(([key, label]) => (
@@ -150,7 +161,7 @@ export function AdminVerificationPage() {
 export function AdminOrganizationDetailPage() {
   const { id = '' } = useParams();
   const q = useQuery({ queryKey: [...adminKeys.orgs, id], queryFn: () => adminService.getOrganization(id) });
-  const [decision, setDecision] = useState<'VERIFIED' | 'REJECTED' | 'UNAVAILABLE' | null>(null);
+  const [decision, setDecision] = useState<'VERIFIED' | 'REJECTED' | 'UNAVAILABLE' | 'SUSPENDED' | null>(null);
   const [expiresAt, setExpiresAt] = useState('');
   const startReview = useActionMutation({
     mutationFn: () => adminService.verifyOrganization(id, 'UNDER_REVIEW'),
@@ -160,7 +171,7 @@ export function AdminOrganizationDetailPage() {
   });
   const [note, setNote] = useState('');
   const verify = useActionMutation({
-    mutationFn: () => adminService.verifyOrganization(id, decision!, note || undefined, decision === 'VERIFIED' && expiresAt ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : undefined),
+    mutationFn: () => adminService.verifyOrganization(id, decision!, note || undefined, decision === 'VERIFIED' && expiresAt ? expiresAt : undefined),
     success: (o) => (o.verificationStatus === 'VERIFIED' ? `${o.name} is verified` : o.verificationStatus === 'UNAVAILABLE' ? `Verification of ${o.name} marked unavailable` : `${o.name} was not approved`),
     successDescription: 'The organisation has been notified.',
     invalidate: [adminKeys.orgs, adminKeys.dashboard],
@@ -171,7 +182,8 @@ export function AdminOrganizationDetailPage() {
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Organisation not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const o = q.data;
   const isNgo = o.type !== 'CBO';
-  const canDecide = o.verificationStatus !== 'VERIFIED';
+  const canDecide = ['PENDING', 'UNDER_REVIEW'].includes(o.verificationStatus);
+  const ready = o.workflow?.checks.every((check) => check.status === 'VERIFIED') ?? false;
 
   return (
     <>
@@ -180,10 +192,11 @@ export function AdminOrganizationDetailPage() {
         actions={
           <>
             <StatusBadge meta={ORG_STATUS[o.verificationStatus]} />
-            {o.verificationStatus === 'PENDING' && <Button variant="outline" onClick={() => startReview.mutate()} disabled={startReview.isPending}><Search /> Start review</Button>}
+            {['PENDING', 'SUSPENDED', 'REJECTED', 'UNAVAILABLE', 'EXPIRED'].includes(o.verificationStatus) && <Button variant="outline" onClick={() => startReview.mutate()} disabled={startReview.isPending}><Search /> {o.verificationStatus === 'PENDING' ? 'Start review' : 'Reopen review'}</Button>}
             {canDecide && o.verificationStatus !== 'UNAVAILABLE' && <Button variant="outline" onClick={() => setDecision('UNAVAILABLE')}><Ban /> Unavailable</Button>}
-            {canDecide && <Button onClick={() => setDecision('VERIFIED')}><CheckCircle2 /> Verify</Button>}
-            {o.verificationStatus !== 'REJECTED' && <Button variant="destructive-outline" onClick={() => setDecision('REJECTED')}><XCircle /> {o.verificationStatus === 'VERIFIED' ? 'Revoke' : 'Reject'}</Button>}
+            {canDecide && <Button disabled={!ready} onClick={() => setDecision('VERIFIED')}><CheckCircle2 /> Verify</Button>}
+            {o.verificationStatus === 'VERIFIED' && <Button variant="destructive-outline" onClick={() => setDecision('SUSPENDED')}><Ban /> Suspend</Button>}
+            {['PENDING', 'UNDER_REVIEW', 'UNAVAILABLE'].includes(o.verificationStatus) && <Button variant="destructive-outline" onClick={() => setDecision('REJECTED')}><XCircle /> {o.verificationStatus === 'VERIFIED' ? 'Revoke' : 'Reject'}</Button>}
           </>
         } />
 
@@ -211,6 +224,8 @@ export function AdminOrganizationDetailPage() {
               ] : []),
             ]} />
           </SectionCard>
+          {o.workflow && <VerificationWorkflow data={o.workflow} type={o.type} organizationId={id} onChange={() => { void q.refetch(); }} />}
+          <VerificationHistory organizationId={id} />
           <SectionCard title="Supporting documents" description="References submitted by the organisation. Check them against the issuing registry." flush>
             {!o.verificationDocuments?.length ? <EmptyState compact icon={FileText} title="No documents submitted" description="The organisation can add them from its Verification page." /> : (
               <ul className="divide-y divide-mist-200">
@@ -277,18 +292,18 @@ export function AdminOrganizationDetailPage() {
         </div>
       </div>
 
-      <ConfirmDialog open={!!decision} onOpenChange={(v) => !v && setDecision(null)} pending={verify.isPending} tone={decision === 'REJECTED' ? 'destructive' : 'default'}
-        confirmDisabled={decision !== 'VERIFIED' && note.trim().length < 5}
-        title={decision === 'VERIFIED' ? `Verify ${o.name}?` : decision === 'UNAVAILABLE' ? `Mark verification of ${o.name} unavailable?` : `${o.verificationStatus === 'VERIFIED' ? 'Revoke verification for' : 'Reject'} ${o.name}?`}
+      <ConfirmDialog open={!!decision} onOpenChange={(v) => !v && setDecision(null)} pending={verify.isPending} tone={decision === 'REJECTED' || decision === 'SUSPENDED' ? 'destructive' : 'default'}
+        confirmDisabled={note.trim().length < 5}
+        title={decision === 'SUSPENDED' ? `Suspend ${o.name}?` : decision === 'VERIFIED' ? `Verify ${o.name}?` : decision === 'UNAVAILABLE' ? `Mark verification of ${o.name} unavailable?` : `${o.verificationStatus === 'VERIFIED' ? 'Revoke verification for' : 'Reject'} ${o.name}?`}
         description={decision === 'VERIFIED'
           ? `Confirm you have checked the registration documents with the issuing authority. They will be able to ${isNgo ? 'receive referrals' : 'be assigned reports and send referrals'} and appear in the public directory.`
           : decision === 'UNAVAILABLE'
             ? 'Use this when verification cannot be completed for now, for example because a registry cannot be reached. The organisation sees your explanation and can resubmit later.'
             : 'They will not be able to work on cases. Give the reason; the organisation will see it.'}
-        confirmLabel={decision === 'VERIFIED' ? 'Verify organisation' : decision === 'UNAVAILABLE' ? 'Mark unavailable' : o.verificationStatus === 'VERIFIED' ? 'Revoke' : 'Reject'} onConfirm={() => verify.mutate()}>
+        confirmLabel={decision === 'SUSPENDED' ? 'Suspend verification' : decision === 'VERIFIED' ? 'Verify organisation' : decision === 'UNAVAILABLE' ? 'Mark unavailable' : o.verificationStatus === 'VERIFIED' ? 'Revoke' : 'Reject'} onConfirm={() => verify.mutate()}>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="verify-note">{decision === 'VERIFIED' ? 'Note' : decision === 'UNAVAILABLE' ? 'Explanation' : 'Reason'} {decision === 'VERIFIED' && <span className="font-normal text-ink-subtle">(optional)</span>}</Label>
+            <Label htmlFor="verify-note">{decision === 'VERIFIED' ? 'Note' : decision === 'UNAVAILABLE' ? 'Explanation' : 'Reason'} </Label>
             <Textarea id="verify-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
           </div>
           {decision === 'VERIFIED' && (

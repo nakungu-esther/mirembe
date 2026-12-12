@@ -40,7 +40,9 @@ describe('Rehabilitation centres', () => {
 
     const admin = await createAdmin();
     const adminToken = await login(admin.email);
-    await api().patch(`/api/admin/organizations/${user.organizationId}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED' }).expect(200);
+    const { prepareApprovedEvidence } = await import('./helpers.js');
+    await prepareApprovedEvidence(user.organizationId!, admin.id);
+    await api().patch(`/api/admin/organizations/${user.organizationId}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED', note: 'Evidence confirmed.' }).expect(200);
     const org = await prisma.organization.findUniqueOrThrow({ where: { id: user.organizationId! } });
     expect(org.verificationMethod).toBe('DOCUMENT_REVIEW');
     expect(org.verificationExpiresAt?.toISOString().slice(0, 10)).toBe(future(200));

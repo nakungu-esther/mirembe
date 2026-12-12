@@ -166,12 +166,21 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
         },
         { to: '/cbo/ngo-directory', label: 'NGO directory', icon: FileSearch },
         {
-          to: '/cbo/referral-tracking', label: 'Referral tracking', icon: Send,
+          to: '/cbo/referral-tracking', label: 'Multi-NGO referral tracking', icon: Send,
           children: [{ to: '/cbo/referral-tracking/new', label: 'Eligible NGO search', icon: Layers, permission: 'CASES_MANAGE' }],
         },
         { to: '/cbo/interventions', label: 'Intervention tracking', icon: Activity },
         { to: '/cbo/case-outcomes', label: 'Case outcomes', icon: Trophy },
         { to: '/cbo/escalations', label: 'Escalations', icon: AlertTriangle },
+      ],
+    },
+    {
+      title: 'Direct referrals',
+      items: [
+        { to: '/cbo/create-direct-referral', label: 'Create direct referral', icon: PlusCircle, permission: 'CASES_MANAGE' },
+        { to: '/cbo/direct-referrals', label: 'Direct referrals', icon: Inbox },
+        { to: '/cbo/direct-referral-tracking', label: 'Referral tracking', icon: Send },
+        { to: '/cbo/direct-referral-follow-ups', label: 'Referral follow-ups', icon: Activity },
       ],
     },
     {

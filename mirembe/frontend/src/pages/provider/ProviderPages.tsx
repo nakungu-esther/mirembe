@@ -150,10 +150,10 @@ export function ProviderDashboardPage() {
                       <li key={r.id}>
                         <Link to={paths.referral(r.id)} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-brand-50/60 sm:px-5">
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-ink">{r.supportRequest.title}</p>
-                            <p className="tabular text-xs text-ink-muted">{r.supportRequest.referenceNumber} · {r.supportRequest.district} · {formatRelative(r.createdAt)}</p>
+                            <p className="truncate text-sm font-medium text-ink">{(r.supportRequest ?? r.directCase)?.title}</p>
+                            <p className="tabular text-xs text-ink-muted">{(r.supportRequest ?? r.directCase)?.referenceNumber} · {(r.supportRequest ?? r.directCase)?.district} · {formatRelative(r.createdAt)}</p>
                           </div>
-                          <StatusBadge meta={URGENCY[r.supportRequest.urgency]} size="sm" className="hidden sm:inline-flex" />
+                          <StatusBadge meta={URGENCY[(r.supportRequest ?? r.directCase)?.urgency ?? 'MEDIUM']} size="sm" className="hidden sm:inline-flex" />
                           <StatusBadge meta={REFERRAL_STATUS[r.status]} size="sm" />
                         </Link>
                       </li>
@@ -217,11 +217,11 @@ function ReferralList({ title, description, statuses, empty, filterable }: { tit
     placeholderData: (prev) => prev,
   });
   const columns = useMemo<ColumnDef<NgoReferral, unknown>[]>(() => [
-    { header: 'Request', cell: ({ row }) => <div className="max-w-80 min-w-0"><RefLink to={p.paths.referral(row.original.id)}>{row.original.supportRequest.referenceNumber}</RefLink><p className="truncate text-xs text-ink-muted">{row.original.supportRequest.title}</p></div> },
-    { header: 'Need', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <CategoryTag category={row.original.supportRequest.category} short /> },
-    { header: 'Where', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.supportRequest.community}, {row.original.supportRequest.district}</span> },
-    { header: 'From', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.supportRequest.cbo.name}</span> },
-    { header: 'Urgency', cell: ({ row }) => <StatusBadge meta={URGENCY[row.original.supportRequest.urgency]} size="sm" /> },
+    { header: 'Request', cell: ({ row }) => <div className="max-w-80 min-w-0"><RefLink to={p.paths.referral(row.original.id)}>{(row.original.supportRequest ?? row.original.directCase)?.referenceNumber}</RefLink><p className="truncate text-xs text-ink-muted">{(row.original.supportRequest ?? row.original.directCase)?.title}</p></div> },
+    { header: 'Need', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <CategoryTag category={(row.original.supportRequest ?? row.original.directCase)?.category ?? 'OTHER'} short /> },
+    { header: 'Where', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{(row.original.supportRequest ?? row.original.directCase)?.community}, {(row.original.supportRequest ?? row.original.directCase)?.district}</span> },
+    { header: 'From', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{(row.original.supportRequest ?? row.original.directCase)?.cbo.name}</span> },
+    { header: 'Urgency', cell: ({ row }) => <StatusBadge meta={URGENCY[(row.original.supportRequest ?? row.original.directCase)?.urgency ?? 'MEDIUM']} size="sm" /> },
     { header: 'Received', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.createdAt)}</span> },
     { header: 'Status', cell: ({ row }) => <StatusBadge meta={REFERRAL_STATUS[row.original.status]} size="sm" /> },
   ], [p.paths]);
@@ -270,6 +270,8 @@ export function ProviderReferralDetailPage() {
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Referral not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const r = q.data;
   const sr = r.supportRequest;
+  const context = sr ?? r.directCase;
+  if (!context) return <SectionCard><EmptyState title="Referral details unavailable" icon={Inbox} /></SectionCard>;
   const canRespond = r.status === 'PENDING' || r.status === 'MORE_INFORMATION_REQUIRED';
   const rehab = p.role === 'REHABILITATION_CENTRE';
 
@@ -278,15 +280,15 @@ export function ProviderReferralDetailPage() {
       <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="tabular text-sm font-semibold text-ink-subtle">{sr.referenceNumber}</span>
+            <span className="tabular text-sm font-semibold text-ink-subtle">{context.referenceNumber}</span>
             <StatusBadge meta={REFERRAL_STATUS[r.status]} />
-            <StatusBadge meta={{ ...URGENCY[sr.urgency], label: `${URGENCY[sr.urgency].label} urgency` }} size="sm" />
+            <StatusBadge meta={{ ...URGENCY[context.urgency], label: `${URGENCY[context.urgency].label} urgency` }} size="sm" />
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{sr.title}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{context.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
-            <CategoryTag category={sr.category} />
-            <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{sr.community}, {sr.district}</span>
-            <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{pluralize(sr.peopleAffected, 'person', 'people')}</span>
+            <CategoryTag category={context.category} />
+            <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{context.community}, {context.district}</span>
+            <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{pluralize(sr?.peopleAffected ?? r.peopleAffected ?? 0, 'person', 'people')}</span>
           </div>
         </div>
         {canRespond && (
@@ -298,7 +300,7 @@ export function ProviderReferralDetailPage() {
         )}
       </header>
 
-      {canRespond && sr.responseDeadline && (
+      {canRespond && sr?.responseDeadline && (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-100">
           <Clock className="size-4" /> Please answer by <Deadline at={sr.responseDeadline} />. Other organisations may also have been asked; each answers independently.
         </div>
@@ -307,32 +309,43 @@ export function ProviderReferralDetailPage() {
       <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <SectionCard title="What is needed">
-            <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{sr.description}</p>
-            {sr.requiredServices.length > 0 && <ul className="mt-4 flex flex-wrap gap-1.5">{sr.requiredServices.map((s) => <li key={s} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800 ring-1 ring-brand-100">{s}</li>)}</ul>}
+            <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{sr?.description ?? r.needDescription}</p>
+            {r.directCase && <DetailList items={[
+              { label: 'Referral reason', value: r.reason }, { label: 'Requested service', value: r.service?.name },
+              { label: 'Subcounty', value: r.subcounty }, { label: 'Preferred assistance date', value: r.preferredDate && formatDate(r.preferredDate) },
+              { label: 'Message from CBO', value: r.message },
+            ]} />}
+            {sr && sr.requiredServices.length > 0 && <ul className="mt-4 flex flex-wrap gap-1.5">{sr.requiredServices.map((s) => <li key={s} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800 ring-1 ring-brand-100">{s}</li>)}</ul>}
             {r.informationRequest && <Note tone="info" label="Your question" icon={MessageCircleQuestion}>{r.informationRequest}</Note>}
             {r.informationReply && <Note tone="neutral" label="CBO reply">{r.informationReply}</Note>}
             {r.status === 'DECLINED' && r.declineReason && <Note tone="danger" label="You declined">{r.declineReason}</Note>}
             {r.status === 'ACCEPTED' && r.responseNote && <Note tone="success" label="Your note">{r.responseNote}</Note>}
           </SectionCard>
+          {!!r.documents?.length && <SectionCard title="Supporting documents"><FileList files={r.documents} /></SectionCard>}
+          {!!r.followUps?.length && <SectionCard title="CBO follow-ups"><ul className="divide-y divide-mist-200">
+            {r.followUps.map((item) => <li key={item.id} className="py-2 text-sm">
+              <time className="text-ink-muted">{formatDateTime(item.createdAt)}</time><p className="whitespace-pre-wrap break-words">{item.message}</p>
+            </li>)}
+          </ul></SectionCard>}
           {r.status === 'ACCEPTED' && (r.intervention
             ? <InterventionProgress intervention={r.intervention} provider={p} />
             : <CreateIntervention referralId={r.id} provider={p} />)}
         </div>
         <div className="space-y-6">
           <SectionCard title="Referred by">
-            <p className="font-semibold text-ink">{sr.cbo.name}</p>
-            <p className="text-sm text-ink-muted">{sr.cbo.district}</p>
+            <p className="font-semibold text-ink">{context.cbo.name}</p>
+            <p className="text-sm text-ink-muted">{context.cbo.district}</p>
             <div className="mt-3 space-y-1.5 text-sm">
-              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
-              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
+              <a href={`mailto:${context.cbo.email}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Mail className="size-4" />{context.cbo.email}</a>
+              {context.cbo.phone && <a href={`tel:${context.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Phone className="size-4" />{context.cbo.phone}</a>}
             </div>
-            <p className="mt-4 border-t border-mist-200 pt-3 text-xs text-ink-subtle">Mirembe verified this report before the CBO referred it. The reporter’s identity is kept private.</p>
+            <p className="mt-4 border-t border-mist-200 pt-3 text-xs text-ink-subtle">{sr ? 'Mirembe verified the report before referral.' : 'The referring CBO coordinates follow-up for this case.'}</p>
           </SectionCard>
           <SectionCard title="Referral">
             <DetailList columns={1} items={[
               { label: 'Received', value: formatDateTime(r.createdAt) },
               { label: 'Answered', value: r.respondedAt ? `${formatDateTime(r.respondedAt)}${r.respondedBy ? ` by ${r.respondedBy.fullName}` : ''}` : null },
-              { label: 'Request created', value: formatDate(sr.createdAt) },
+              { label: 'Request created', value: formatDate(sr?.createdAt ?? r.createdAt) },
             ]} />
             {r.intervention && <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link to={p.paths.intervention(r.intervention.id)}>Open {p.terms.intervention} <ArrowRight /></Link></Button>}
           </SectionCard>
@@ -512,9 +525,9 @@ function InterventionList({ title, description, statuses, empty }: { title: stri
     placeholderData: (prev) => prev,
   });
   const columns = useMemo<ColumnDef<NgoInterventionListItem, unknown>[]>(() => [
-    { header: p.role === 'REHABILITATION_CENTRE' ? 'Programme' : 'Support', cell: ({ row }) => <div className="max-w-72 min-w-0"><Link to={p.paths.intervention(row.original.id)} className="font-medium text-ink hover:underline">{row.original.assistanceProvided}</Link><p className="tabular text-xs text-ink-subtle">{row.original.referral.supportRequest.referenceNumber}</p></div> },
-    { header: 'Where', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.referral.supportRequest.community}, {row.original.referral.supportRequest.district}</span> },
-    { header: 'CBO', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.referral.supportRequest.cbo.name}</span> },
+    { header: p.role === 'REHABILITATION_CENTRE' ? 'Programme' : 'Support', cell: ({ row }) => <div className="max-w-72 min-w-0"><Link to={p.paths.intervention(row.original.id)} className="font-medium text-ink hover:underline">{row.original.assistanceProvided}</Link><p className="tabular text-xs text-ink-subtle">{(row.original.referral.supportRequest ?? row.original.referral.directCase)?.referenceNumber}</p></div> },
+    { header: 'Where', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{(row.original.referral.supportRequest ?? row.original.referral.directCase)?.community}, {(row.original.referral.supportRequest ?? row.original.referral.directCase)?.district}</span> },
+    { header: 'CBO', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{(row.original.referral.supportRequest ?? row.original.referral.directCase)?.cbo.name}</span> },
     { header: 'Progress', meta: { className: 'hidden md:table-cell w-48' }, cell: ({ row }) => <div className="flex items-center gap-2"><Progress value={row.original.progress} className="h-1.5" /><span className="tabular w-9 text-right text-xs font-semibold">{row.original.progress}%</span></div> },
     { header: 'Updated', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.updatedAt)}</span> },
     { header: 'Status', cell: ({ row }) => <StatusBadge meta={INTERVENTION_STATUS[row.original.status]} size="sm" /> },
@@ -542,33 +555,35 @@ export function ProviderInterventionDetailPage() {
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? `${p.terms.Intervention} not found` : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const i = q.data;
   const sr = i.referral.supportRequest;
+  const context = sr ?? i.referral.directCase;
+  if (!context) return <SectionCard><EmptyState title="Referral details unavailable" icon={Inbox} /></SectionCard>;
   return (
     <>
       <header className="mb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="tabular text-sm font-semibold text-ink-subtle">{sr.referenceNumber}</span>
+          <span className="tabular text-sm font-semibold text-ink-subtle">{context.referenceNumber}</span>
           <StatusBadge meta={INTERVENTION_STATUS[i.status]} />
         </div>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{i.assistanceProvided}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
-          <CategoryTag category={sr.category} />
-          <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{sr.community}, {sr.district}</span>
-          <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{pluralize(sr.peopleAffected, 'person', 'people')}</span>
+          <CategoryTag category={context.category} />
+          <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{context.community}, {context.district}</span>
+          {sr && <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{pluralize(sr.peopleAffected, 'person', 'people')}</span>}
         </div>
       </header>
       <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <InterventionProgress intervention={i} provider={p} />
         <div className="space-y-6">
-          <SectionCard title="Support request">
-            <p className="font-medium text-ink">{sr.title}</p>
-            <p className="mt-1 line-clamp-6 text-sm whitespace-pre-line text-ink-muted">{sr.description}</p>
+          <SectionCard title={sr ? 'Support request' : 'Direct referral'}>
+            <p className="font-medium text-ink">{context.title}</p>
+            {sr && <p className="mt-1 line-clamp-6 text-sm whitespace-pre-line text-ink-muted">{sr.description}</p>}
             <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link to={p.paths.referral(i.referral.id)}>Open referral <ArrowRight /></Link></Button>
           </SectionCard>
           <SectionCard title="Referring CBO">
-            <p className="font-semibold text-ink">{sr.cbo.name}</p>
+            <p className="font-semibold text-ink">{context.cbo.name}</p>
             <div className="mt-3 space-y-1.5 text-sm">
-              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
-              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
+              <a href={`mailto:${context.cbo.email}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Mail className="size-4" />{context.cbo.email}</a>
+              {context.cbo.phone && <a href={`tel:${context.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Phone className="size-4" />{context.cbo.phone}</a>}
             </div>
           </SectionCard>
         </div>
@@ -600,7 +615,7 @@ export function RehabProgressTrackingPage() {
                 <Link to={p.paths.intervention(i.id)} className="block h-full rounded-xl border border-mist-200 bg-white p-5 shadow-card transition-shadow hover:shadow-raised">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="tabular text-xs font-semibold text-ink-subtle">{i.referral.supportRequest.referenceNumber}</p>
+                      <p className="tabular text-xs font-semibold text-ink-subtle">{(i.referral.supportRequest ?? i.referral.directCase)?.referenceNumber}</p>
                       <p className="truncate font-semibold text-ink">{i.assistanceProvided}</p>
                     </div>
                     <StatusBadge meta={INTERVENTION_STATUS[i.status]} size="sm" />
@@ -609,7 +624,7 @@ export function RehabProgressTrackingPage() {
                   <p className={cn('mt-3 text-xs', stale(i.updatedAt) ? 'font-semibold text-amber-700' : 'text-ink-subtle')}>
                     {stale(i.updatedAt) ? 'No update for over two weeks · ' : 'Updated '}{formatRelative(i.updatedAt)}
                   </p>
-                  <p className="mt-1 text-xs text-ink-subtle">Referred by {i.referral.supportRequest.cbo.name}</p>
+                  <p className="mt-1 text-xs text-ink-subtle">Referred by {(i.referral.supportRequest ?? i.referral.directCase)?.cbo.name}</p>
                 </Link>
               </li>
             ))}

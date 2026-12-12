@@ -2,6 +2,7 @@ import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import type { OrganizationType, SupportCategory } from '@prisma/client';
 import { createApp } from '../src/app.js';
+import { CHECKS } from '../src/services/organizationVerification.service.js';
 import { prisma } from '../src/lib/prisma.js';
 
 export const app = createApp();
@@ -54,6 +55,29 @@ export async function login(email: string): Promise<string> {
 }
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/** Pre-confirmed evidence fixture for tests concerned with the final approval and dashboard. */
+export async function prepareApprovedEvidence(organizationId: string, reviewerId: string) {
+  const org = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } });
+  const registration = org.registrationDetails as { permitExpiry?: string; licenceExpiry?: string } | null;
+  const expiryDate = registration?.permitExpiry ?? registration?.licenceExpiry;
+  for (const kind of CHECKS[org.type]) {
+    const ursb = kind === 'URSB_REGISTRATION';
+    const evidence = ursb ? null : await prisma.verificationDocument.create({ data: {
+      organizationId, checkKind: kind, title: 'Previously confirmed evidence', reference: 'TEST-EVIDENCE', type: 'OTHER',
+      fileId: (await prisma.storedFile.create({ data: {
+        organizationId, uploadedById: (await prisma.user.findFirstOrThrow({ where: { organizationId } })).id,
+        purpose: 'VERIFICATION_EVIDENCE', originalName: 'evidence.pdf', mimeType: 'application/pdf', sizeBytes: 0,
+        storageKey: 'test-' + organizationId + '-' + kind, sha256: 'test-fixture',
+      } })).id,
+    } });
+    await prisma.organizationVerificationCheck.create({ data: {
+      organizationId, kind, status: 'VERIFIED', result: 'RECORD_FOUND', provider: 'TEST_ONLY', reviewerId,
+      reviewedAt: new Date(), applicantConfirmedAt: ursb ? new Date() : null, evidenceDocumentId: evidence?.id,
+      expiresAt: expiryDate && kind !== 'URSB_REGISTRATION' && (kind.endsWith('PERMIT') || kind.endsWith('LICENCE')) ? new Date(expiryDate + 'T20:59:59Z') : null,
+    } });
+  }
+}
 
 export const validReport = {
   category: 'FOOD',
