@@ -24,6 +24,12 @@ const schema = z.object({
   // database in a distant region (~300ms per round trip to Neon us-east-2 from East Africa).
   DB_TRANSACTION_MAX_WAIT_MS: z.coerce.number().int().positive().default(10000),
   DB_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+  // 32 random bytes, base64-encoded, used to encrypt confidential counselling notes (AES-256-GCM).
+  // Without it the server runs, but counselling notes cannot be written or read.
+  COUNSELLING_NOTES_KEY: z
+    .string()
+    .optional()
+    .refine((v) => !v || Buffer.from(v, 'base64').length === 32, 'COUNSELLING_NOTES_KEY must be 32 bytes, base64-encoded'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

@@ -129,6 +129,44 @@ enum InterventionStatus {
   UNSUCCESSFUL
 }
 
+/**
+ * Kinds of counselling a rehabilitation centre can offer, as services and as counsellor specialisations.
+ */
+enum CounsellingType {
+  INDIVIDUAL
+  GROUP
+  FAMILY
+  ADDICTION
+  MENTAL_HEALTH
+  TRAUMA
+  CRISIS
+  RELAPSE_PREVENTION
+  AFTERCARE
+}
+
+enum DeliveryMode {
+  IN_PERSON
+  REMOTE
+}
+
+/**
+ * A counsellor's professional registration. Only an administrator can mark it VERIFIED; editing the
+ * registration details sends it back to UNVERIFIED.
+ */
+enum CredentialStatus {
+  NOT_PROVIDED
+  UNVERIFIED
+  VERIFIED
+  REJECTED
+}
+
+enum CounsellingSessionStatus {
+  SCHEDULED
+  COMPLETED
+  MISSED
+  CANCELLED
+}
+
 // ---------- People and organisations ----------
 
 model User {
@@ -158,6 +196,9 @@ model User {
   interventionUpdates   InterventionUpdate[]
   verifiedOrganizations Organization[]         @relation("OrganizationVerifier")
   submittedDocuments    VerificationDocument[]
+  reviewedCounsellors   Counsellor[]           @relation("CounsellorCredentialReviewer")
+  createdSessions       CounsellingSession[]   @relation("SessionCreator")
+  counsellingNotes      CounsellingNote[]
 
   @@index([organizationId])
   @@index([role])
@@ -234,6 +275,7 @@ model Organization {
   supportRequests       SupportRequest[]
   referrals             Referral[]
   interventions         Intervention[]
+  counsellors           Counsellor[]
 
   @@index([type, verificationStatus])
   @@index([district])
@@ -254,6 +296,9 @@ model Service {
   availableCapacity       Int?
   referralRequirements    String?
   applicationInstructions String?
+  // Counselling services only: the kinds of counselling offered and how they are delivered.
+  counsellingTypes        CounsellingType[]   @default([])
+  deliveryModes           DeliveryMode[]      @default([])
   isActive                Boolean             @default(true)
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
@@ -395,10 +440,14 @@ model Intervention {
   startDate          DateTime?
   completionDate     DateTime?
   outcome            String?
+  // Rehabilitation centres: the counsellor responsible for this person's counselling.
+  counsellorId       String?
+  counsellor         Counsellor?        @relation(fields: [counsellorId], references: [id], onDelete: SetNull)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  updates InterventionUpdate[]
+  updates  InterventionUpdate[]
+  sessions CounsellingSession[]
 
   @@index([ngoId, status])
 }
@@ -487,4 +536,85 @@ model VerificationDocument {
   createdAt      DateTime                 @default(now())
 
   @@index([organizationId])
+}
+
+// ---------- Counselling (rehabilitation centres) ----------
+
+/**
+ * A counsellor working for a rehabilitation centre. Never shown publicly. Counsellors are deactivated,
+ * not deleted, so the record of who delivered past sessions is kept.
+ */
+model Counsellor {
+  id                     String              @id @default(uuid())
+  organizationId         String
+  organization           Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  fullName               String
+  email                  String?
+  phone                  String?
+  qualifications         String
+  specialisations        CounsellingType[]   @default([])
+  deliveryModes          DeliveryMode[]      @default([])
+  availability           ServiceAvailability @default(AVAILABLE)
+  // Free text, e.g. "Mon–Wed mornings".
+  availabilityNote       String?
+  registrationBody       String?
+  registrationNumber     String?
+  credentialStatus       CredentialStatus    @default(NOT_PROVIDED)
+  credentialReviewNote   String?
+  credentialReviewedAt   DateTime?
+  credentialReviewedById String?
+  credentialReviewedBy   User?               @relation("CounsellorCredentialReviewer", fields: [credentialReviewedById], references: [id], onDelete: SetNull)
+  isActive               Boolean             @default(true)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  interventions Intervention[]
+  sessions      CounsellingSession[]
+
+  @@index([organizationId, isActive])
+  @@index([credentialStatus])
+}
+
+/**
+ * One counselling session within an intervention. Holds scheduling and attendance only: what was
+ * discussed lives in CounsellingNote, which is encrypted and readable by the centre alone.
+ */
+model CounsellingSession {
+  id              String                   @id @default(uuid())
+  interventionId  String
+  intervention    Intervention             @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+  counsellorId    String
+  counsellor      Counsellor               @relation(fields: [counsellorId], references: [id], onDelete: Restrict)
+  type            CounsellingType
+  deliveryMode    DeliveryMode
+  scheduledAt     DateTime
+  durationMinutes Int?
+  isFollowUp      Boolean                  @default(false)
+  status          CounsellingSessionStatus @default(SCHEDULED)
+  completedAt     DateTime?
+  createdById     String
+  createdBy       User                     @relation("SessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  notes CounsellingNote[]
+
+  @@index([interventionId, scheduledAt])
+  @@index([counsellorId, scheduledAt])
+}
+
+/**
+ * Confidential clinical note. The body is encrypted with AES-256-GCM (COUNSELLING_NOTES_KEY) before it
+ * is stored. Notes are append-only, and every read is written to the audit log.
+ */
+model CounsellingNote {
+  id            String             @id @default(uuid())
+  sessionId     String
+  session       CounsellingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  authorId      String
+  author        User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  encryptedBody String
+  createdAt     DateTime           @default(now())
+
+  @@index([sessionId, createdAt])
 }

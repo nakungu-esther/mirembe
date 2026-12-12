@@ -7,6 +7,7 @@ import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
 import { notifyOrganization } from './notification.service.js';
 import { syncRequestStatus } from './supportRequest.service.js';
+import { counsellingSummary } from './counselling.service.js';
 import type { OrgUser } from '../types/auth.js';
 import type { createInterventionBody, interventionListQuery, updateInterventionBody } from '../validators/supportRequest.validators.js';
 
@@ -95,7 +96,7 @@ export async function listCboInterventions(q: z.infer<typeof interventionListQue
     referral: { supportRequest: { cboId: user.organizationId } },
     ...(q.status && { status: { in: q.status } }),
   };
-  const [items, total] = await Promise.all([
+  const [rows, total] = await Promise.all([
     prisma.intervention.findMany({
       where,
       orderBy: { [q.sortBy]: q.sortOrder },
@@ -104,11 +105,19 @@ export async function listCboInterventions(q: z.infer<typeof interventionListQue
         ngo: { select: { id: true, name: true } },
         updates: { orderBy: { createdAt: 'desc' }, take: 3, include: { author: { select: { id: true, fullName: true } } } },
         referral: { select: { id: true, supportRequest: { select: { id: true, referenceNumber: true, title: true, status: true, district: true, community: true } } } },
+        // Read only to summarise; neither the sessions nor the counsellor are returned to the CBO.
+        sessions: { select: { status: true, scheduledAt: true, isFollowUp: true } },
       },
     }),
     prisma.intervention.count({ where }),
   ]);
-  return { items, meta: pageMeta(q, total) };
+  return {
+    items: rows.map(({ sessions, counsellorId, ...r }) => ({
+      ...r,
+      counselling: sessions.length > 0 || counsellorId ? counsellingSummary(sessions, counsellorId !== null) : null,
+    })),
+    meta: pageMeta(q, total),
+  };
 }
 
 export async function listInterventions(q: z.infer<typeof interventionListQuery>, user: OrgUser) {

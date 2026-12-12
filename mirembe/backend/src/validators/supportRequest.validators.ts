@@ -68,6 +68,8 @@ export const ngoDirectoryQuery = listQuery(['name', 'availableCapacity', 'create
 // ---- NGO side ----
 
 export const referralListQuery = listQuery(['createdAt', 'updatedAt', 'status'], 'createdAt').extend({
+  /** Only referrals whose support request is in this category, e.g. COUNSELLING. */
+  category: category.optional(),
   status: z
     .union([z.enum(ReferralStatus), csv.pipe(z.array(z.enum(ReferralStatus)))])
     .transform((v) => (Array.isArray(v) ? v : [v]))

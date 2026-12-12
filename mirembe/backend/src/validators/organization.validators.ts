@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LocationVisibility, OrganizationType, OrganizationVerificationStatus, Role, ServiceAvailability, VerificationDocumentType } from '@prisma/client';
+import { CounsellingType, DeliveryMode, LocationVisibility, OrganizationType, OrganizationVerificationStatus, Role, ServiceAvailability, VerificationDocumentType } from '@prisma/client';
 import { category, district, optionalText } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 
@@ -70,6 +70,9 @@ const serviceFields = {
   availableCapacity: z.coerce.number().int().min(0).max(100000).nullable().optional(),
   referralRequirements: optionalText(600),
   applicationInstructions: optionalText(600),
+  // Counselling services only (category COUNSELLING); checked against the category in the service layer.
+  counsellingTypes: z.array(z.enum(CounsellingType)).max(9).transform((v) => [...new Set(v)]).optional(),
+  deliveryModes: z.array(z.enum(DeliveryMode)).max(2).transform((v) => [...new Set(v)]).optional(),
 };
 
 /** Uganda, with a little margin. */

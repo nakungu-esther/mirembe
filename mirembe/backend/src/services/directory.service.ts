@@ -20,7 +20,7 @@ const summarySelect = {
   services: {
     where: { isActive: true },
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
-    select: { id: true, name: true, category: true, availability: true },
+    select: { id: true, name: true, category: true, availability: true, counsellingTypes: true, deliveryModes: true },
   },
 } satisfies Prisma.OrganizationSelect;
 
@@ -40,9 +40,21 @@ function where(q: Filters): Prisma.OrganizationWhereInput {
       ],
     });
   }
-  if (q.category) {
-    // Availability then applies to the services in that category.
-    and.push({ services: { some: { isActive: true, category: q.category, ...(q.availability && { availability: q.availability }) } } });
+  // A counselling type or delivery mode implies a counselling service.
+  const category = q.counsellingType || q.delivery ? 'COUNSELLING' : q.category;
+  if (category) {
+    // Availability, counselling type and delivery then apply to one and the same service.
+    and.push({
+      services: {
+        some: {
+          isActive: true,
+          category,
+          ...(q.availability && { availability: q.availability }),
+          ...(q.counsellingType && { counsellingTypes: { has: q.counsellingType } }),
+          ...(q.delivery && { deliveryModes: { has: q.delivery } }),
+        },
+      },
+    });
   } else if (q.availability) {
     and.push({ OR: [{ availability: q.availability }, { services: { some: { isActive: true, availability: q.availability } } }] });
   }
@@ -115,6 +127,7 @@ export async function getDirectoryOrganisation(id: string) {
         select: {
           id: true, name: true, category: true, availability: true, description: true, assistanceType: true, eligibility: true,
           districtsServed: true, targetBeneficiaries: true, availableCapacity: true, referralRequirements: true, applicationInstructions: true,
+          counsellingTypes: true, deliveryModes: true,
         },
       },
     },

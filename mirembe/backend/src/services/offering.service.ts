@@ -3,7 +3,7 @@
 import type { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { notFound } from '../utils/errors.js';
+import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from './audit.service.js';
 import { mustHideExactLocation, publicPoint } from '../utils/location.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
@@ -23,8 +23,27 @@ async function protectLocation(organizationId: string) {
   await prisma.organization.update({ where: { id: organizationId }, data: publicPoint(org.latitude, org.longitude, 'APPROXIMATE', true) });
 }
 
+/**
+ * Counselling services must say what kinds of counselling they offer and how (in person, remote) so
+ * the directory can match them; other services carry neither.
+ */
+function counsellingFields(
+  category: string,
+  types: Prisma.ServiceCreateInput['counsellingTypes'] | undefined,
+  modes: Prisma.ServiceCreateInput['deliveryModes'] | undefined,
+) {
+  if (category !== 'COUNSELLING') return { counsellingTypes: [], deliveryModes: [] };
+  const t = Array.isArray(types) ? types : [];
+  const m = Array.isArray(modes) ? modes : [];
+  if (t.length === 0) throw badRequest('Choose the kinds of counselling this service offers', { field: 'counsellingTypes' });
+  if (m.length === 0) throw badRequest('Say whether counselling is in person, remote or both', { field: 'deliveryModes' });
+  return { counsellingTypes: t, deliveryModes: m };
+}
+
 export async function createOffering(input: z.infer<typeof createServiceBody>, user: OrgUser, ip?: string) {
-  const service = await prisma.service.create({ data: { ...input, organizationId: user.organizationId } });
+  const service = await prisma.service.create({
+    data: { ...input, ...counsellingFields(input.category, input.counsellingTypes, input.deliveryModes), organizationId: user.organizationId },
+  });
   await protectLocation(user.organizationId);
   await audit(prisma, { actorId: user.id, action: 'service.created', entityType: 'Service', entityId: service.id, ipAddress: ip });
   return service;
@@ -52,8 +71,14 @@ async function ownedOffering(id: string, user: OrgUser) {
 }
 
 export async function updateOffering(id: string, input: z.infer<typeof updateServiceBody>, user: OrgUser, ip?: string) {
-  await ownedOffering(id, user);
-  const service = await prisma.service.update({ where: { id }, data: input });
+  const current = await ownedOffering(id, user);
+  const service = await prisma.service.update({
+    where: { id },
+    data: {
+      ...input,
+      ...counsellingFields(input.category ?? current.category, input.counsellingTypes ?? current.counsellingTypes, input.deliveryModes ?? current.deliveryModes),
+    },
+  });
   await protectLocation(user.organizationId);
   await audit(prisma, { actorId: user.id, action: 'service.updated', entityType: 'Service', entityId: id, ipAddress: ip });
   return service;

@@ -7,6 +7,7 @@ import * as admin from '../controllers/admin.controller.js';
 import * as cbo from '../controllers/cbo.controller.js';
 import * as ngo from '../controllers/ngo.controller.js';
 import * as org from '../controllers/organization.controller.js';
+import * as counselling from '../controllers/counselling.controller.js';
 
 // ---------- Public (no account) ----------
 /** Roles that belong to an organisation. */
@@ -57,6 +58,9 @@ adminRoutes.patch('/users/:id', admin.updateUser);
 adminRoutes.get('/settings', admin.getSettings);
 adminRoutes.patch('/settings', admin.updateSettings);
 adminRoutes.get('/audit-logs', admin.auditLogs);
+// Counsellors' professional registrations, for verification. No case, session or note data.
+adminRoutes.get('/counsellors', counselling.credentialQueue);
+adminRoutes.patch('/counsellors/:id/credential', counselling.reviewCredential);
 
 // ---------- CBO ----------
 const cboRoutes = Router();
@@ -98,6 +102,18 @@ function providerRoutes(role: 'NGO' | 'REHABILITATION_CENTRE') {
 }
 const ngoRoutes = providerRoutes('NGO');
 const rehabilitationRoutes = providerRoutes('REHABILITATION_CENTRE');
+// Counselling: rehabilitation centres only. Every handler is scoped to the caller's centre.
+rehabilitationRoutes.get('/counsellors', counselling.listCounsellors);
+rehabilitationRoutes.post('/counsellors', counselling.createCounsellor);
+rehabilitationRoutes.get('/counsellors/:id', counselling.getCounsellor);
+rehabilitationRoutes.patch('/counsellors/:id', counselling.updateCounsellor);
+rehabilitationRoutes.get('/counselling/cases', counselling.listCases);
+rehabilitationRoutes.get('/counselling/cases/:id', counselling.getCase);
+rehabilitationRoutes.patch('/counselling/cases/:id/counsellor', counselling.assignCounsellor);
+rehabilitationRoutes.post('/counselling/cases/:id/sessions', counselling.createSession);
+rehabilitationRoutes.patch('/counselling/sessions/:id', counselling.updateSession);
+rehabilitationRoutes.get('/counselling/sessions/:id/notes', counselling.listNotes);
+rehabilitationRoutes.post('/counselling/sessions/:id/notes', counselling.addNote);
 
 // ---------- Organisations, services, notifications (any signed-in user) ----------
 const orgRoutes = Router();

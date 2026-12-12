@@ -8,6 +8,9 @@ export const directoryMapQuery = z.object({
   district: text(80),
   type: z.enum(['NGO', 'CBO', 'REHABILITATION_CENTRE']).optional(),
   availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE']).optional(),
+  // Counselling: the kind of counselling, and in person or remote. Either implies category COUNSELLING.
+  counsellingType: z.enum(['INDIVIDUAL', 'GROUP', 'FAMILY', 'ADDICTION', 'MENTAL_HEALTH', 'TRAUMA', 'CRISIS', 'RELAPSE_PREVENTION', 'AFTERCARE']).optional(),
+  delivery: z.enum(['IN_PERSON', 'REMOTE']).optional(),
 });
 
 export const directoryListQuery = directoryMapQuery.extend({

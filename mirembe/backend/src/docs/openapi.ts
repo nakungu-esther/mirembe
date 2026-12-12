@@ -8,6 +8,9 @@ import {
   registerOrganizationBody, updateOrganizationBody, verifyOrganizationBody, verificationDocumentBody, createServiceBody, updateServiceBody, loginBody, createUserBody, updateUserBody, settingsBody,
   updateProfileBody, changePasswordBody,
 } from '../validators/organization.validators.js';
+import {
+  assignCounsellorBody, createCounsellorBody, createNoteBody, createSessionBody, reviewCredentialBody, updateCounsellorBody, updateSessionBody,
+} from '../validators/counselling.validators.js';
 
 // Request bodies are generated from the same Zod schemas the API validates with.
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { io: 'input', unrepresentable: 'any', target: 'openapi-3.0' });
@@ -24,7 +27,8 @@ interface Op {
   paged?: boolean;
 }
 
-const DIRECTORY_QUERY = { search: 'Organisation name, service name or description', category: 'SupportCategory', district: 'Head office, districts served or a service\'s districts', type: 'NGO | CBO | REHABILITATION_CENTRE', availability: 'AVAILABLE | LIMITED | WAITLIST | UNAVAILABLE' };
+const DIRECTORY_QUERY = { search: 'Organisation name, service name or description', category: 'SupportCategory', district: 'Head office, districts served or a service\'s districts', type: 'NGO | CBO | REHABILITATION_CENTRE', availability: 'AVAILABLE | LIMITED | WAITLIST | UNAVAILABLE',
+  counsellingType: 'Counselling type (implies category COUNSELLING)', delivery: 'IN_PERSON | REMOTE (counselling)' };
 const pageQuery = { page: 'Page number (default 1)', pageSize: 'Items per page (default 20, max 100)', sortBy: 'Field to sort by', sortOrder: 'asc | desc' };
 
 const ops: Record<string, Partial<Record<Method, Op>>> = {
@@ -73,6 +77,8 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
     patch: { tag: 'Admin', summary: 'Update platform settings.', auth: 'ADMIN', body: settingsBody },
   },
   '/admin/audit-logs': { get: { tag: 'Admin', summary: 'Activity log.', auth: 'ADMIN', paged: true, query: { ...pageQuery, entityType: 'Entity type', entityId: 'Entity id', actorId: 'User id', action: 'Action contains' } } },
+  '/admin/counsellors': { get: { tag: 'Admin', summary: 'Counsellors\' professional registrations to check with the issuing body (no contact, case or session data).', auth: 'ADMIN', paged: true, query: { ...pageQuery, credentialStatus: 'UNVERIFIED | VERIFIED | REJECTED (default: all with registration details)' } } },
+  '/admin/counsellors/{id}/credential': { patch: { tag: 'Admin', summary: 'Mark a counsellor\'s registration VERIFIED or REJECTED (a reason is required to reject).', auth: 'ADMIN', params: ['id'], body: reviewCredentialBody } },
 
   '/cbo/dashboard': { get: { tag: 'CBO', summary: 'CBO statistics, unresolved requests and recent updates.', auth: 'CBO' } },
   '/cbo/analytics': { get: { tag: 'CBO', summary: 'Analytics for my organisation\'s cases and referrals.', auth: 'CBO' } },
@@ -96,7 +102,7 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
 
   '/ngo/dashboard': { get: { tag: 'NGO', summary: 'NGO statistics and recent referrals.', auth: 'NGO' } },
   '/ngo/analytics': { get: { tag: 'NGO', summary: 'Analytics for referrals sent to my organisation.', auth: 'NGO' } },
-  '/ngo/referrals': { get: { tag: 'NGO', summary: 'Referrals sent to my organisation only.', auth: 'NGO', paged: true, query: { ...pageQuery, status: 'Statuses, comma-separated' } } },
+  '/ngo/referrals': { get: { tag: 'NGO', summary: 'Referrals sent to my organisation only.', auth: 'NGO', paged: true, query: { ...pageQuery, status: 'Statuses, comma-separated', category: 'Support category, e.g. COUNSELLING' } } },
   '/ngo/referrals/{id}': { get: { tag: 'NGO', summary: 'One of my referrals.', auth: 'NGO', params: ['id'] } },
   '/ngo/referrals/{id}/accept': { patch: { tag: 'NGO', summary: 'Accept a referral.', auth: 'NGO', params: ['id'], body: acceptReferralBody } },
   '/ngo/referrals/{id}/decline': { patch: { tag: 'NGO', summary: 'Decline with a reason.', auth: 'NGO', params: ['id'], body: declineReferralBody } },
@@ -106,6 +112,25 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/ngo/interventions/{id}': {
     get: { tag: 'NGO', summary: 'One of my interventions with its updates, referral and support request.', auth: 'NGO', params: ['id'] },
     patch: { tag: 'NGO', summary: 'Record progress, completion or an unsuccessful outcome.', auth: 'NGO', params: ['id'], body: updateInterventionBody },
+  },
+
+  // Counselling (rehabilitation centres only; scoped to the caller's centre).
+  '/rehabilitation/counsellors': {
+    get: { tag: 'Rehabilitation', summary: 'My centre\'s counsellors, with their number of open cases.', auth: 'REHABILITATION_CENTRE', query: { includeInactive: 'true | false', specialisation: 'Counselling type' } },
+    post: { tag: 'Rehabilitation', summary: 'Add a counsellor. Registration details start UNVERIFIED until an administrator checks them.', auth: 'REHABILITATION_CENTRE', body: createCounsellorBody, status: 201 },
+  },
+  '/rehabilitation/counsellors/{id}': {
+    get: { tag: 'Rehabilitation', summary: 'One of my counsellors.', auth: 'REHABILITATION_CENTRE', params: ['id'] },
+    patch: { tag: 'Rehabilitation', summary: 'Edit, activate or deactivate a counsellor. Changing the registration resets its verification.', auth: 'REHABILITATION_CENTRE', params: ['id'], body: updateCounsellorBody },
+  },
+  '/rehabilitation/counselling/cases': { get: { tag: 'Rehabilitation', summary: 'Counselling cases (my interventions) with counsellor and session summary.', auth: 'REHABILITATION_CENTRE', paged: true, query: { ...pageQuery, unassigned: 'true: only cases without a counsellor', counsellorId: 'Counsellor id' } } },
+  '/rehabilitation/counselling/cases/{id}': { get: { tag: 'Rehabilitation', summary: 'A case with its sessions (attendance only; note bodies are not included).', auth: 'REHABILITATION_CENTRE', params: ['id'] } },
+  '/rehabilitation/counselling/cases/{id}/counsellor': { patch: { tag: 'Rehabilitation', summary: 'Assign (or with null, unassign) the case\'s counsellor.', auth: 'REHABILITATION_CENTRE', params: ['id'], body: assignCounsellorBody } },
+  '/rehabilitation/counselling/cases/{id}/sessions': { post: { tag: 'Rehabilitation', summary: 'Schedule a session or follow-up.', auth: 'REHABILITATION_CENTRE', params: ['id'], body: createSessionBody, status: 201 } },
+  '/rehabilitation/counselling/sessions/{id}': { patch: { tag: 'Rehabilitation', summary: 'Reschedule, or record a session as completed, missed or cancelled (final).', auth: 'REHABILITATION_CENTRE', params: ['id'], body: updateSessionBody } },
+  '/rehabilitation/counselling/sessions/{id}/notes': {
+    get: { tag: 'Rehabilitation', summary: 'Confidential notes for a session. Decrypted on read; every read is audit-logged. Cache-Control: no-store.', auth: 'REHABILITATION_CENTRE', params: ['id'] },
+    post: { tag: 'Rehabilitation', summary: 'Add a confidential note (append-only, stored encrypted).', auth: 'REHABILITATION_CENTRE', params: ['id'], body: createNoteBody, status: 201 },
   },
 
   '/organizations': { get: { tag: 'Organisations', summary: 'Directory of verified organisations.', auth: 'any', paged: true, query: { ...pageQuery, type: 'CBO | NGO', district: 'District', category: 'Category', search: 'Name' } } },

@@ -23,7 +23,11 @@ const ngoRequestSelect = {
 // Every query below is scoped by ngoId = the caller's organisation: an NGO can only ever reach its own referrals.
 
 export async function listReferrals(q: z.infer<typeof referralListQuery>, user: OrgUser) {
-  const where: Prisma.ReferralWhereInput = { ngoId: user.organizationId, ...(q.status && { status: { in: q.status } }) };
+  const where: Prisma.ReferralWhereInput = {
+    ngoId: user.organizationId,
+    ...(q.status && { status: { in: q.status } }),
+    ...(q.category && { supportRequest: { category: q.category } }),
+  };
   const [items, total] = await Promise.all([
     prisma.referral.findMany({
       where,
