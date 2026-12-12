@@ -4,15 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Ban, CalendarX, Check, CheckCircle2, Circle, Clock, FileText, Loader2, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowRight, Ban, CalendarX, Check, CheckCircle2, Circle, Clock, FileText, History, Loader2, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
-import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
 import { PageSkeleton } from '@/components/common/LoadingState';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { DetailList } from '@/components/common/DetailList';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { SelectField, TextField, applyServerErrors } from '@/components/forms/fields';
 import { DOCUMENT_TYPE, ORG_STATUS } from '@/constants/status';
@@ -50,36 +48,73 @@ export function VerificationPage() {
   const base = ROLE_BASE[user.role];
   const paths = ORG_PATHS[v.type as OrgRole];
   const editable = v.verificationStatus !== 'VERIFIED';
+  const registration = registrationRows(v.registrationDetails);
+  const primaryNumber = ['CBO registration number', 'NGO Bureau number', 'Legal registration number'];
+  const hasPrimaryNumber = registration.some((row) => primaryNumber.includes(row.label) && row.value === v.registrationNumber);
 
   return (
-    <>
-      <PageHeader eyebrow="Registration" title="Verification" description="An administrator checks your registration documents with the issuing authority before you can work on cases."
-        actions={<><StatusBadge meta={ORG_STATUS[v.verificationStatus]} /><Button variant="outline" size="sm" onClick={() => void q.refetch()} disabled={q.isFetching}><RefreshCw className={q.isFetching ? 'animate-spin' : ''} /> Check status</Button></>} />
+    <div className="@container space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-600 via-brand-700 to-brand-900 px-4 py-5 text-white shadow-card sm:px-6 sm:py-6">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/15 sm:size-12"><ShieldCheck aria-hidden="true" className="size-5" /></span>
+          <div className="min-w-0">
+            <h1 className="text-2xl leading-tight font-bold tracking-tight text-white sm:text-[28px]">Verification</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="wrap-anywhere text-sm font-medium text-brand-100">{v.name}</span>
+              <StatusBadge meta={ORG_STATUS[v.verificationStatus]} />
+            </div>
+            {!editable && (
+              <p className="mt-2 text-sm text-brand-100">
+                {v.verifiedAt ? `Verified on ${formatDate(v.verifiedAt)}.` : 'Your organisation is verified.'}
+                {v.verificationExpiresAt && <> Valid until {formatDate(v.verificationExpiresAt)}.</>}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="on-dark" size="sm" onClick={() => void q.refetch()} disabled={q.isFetching}>
+            <RefreshCw aria-hidden="true" className={q.isFetching ? 'motion-safe:animate-spin' : undefined} /> Check status
+          </Button>
+          {!editable && <Button asChild variant="accent" size="sm"><Link to={`${base}/dashboard`}>Go to dashboard <ArrowRight /></Link></Button>}
+        </div>
+      </header>
 
-      <StatusPanel info={v} base={base} />
+      {editable && <StatusPanel info={v} />}
 
-      <div className="mt-6 grid gap-4 xl:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+      <div className="grid items-start gap-4 *:min-w-0 @min-[46rem]:grid-cols-[minmax(0,1.75fr)_minmax(16rem,1fr)]">
+        <div className="space-y-4">
           <Documents info={v} editable={editable} />
-          <SectionCard title="Registration details" action={editable && <Button asChild variant="ghost" size="sm"><Link to={paths.profile}>Edit profile <ArrowRight /></Link></Button>}>
-            <DetailList items={[
-              { label: 'Organisation', value: v.name },
-              { label: 'Type', value: ROLE_LABEL[v.type as OrgRole] },
-              { label: 'Registration number', value: v.registrationNumber },
-              ...registrationRows(v.registrationDetails),
-              { label: 'District', value: v.district },
-              { label: 'Contact person', value: v.contactPerson },
-              { label: 'Phone', value: v.phone },
-              { label: 'Email', value: v.email },
-              { label: 'Address', value: v.address },
-              { label: 'Description', value: v.description, wide: true },
-            ]} />
+          <SectionCard title={<span className="flex items-center gap-2"><FileText aria-hidden="true" className="size-4 text-brand-600" /> Registration details</span>} className="border-brand-200 [&>header]:bg-brand-50/80" action={editable && <Button asChild variant="ghost" size="sm"><Link to={paths.profile}>Edit profile <ArrowRight /></Link></Button>}>
+            <div className="@container space-y-4">
+              <RegistrationRows rows={[
+                { label: 'Organisation', value: v.name },
+                { label: 'Type', value: ROLE_LABEL[v.type as OrgRole] },
+                { label: 'Registration number', value: hasPrimaryNumber ? null : v.registrationNumber },
+                ...registration,
+                { label: 'District', value: v.district },
+              ]} />
+              <div>
+                <h3 className="mb-1 text-xs font-semibold text-brand-800">Contact details</h3>
+                <RegistrationRows rows={[
+                  { label: 'Email', value: v.email },
+                  { label: 'Contact person', value: v.contactPerson },
+                  { label: 'Phone', value: v.phone },
+                  { label: 'Address', value: v.address },
+                ]} />
+              </div>
+              {v.description && (
+                <div className="border-t border-mist-200 pt-3">
+                  <h3 className="text-xs font-semibold text-brand-800">About the organisation</h3>
+                  <p className="mt-1.5 wrap-anywhere text-sm leading-relaxed whitespace-pre-line text-ink-muted">{v.description}</p>
+                </div>
+              )}
+            </div>
           </SectionCard>
         </div>
-        <div className="space-y-6">
+        <aside className="space-y-4">
           <Timeline info={v} />
           {editable && (
-            <SectionCard title="Checklist" description="What helps the administrator decide quickly.">
+            <SectionCard title="Review checklist" className="border-brand-200 [&>header]:bg-brand-50/80">
               <ul className="space-y-3">
                 {v.checklist.map((c) => (
                   <li key={c.key} className="flex items-start gap-3 text-sm">
@@ -94,13 +129,26 @@ export function VerificationPage() {
               </div>
             </SectionCard>
           )}
-        </div>
+        </aside>
       </div>
-    </>
+    </div>
   );
 }
 
-function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
+function RegistrationRows({ rows }: { rows: { label: string; value?: string | null }[] }) {
+  return (
+    <dl className="divide-y divide-mist-200 text-sm">
+      {rows.filter(({ value }) => value?.trim()).map(({ label, value }) => (
+        <div key={label} className="grid gap-0.5 py-2 @min-[27rem]:grid-cols-[9rem_minmax(0,1fr)] @min-[27rem]:gap-3">
+          <dt className="text-xs leading-5 font-medium text-ink-muted">{label}</dt>
+          <dd className="wrap-anywhere font-medium text-ink">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function StatusPanel({ info }: { info: VerificationInfo }) {
   const [confirm, setConfirm] = useState(false);
   const resubmit = useActionMutation({
     mutationFn: organizationService.resubmit,
@@ -110,26 +158,13 @@ function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
     onSuccess: () => setConfirm(false),
   });
   const s = info.verificationStatus;
-  if (s === 'VERIFIED') {
-    return (
-      <div className="flex flex-col gap-4 rounded-xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white p-5 sm:flex-row sm:items-center">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-600 text-white"><ShieldCheck className="size-6" /></span>
-        <div className="flex-1">
-          <p className="font-semibold text-ink">Your organisation is verified</p>
-          <p className="text-sm text-ink-muted">Verified {formatDate(info.verifiedAt)}{info.verificationMethod === 'DOCUMENT_REVIEW' ? ' after an administrator reviewed your documents' : ''}. Your full workspace is open.</p>
-          {info.verificationExpiresAt && <p className="mt-1 text-sm text-ink-muted">Valid until <strong className="text-ink">{formatDate(info.verificationExpiresAt)}</strong>, when your permit or licence expires. Add the renewed document before then.</p>}
-        </div>
-        <Button asChild><Link to={`${base}/dashboard`}>Go to dashboard <ArrowRight /></Link></Button>
-      </div>
-    );
-  }
   if (s === 'EXPIRED' || s === 'UNAVAILABLE') {
     const expired = s === 'EXPIRED';
     return (
-      <div className={cn('rounded-xl border p-5', expired ? 'border-red-200 bg-gradient-to-r from-red-50 to-white' : 'border-mist-300 bg-gradient-to-r from-mist-200/60 to-white')}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', expired ? 'bg-red-100 text-red-700' : 'bg-white text-ink-muted')}>{expired ? <CalendarX className="size-6" /> : <Ban className="size-6" />}</span>
-          <div className="flex-1">
+      <div className={cn('rounded-xl border px-4 py-3.5 sm:px-5', expired ? 'border-red-200 bg-gradient-to-r from-red-50 to-white' : 'border-mist-300 bg-gradient-to-r from-mist-200/60 to-white')}>
+        <div className="flex flex-wrap items-start gap-3">
+          <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg', expired ? 'bg-red-100 text-red-700' : 'bg-white text-ink-muted')}>{expired ? <CalendarX className="size-5" /> : <Ban className="size-5" />}</span>
+          <div className="min-w-[min(100%,15rem)] flex-1">
             <p className={cn('font-semibold', expired ? 'text-red-900' : 'text-ink')}>{expired ? 'Your verification has expired' : 'Verification could not be completed'}</p>
             {expired
               ? <p className="mt-1 text-sm text-ink-muted">It relied on a permit or licence that expired{info.verificationExpiresAt ? ` on ${formatDate(info.verificationExpiresAt)}` : ''}. Case work is paused until you are verified again.</p>
@@ -145,10 +180,10 @@ function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
   }
   if (s === 'REJECTED') {
     return (
-      <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-white p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-red-100 text-red-700"><ShieldAlert className="size-6" /></span>
-          <div className="flex-1">
+      <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-white px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-red-100 text-red-700"><ShieldAlert className="size-5" /></span>
+          <div className="min-w-[min(100%,15rem)] flex-1">
             <p className="font-semibold text-red-900">Verification was not approved</p>
             {info.rejectionReason && <p className="mt-2 rounded-lg bg-white/80 p-3 text-sm whitespace-pre-line text-ink ring-1 ring-red-100"><span className="mb-1 block text-[11px] font-semibold tracking-wide text-red-700 uppercase">Reason from the administrator</span>{info.rejectionReason}</p>}
             <p className="mt-3 text-sm text-ink-muted">Correct your details or add the missing documents below, then send your registration for review again.</p>
@@ -162,9 +197,9 @@ function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
   }
   const review = s === 'UNDER_REVIEW';
   return (
-    <div className={cn('flex flex-col gap-4 rounded-xl border p-5 sm:flex-row sm:items-center', review ? 'border-brand-100 bg-gradient-to-r from-brand-50 to-white' : 'border-amber-100 bg-gradient-to-r from-amber-50 to-white')}>
-      <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', review ? 'bg-white text-brand-700' : 'bg-white text-amber-600')}>{review ? <Search className="size-6" /> : <Clock className="size-6" />}</span>
-      <div className="flex-1">
+    <div className={cn('flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3.5 sm:px-5', review ? 'border-brand-100 bg-gradient-to-r from-brand-50 to-white' : 'border-amber-100 bg-gradient-to-r from-amber-50 to-white')}>
+      <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg', review ? 'bg-white text-brand-700' : 'bg-white text-amber-600')}>{review ? <Search className="size-5" /> : <Clock className="size-5" />}</span>
+      <div className="min-w-[min(100%,15rem)] flex-1">
         <p className="font-semibold text-ink">{review ? 'An administrator is reviewing your registration' : 'Waiting for an administrator'}</p>
         <p className="text-sm text-ink-muted">{review ? `Review started ${formatDate(info.reviewStartedAt)}. You will be notified of the decision.` : 'Add your supporting documents below so the review can start. Until you are verified, case work stays closed.'}</p>
       </div>
@@ -184,13 +219,13 @@ function Timeline({ info }: { info: VerificationInfo }) {
     },
   ];
   return (
-    <SectionCard title="Progress">
+    <SectionCard title={<span className="flex items-center gap-2"><History aria-hidden="true" className="size-4 text-brand-600" /> Verification progress</span>} className="border-brand-200 [&>header]:bg-brand-50/80">
       <ol>
         {steps.map((st, i) => (
-          <li key={st.label} className="relative flex gap-3 pb-5 last:pb-0">
+          <li key={st.label} aria-current={i === (s === 'PENDING' || s === 'UNDER_REVIEW' ? 1 : 2) ? 'step' : undefined} className="relative flex gap-3 pb-4 last:pb-0">
             {i < steps.length - 1 && <span aria-hidden className={cn('absolute top-6 left-[11px] h-[calc(100%-1rem)] w-0.5', steps[i + 1]!.done ? 'bg-brand-500' : 'bg-mist-300')} />}
             <span className={cn('relative z-10 grid size-6 shrink-0 place-items-center rounded-full ring-4 ring-white', st.danger ? 'bg-red-500 text-white' : st.done ? 'bg-brand-600 text-white' : 'bg-mist-200 text-ink-subtle')}>
-              {st.done ? <Check className="size-3" /> : <span className="text-[10px] font-bold">{i + 1}</span>}
+              {st.danger ? <ShieldAlert aria-hidden="true" className="size-3" /> : st.done ? <Check aria-hidden="true" className="size-3" /> : <span className="text-[10px] font-bold">{i + 1}</span>}
             </span>
             <div className="text-sm"><p className={st.done ? 'font-semibold text-ink' : 'text-ink-subtle'}>{st.label}</p>{st.at && <p className="text-xs text-ink-subtle">{formatDateTime(st.at)}</p>}</div>
           </li>
@@ -227,9 +262,10 @@ function Documents({ info, editable }: { info: VerificationInfo; editable: boole
   });
 
   return (
-    <SectionCard title="Supporting documents" description="Registration certificate, operating permit and similar evidence."
+    <SectionCard title={<span className="flex items-center gap-2"><FileText aria-hidden="true" className="size-4 text-brand-600" /> Supporting documents</span>}
+      description={`${info.verificationDocuments.length} submitted`} className="border-brand-200 [&>header]:bg-brand-50/80"
       action={editable && !adding && <Button size="sm" onClick={() => setAdding(true)}><Plus /> Add document</Button>}>
-      {adding && (
+      {editable && adding && (
         <Form {...form}>
           <form onSubmit={form.handleSubmit((x) => add.mutate(x))} noValidate className="mb-5 space-y-4 rounded-xl border border-brand-200 bg-brand-50/40 p-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -249,15 +285,15 @@ function Documents({ info, editable }: { info: VerificationInfo; editable: boole
       {info.verificationDocuments.length === 0 ? (
         !adding && <p className="flex items-center gap-2 text-sm text-ink-muted"><FileText className="size-4 text-ink-subtle" /> No documents yet. Add at least your registration certificate.</p>
       ) : (
-        <ul className="divide-y divide-mist-200 rounded-xl border border-mist-200">
+        <ul className="divide-y divide-mist-200">
           {info.verificationDocuments.map((d) => (
-            <li key={d.id} className="flex items-start gap-3 px-4 py-3">
+            <li key={d.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600"><FileText className="size-4" /></span>
               <div className="min-w-0 flex-1 text-sm">
-                <p className="font-medium text-ink">{d.title}</p>
-                <p className="text-xs text-ink-muted">{DOCUMENT_TYPE[d.type]} · <span className="break-all">{d.reference}</span></p>
-                {d.note && <p className="mt-1 text-xs text-ink-subtle">{d.note}</p>}
-                <p className="mt-1 text-[11px] text-ink-subtle">Added {formatDate(d.createdAt)}{d.submittedBy && ` by ${d.submittedBy.fullName}`}</p>
+                <p className="wrap-anywhere font-semibold text-ink">{d.title}</p>
+                <p className="text-xs text-ink-muted">{DOCUMENT_TYPE[d.type]} · <span className="wrap-anywhere font-medium text-brand-800">{d.reference}</span></p>
+                {d.note && <p className="mt-1 wrap-anywhere text-xs text-ink-muted">{d.note}</p>}
+                <p className="mt-1 wrap-anywhere text-[11px] text-ink-muted">Added {formatDate(d.createdAt)}{d.submittedBy && ` by ${d.submittedBy.fullName}`}</p>
               </div>
               {editable && <Button variant="ghost" size="icon-sm" onClick={() => setRemoving(d)} aria-label={`Remove ${d.title}`}><Trash2 className="text-red-600" /></Button>}
             </li>

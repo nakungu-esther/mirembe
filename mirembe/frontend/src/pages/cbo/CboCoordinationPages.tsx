@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  Activity, ArrowLeft, ArrowRight, Check, CheckCircle2, HandHeart, Layers, Mail, MapPin, Phone, Search, Send, Sparkles, Users,
+  Activity, ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, HandHeart, HeartPulse, Layers, Mail, MapPin, Phone, Search, Send, Sparkles, Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,7 +28,7 @@ import { useListState } from '@/hooks/useListState';
 import { cboReferralService, cboService } from '@/services/cboService';
 import { ApiError } from '@/services/api';
 import { cn } from '@/lib/utils';
-import type { CboInterventionListItem, EligibleNgo, InterventionStatus, SupportCategory, SupportRequestDetail, SupportRequestStatus } from '@/types/api';
+import type { CboInterventionListItem, EligibleNgo, InterventionStatus, NgoSummary, SupportCategory, SupportRequestDetail, SupportRequestStatus } from '@/types/api';
 import { formatNumber, formatRelative, pluralize } from '@/utils/format';
 import { cboKeys } from './CboCasesPages';
 
@@ -364,41 +364,103 @@ export function CboNgoDirectoryPage() {
     }),
     placeholderData: (prev) => prev,
   });
+  const total = q.data?.meta.total;
   return (
-    <>
-      <PageHeader title="Provider directory" description="Verified NGOs and rehabilitation centres, the support they offer and where they work." />
-      <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search providers' }} hasFilters={list.hasFilters} onClear={list.clear}
+    <div className="@container space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-600 via-brand-700 to-brand-900 px-4 py-5 text-white shadow-card sm:px-6 sm:py-6">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/15"><Building2 aria-hidden="true" className="size-5" /></span>
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[28px]">Provider directory</h1>
+          </div>
+          <p className="mt-2 text-sm text-brand-100">Find verified NGOs and rehabilitation centres by service, district, or capacity.</p>
+        </div>
+        {total !== undefined && !q.error && (
+          <span role="status" className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">
+            {formatNumber(total)} {total === 1 ? 'provider' : 'providers'} found
+          </span>
+        )}
+      </header>
+      <TableToolbar className="mb-0" search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search providers' }} hasFilters={list.hasFilters} onClear={list.clear}
         filters={[
-          { key: 'category', label: 'Services', value: list.filters.category, options: CATEGORIES.map((c) => ({ value: c.value, label: c.label })), onChange: (v) => list.setFilter('category', v) },
+          { key: 'category', label: 'Services', value: list.filters.category, options: CATEGORIES, onChange: (v) => list.setFilter('category', v) },
           { key: 'district', label: 'Districts', value: list.filters.district, options: districtOptions, onChange: (v) => list.setFilter('district', v) },
           { key: 'available', label: 'Capacity', value: list.filters.available, options: [{ value: 'true', label: 'Has capacity now' }], onChange: (v) => list.setFilter('available', v) },
         ]} />
-      {q.isLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-52 animate-pulse rounded-xl bg-white" />)}</div>
+      {q.isLoading ? <div aria-label="Loading providers" className="grid gap-3 @min-[36rem]:grid-cols-2 @min-[66rem]:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-48 rounded-xl bg-white motion-safe:animate-pulse" />)}</div>
         : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard>
         : !q.data?.data.length ? <SectionCard><EmptyState icon={Search} title="No providers found" description={list.hasFilters ? 'Try a different filter.' : 'No NGOs or rehabilitation centres have been verified yet.'} /></SectionCard>
         : (
           <>
-            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {q.data.data.map((n) => (
-                <li key={n.id} className="flex flex-col rounded-xl border border-mist-300 bg-white p-5 shadow-card">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="font-semibold text-ink">{n.name}</p><p className="text-[11px] font-semibold tracking-wide text-ink-subtle uppercase">{n.type === 'REHABILITATION_CENTRE' ? 'Rehabilitation centre' : 'NGO'}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3" />{n.district}{n.districtsServed.length > 0 && ` · serves ${n.districtsServed.length} districts`}</p></div>
-                    <span className={cn('tabular shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', n.availableCapacity > 0 ? 'bg-brand-50 text-brand-700 ring-brand-100' : 'bg-mist-100 text-ink-subtle ring-mist-300')}>{n.availableCapacity > 0 ? `${formatNumber(n.availableCapacity)} capacity` : 'Full'}</span>
-                  </div>
-                  {n.description && <p className="mt-3 line-clamp-2 text-sm text-ink-muted">{n.description}</p>}
-                  <ul className="mt-3 flex flex-wrap gap-1.5">{n.services.map((s) => <li key={s.id} className="rounded-md bg-mist-100 px-2 py-0.5 text-xs text-ink ring-1 ring-mist-300" title={categoryLabel(s.category)}>{s.name}</li>)}</ul>
-                  <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-mist-200 pt-3 text-xs text-ink-muted [&:not(:first-child)]:mt-4">
-                    <a href={`mailto:${n.email}`} className="inline-flex items-center gap-1 hover:text-brand-700"><Mail className="size-3" />{n.email}</a>
-                    {n.phone && <span className="inline-flex items-center gap-1"><Phone className="size-3" />{n.phone}</span>}
-                  </div>
-                </li>
-              ))}
+            <ul aria-label="Providers" aria-busy={q.isFetching} className="grid gap-3 @min-[36rem]:grid-cols-2 @min-[66rem]:grid-cols-3">
+              {q.data.data.map((provider) => <ProviderDirectoryCard key={provider.id} provider={provider} />)}
             </ul>
-            {q.data.meta.totalPages > 1 && <div className="mt-4 overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
+            {q.data.meta.totalPages > 1 && <div className="overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
           </>
         )}
-      <p className="mt-6 text-xs text-ink-subtle">Capacity is set by each organisation and shows how many more cases it can take on. Rehabilitation centres’ exact locations are never shown.</p>
-    </>
+      <p className="text-xs text-ink-muted">Providers report their own capacity. Rehabilitation centres’ locations are shown by district.</p>
+    </div>
   );
 }
 
+function ProviderDirectoryCard({ provider }: { provider: NgoSummary }) {
+  const rehab = provider.type === 'REHABILITATION_CENTRE';
+  const Icon = rehab ? HeartPulse : HandHeart;
+  const districts = provider.districtsServed.length;
+  const visibleServices = provider.services.slice(0, 2);
+  const additionalServices = provider.services.slice(2);
+
+  return (
+    <li className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-brand-100 bg-white shadow-card">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-brand-100 bg-brand-50/75 px-4 py-3.5">
+        <div className="flex min-w-0 flex-1 basis-44 items-start gap-2.5">
+          <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-white', rehab ? 'bg-brand-700' : 'bg-brand-600')}>
+            <Icon aria-hidden="true" className="size-4.5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-brand-700">{rehab ? 'Rehabilitation centre' : 'NGO'}</p>
+            <h2 className="wrap-anywhere text-[15px] leading-snug font-semibold text-ink">{provider.name}</h2>
+          </div>
+        </div>
+        <span className={cn('tabular rounded-full px-2 py-1 text-[11px] leading-none font-semibold whitespace-nowrap',
+          provider.availableCapacity > 0 ? 'bg-brand-100 text-brand-800' : 'bg-white text-ink-muted ring-1 ring-mist-300')}>
+          {provider.availableCapacity > 0 ? pluralize(provider.availableCapacity, 'place available', 'places available') : 'At capacity'}
+        </span>
+      </div>
+
+      <div className="flex-1 space-y-3 px-4 py-3.5">
+        <p className="flex items-start gap-1.5 text-xs text-ink-muted">
+          <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-brand-600" />
+          <span className="wrap-anywhere"><span className="font-semibold text-ink">{provider.district}</span>{districts > 0 && ` · Serves ${pluralize(districts, 'district')}`}</span>
+        </p>
+        {provider.description && <p className="line-clamp-2 wrap-anywhere text-sm leading-relaxed text-ink-muted" title={provider.description}>{provider.description}</p>}
+        {provider.services.length > 0 && (
+          <div>
+            <ul aria-label="Services offered" className="flex flex-wrap gap-1.5">
+              {visibleServices.map((service) => (
+                <li key={service.id} className="wrap-anywhere rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-800" title={categoryLabel(service.category)}>{service.name}</li>
+              ))}
+            </ul>
+            {additionalServices.length > 0 && (
+              <details className="mt-2 text-xs">
+                <summary className="w-fit cursor-pointer font-semibold text-brand-700">Show {pluralize(additionalServices.length, 'more service', 'more services')}</summary>
+                <ul className="mt-1.5 space-y-1 pl-3 text-ink-muted">
+                  {additionalServices.map((service) => <li key={service.id} className="wrap-anywhere">{service.name}</li>)}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-mist-200 bg-mist-50/70 px-4 py-3 text-xs">
+        <a href={`mailto:${provider.email}`} className="inline-flex min-w-0 items-start gap-1.5 rounded text-brand-800 underline-offset-4 hover:underline">
+          <Mail aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" /><span className="wrap-anywhere">{provider.email}</span>
+        </a>
+        {provider.phone && <a href={`tel:${provider.phone.replace(/\s/g, '')}`} className="inline-flex min-w-0 items-start gap-1.5 rounded text-brand-800 underline-offset-4 hover:underline">
+          <Phone aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" /><span className="wrap-anywhere">{provider.phone}</span>
+        </a>}
+      </div>
+    </li>
+  );
+}

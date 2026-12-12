@@ -9,14 +9,16 @@ interface LogoProps {
   className?: string;
 }
 
-/** The Mirembe mark: two arcs meeting, a hand reaching a hand, inside a seal. */
 export function LogoMark({ inverted = false, className }: { inverted?: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" className={cn('size-8 shrink-0', className)}>
-      <rect width="40" height="40" rx="11" fill={inverted ? '#FFFFFF' : '#54258F'} />
-      <path d="M10 26c0-8.5 6.5-12.5 10-4.5 3.5-8 10-4 10 4.5" fill="none" stroke={inverted ? '#54258F' : '#FFFFFF'} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="20" cy="12.5" r="2.4" fill={inverted ? '#9A72CC' : '#C2A5E2'} />
-    </svg>
+    <img
+      src="/images/mirembe-dove-mark.png"
+      alt=""
+      aria-hidden="true"
+      width={192}
+      height={192}
+      className={cn('size-9 shrink-0 rounded-lg bg-white object-contain', inverted && 'ring-1 ring-white/30', className)}
+    />
   );
 }
 

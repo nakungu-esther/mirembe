@@ -1,3 +1,4 @@
+import type { CboReportVisibility } from '@/types/api';
 import { api, cleanParams, data, paged } from './api';
 import type {
   Analytics, ApiData, CaseVerification, CboInterventionListItem, InterventionStatus, CaseVerificationStatus, CboDashboard, EligibleNgo, ListParams, NgoSummary, Paged, Referral, ReportDetail,
@@ -33,8 +34,12 @@ export const cboService = {
   interventions: async (f?: ListParams & { status?: InterventionStatus[] }) =>
     paged(await api.get<Paged<CboInterventionListItem>>('/cbo/interventions', { params: cleanParams(f) })),
 
-  listReports: async (f?: ListParams & { status?: ReportStatus | ReportStatus[] }) => paged(await api.get<Paged<ReportListItem>>('/cbo/reports', { params: cleanParams(f) })),
+  listReports: async (f?: ListParams & { status?: ReportStatus | ReportStatus[]; visibility?: 'ACTIVE' | 'ARCHIVED' }) => paged(await api.get<Paged<ReportListItem>>('/cbo/reports', { params: cleanParams(f) })),
   getReport: async (id: string) => data(await api.get<ApiData<ReportDetail>>(`/cbo/reports/${id}`)),
+  editReport: async (id: string, input: Pick<ReportDetail, 'category' | 'district' | 'community' | 'description' | 'peopleAffected'>) =>
+    data(await api.patch<ApiData<{ id: string }>>(`/cbo/reports/${id}`, input)),
+  setReportVisibility: async (id: string, visibility: CboReportVisibility) =>
+    data(await api.patch<ApiData<{ id: string }>>(`/cbo/reports/${id}/visibility`, { visibility })),
   verifyCase: async (id: string, input: VerifyCaseInput) => data(await api.post<ApiData<CaseVerification>>(`/cbo/reports/${id}/verify`, input)),
 
   createSupportRequest: async (input: CreateSupportRequestInput) => data(await api.post<ApiData<SupportRequest>>('/cbo/support-requests', input)),

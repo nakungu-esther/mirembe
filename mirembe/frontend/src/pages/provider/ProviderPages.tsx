@@ -125,15 +125,15 @@ export function ProviderDashboardPage() {
 
             <StatGrid>
               {rehab ? <>
-                <StatCard label="New referrals" value={s.pendingResponses} icon={Inbox} tone="attention" to={`${paths.incoming}?status=PENDING`} hint={`${s.incomingReferrals} received`} />
-                <StatCard label="In assessment" value={s.moreInformationRequired} icon={Stethoscope} tone="brand" to={paths.information} />
-                <StatCard label="Active programmes" value={s.activeInterventions} icon={Activity} to={paths.active} />
-                <StatCard label="Places available" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : undefined} />
+                <StatCard shade="orchid" label="New referrals" value={s.pendingResponses} icon={Inbox} tone="attention" to={`${paths.incoming}?status=PENDING`} hint={`${s.incomingReferrals} received`} />
+                <StatCard shade="purple" label="In assessment" value={s.moreInformationRequired} icon={Stethoscope} tone="brand" to={paths.information} />
+                <StatCard shade="violet" label="Active programmes" value={s.activeInterventions} icon={Activity} to={paths.active} />
+                <StatCard shade="plum" label="Places available" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : undefined} />
               </> : <>
-                <StatCard label="Waiting for your answer" value={s.pendingResponses} icon={Clock} tone="attention" to={paths.incoming} hint={`${s.incomingReferrals} received`} />
-                <StatCard label="Information requested" value={s.moreInformationRequired} icon={MessageCircleQuestion} tone="neutral" to={paths.information} />
-                <StatCard label="Active interventions" value={s.activeInterventions} icon={Activity} to={paths.active} />
-                <StatCard label="Available capacity" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : 'more cases'} />
+                <StatCard shade="orchid" label="Waiting for your answer" value={s.pendingResponses} icon={Clock} tone="attention" to={paths.incoming} hint={`${s.incomingReferrals} received`} />
+                <StatCard shade="purple" label="Information requested" value={s.moreInformationRequired} icon={MessageCircleQuestion} tone="neutral" to={paths.information} />
+                <StatCard shade="violet" label="Active interventions" value={s.activeInterventions} icon={Activity} to={paths.active} />
+                <StatCard shade="plum" label="Available capacity" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : 'more cases'} />
               </>}
             </StatGrid>
 

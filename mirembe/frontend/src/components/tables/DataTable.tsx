@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef, type RowData } from '@tanstack/react-table';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableActions } from './TableActions';
 import { TableSkeleton } from '@/components/common/LoadingState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { cn } from '@/lib/utils';
@@ -28,57 +30,64 @@ interface DataTableProps<T> {
   onPageChange?: (page: number) => void;
   /** Makes rows navigate on click (the reference cell should also be a link for keyboard users). */
   rowHref?: (row: T) => string;
+  /** Custom menu for rows that have actions beyond View. */
+  rowActions?: (row: T) => ReactNode;
   empty: ReactNode;
   className?: string;
   getRowClassName?: (row: T) => string | undefined;
 }
 
-export function DataTable<T>({ columns, data, isLoading, error, onRetry, meta, onPageChange, rowHref, empty, className, getRowClassName }: DataTableProps<T>) {
+export function DataTable<T>({ columns, data, isLoading, error, onRetry, meta, onPageChange, rowHref, rowActions, empty, className, getRowClassName }: DataTableProps<T>) {
   const navigate = useNavigate();
+  const hasActions = !!(rowHref || rowActions);
   const table = useReactTable({ data: data ?? [], columns, getCoreRowModel: getCoreRowModel(), manualPagination: true });
 
   return (
     <div className={cn('overflow-hidden rounded-xl border border-mist-300 bg-white shadow-card', className)}>
       {isLoading ? (
-        <TableSkeleton columns={Math.min(columns.length, 6)} />
+        <TableSkeleton columns={Math.min(columns.length + Number(hasActions), 6)} />
       ) : error ? (
         <ErrorState error={error} onRetry={onRetry} />
       ) : !data || data.length === 0 ? (
         empty
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id} className="border-b border-mist-300 bg-mist-100/70">
-                  {hg.headers.map((h) => (
-                    <th key={h.id} scope="col" className={cn('px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-ink-muted first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5', h.column.columnDef.meta?.className)}>
-                      {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
-                    </th>
+        <Table className="text-left">
+          <TableHeader>
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow className="hover:bg-transparent" key={hg.id}>
+                {hg.headers.map((h) => (
+                  <TableHead key={h.id} scope="col" className={h.column.columnDef.meta?.className}>
+                    {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
+                  </TableHead>
+                ))}
+                {hasActions && <TableHead scope="col" className="w-px text-right">Actions</TableHead>}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.map((row) => {
+              const href = rowHref?.(row.original);
+              return (
+                <TableRow
+                  key={row.id}
+                  onClick={href ? (e) => { if (!(e.target as HTMLElement).closest('a,button,input,select,textarea,[role=checkbox],[role=menuitem]')) navigate(href); } : undefined}
+                  className={cn(href && 'cursor-pointer', getRowClassName?.(row.original))}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
                   ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-mist-200">
-              {table.getRowModel().rows.map((row) => {
-                const href = rowHref?.(row.original);
-                return (
-                  <tr
-                    key={row.id}
-                    onClick={href ? (e) => { if (!(e.target as HTMLElement).closest('a,button,input,[role=checkbox]')) navigate(href); } : undefined}
-                    className={cn('transition-colors', href && 'cursor-pointer hover:bg-brand-50/60', getRowClassName?.(row.original))}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className={cn('px-3 py-3 align-middle first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5', cell.column.columnDef.meta?.className)}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                  {hasActions && (
+                    <TableCell className="w-px text-right">
+                      {rowActions ? rowActions(row.original) : href && <TableActions view={href} />}
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
       {meta && onPageChange && !isLoading && !error && meta.total > 0 && <Pagination meta={meta} onPageChange={onPageChange} />}
     </div>

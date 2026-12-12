@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Bell, Inbox, Layers, Loader2, MapPin, Phone, Plus, User,
+  Archive, ArchiveRestore, AlertTriangle, ArrowRight, BadgeCheck, Bell, CalendarDays, ClipboardList, History, Inbox, Layers, Loader2, MapPin, Pencil, Phone, Plus, ShieldOff, Trash2, User, Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -22,18 +23,19 @@ import { MetricStrip, Pipeline } from '@/components/dashboard/Metrics';
 import { DashboardTrends } from '@/components/dashboard/Trends';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
+import { TableActions } from '@/components/tables/TableActions';
 import { TableToolbar } from '@/components/tables/TableToolbar';
 import { DonutChart, TONE_COLOR } from '@/components/charts/Charts';
-import { SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
+import { DistrictField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
 import { RefLink } from '@/components/requests/RequestParts';
-import { categoryLabel } from '@/constants/categories';
+import { CATEGORIES, categoryInfo } from '@/constants/categories';
 import { REPORT_STATUS, REQUEST_STATUS, UNRESOLVED_REASON, VERIFICATION_STATUS } from '@/constants/status';
 import { useCurrentUser } from '@/contexts/AuthContext';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { useListState } from '@/hooks/useListState';
 import { cboService } from '@/services/cboService';
 import { ApiError } from '@/services/api';
-import type { CaseVerificationStatus, ReportDetail, ReportListItem, ReportStatus } from '@/types/api';
+import type { CaseVerificationStatus, CboReportVisibility, ReportDetail, ReportListItem, ReportStatus } from '@/types/api';
 import { formatDate, formatDateTime, formatNumber, formatRelative, pluralize } from '@/utils/format';
 
 export const cboKeys = {
@@ -81,12 +83,17 @@ export function CboOverviewPage() {
             )}
 
             <Pipeline title="Your cases" description="Select a step to see the cases in it." stages={[
-              { label: 'Reports to verify', value: s.pendingVerification, to: '/cbo/assigned-reports?status=ASSIGNED', hint: `${formatNumber(s.assignedReports)} assigned in total`, attention: true },
-              { label: 'Verified, no request yet', value: s.verifiedCases, to: '/cbo/verified-cases', attention: true },
-              { label: 'Active support requests', value: s.activeRequests, to: '/cbo/support-requests' },
-              { label: 'Waiting for NGO answers', value: s.pendingResponses, to: '/cbo/referral-tracking' },
-              { label: 'Accepted by NGOs', value: s.acceptedReferrals, to: '/cbo/interventions', hint: `of ${formatNumber(s.totalReferrals)} referrals sent` },
-            ]} />
+              { label: 'Reports to verify', tone: 'orchid', value: s.pendingVerification, to: '/cbo/assigned-reports?status=ASSIGNED', hint: `${formatNumber(s.assignedReports)} assigned in total`, attention: true },
+              { label: 'Verified, no request yet', tone: 'purple', value: s.verifiedCases, to: '/cbo/verified-cases', attention: true },
+              { label: 'Active support requests', tone: 'violet', value: s.activeRequests, to: '/cbo/support-requests' },
+              { label: 'Waiting for NGO answers', tone: 'plum', value: s.pendingResponses, to: '/cbo/referral-tracking' },
+            ]} summary={
+              <Link to="/cbo/interventions" className="inline-flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md text-xs text-brand-700 underline-offset-4 hover:underline">
+                <span className="font-semibold">Accepted by NGOs</span>
+                <span className="tabular">{formatNumber(s.acceptedReferrals)} of {formatNumber(s.totalReferrals)} referrals</span>
+                <ArrowRight aria-hidden="true" className="size-3.5" />
+              </Link>
+            } />
 
             <MetricStrip title="Outcomes" items={[
               { label: 'Declined referrals', value: s.declinedReferrals, to: '/cbo/referral-tracking?status=DECLINED' },
@@ -126,17 +133,19 @@ export function CboOverviewPage() {
 }
 
 // ---------------------------------------------------------------- Reports
-/** /cbo/case-verification — assigned reports still waiting for the CBO to verify them. */
+/** /cbo/case-verification — reports still waiting for the CBO to verify them. */
 export function CboCaseVerificationPage() {
   return <CboReportsPage verificationOnly />;
 }
 
 export function CboReportsPage({ verificationOnly = false }: { verificationOnly?: boolean }) {
-  const list = useListState(['status'] as const);
+  const list = useListState(['status', 'visibility'] as const);
+  const archived = !verificationOnly && list.filters.visibility === 'ARCHIVED';
+  const visibility = archived ? 'ARCHIVED' : 'ACTIVE';
   const status = verificationOnly ? 'ASSIGNED' : ((list.filters.status || undefined) as ReportStatus | undefined);
   const q = useQuery({
-    queryKey: [...cboKeys.reports, list.page, list.search, status],
-    queryFn: () => cboService.listReports({ page: list.page, pageSize: list.pageSize, search: list.search || undefined, status }),
+    queryKey: [...cboKeys.reports, list.page, list.search, status, visibility],
+    queryFn: () => cboService.listReports({ page: list.page, pageSize: list.pageSize, search: list.search || undefined, status, visibility }),
     placeholderData: (prev) => prev,
   });
   const columns = useMemo<ColumnDef<ReportListItem, unknown>[]>(() => [
@@ -151,84 +160,229 @@ export function CboReportsPage({ verificationOnly = false }: { verificationOnly?
   return (
     <>
       <PageHeader title={verificationOnly ? 'Case verification' : 'Assigned reports'}
-        description={verificationOnly ? 'Visit each household or community, then open the report to record what you found.' : 'Reports the administrator has asked you to verify.'} />
+        description={verificationOnly ? 'Visit each household or community, then open the report to record what you found.' : 'Review incoming reports and track their verification.'}
+        actions={!verificationOnly && <Button variant="outline" onClick={() => list.setFilter('visibility', archived ? '' : 'ARCHIVED')}>
+          {archived ? <Inbox /> : <Archive />} {archived ? 'View active reports' : 'View archived reports'}
+        </Button>} />
       <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search reference or community' }} hasFilters={list.hasFilters} onClear={list.clear}
         filters={verificationOnly ? [] : [{ key: 'status', label: 'Statuses', value: list.filters.status, options: statuses.map((s) => ({ value: s, label: REPORT_STATUS[s].label })), onChange: (v) => list.setFilter('status', v) }]} />
       <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
+        rowActions={(r) => <AssignedReportActions report={r} />}
         rowHref={(r) => `/cbo/assigned-reports/${r.id}`}
         empty={verificationOnly
-          ? <EmptyState icon={Inbox} title="Nothing waiting for verification" description="Every report assigned to you has been verified or followed up." />
-          : <EmptyState icon={Inbox} title={list.hasFilters ? 'No reports match' : 'No reports assigned yet'} description={list.hasFilters ? 'Try a different filter.' : 'The administrator will assign reports from your area.'} />} />
+          ? <EmptyState icon={Inbox} title={list.search ? 'No matching reports waiting for verification' : 'Nothing waiting for verification'} description={list.search ? 'Try another reference or community.' : 'Reports appear here when they are assigned and awaiting verification.'} />
+          : <EmptyState icon={Inbox} title={archived ? 'No archived reports match' : list.hasFilters ? 'No reports match' : 'No reports assigned yet'} description={list.hasFilters ? 'Try a different filter.' : 'The administrator will assign reports from your area.'} />} />
     </>
   );
 }
 
+const visibilityLabels = {
+  ACTIVE: { title: 'Restore report?', button: 'Restore', success: 'Report restored', description: 'Return the report to the active assignment queue.' },
+  ARCHIVED: { title: 'Archive report?', button: 'Archive', success: 'Report archived', description: 'Move the report out of the active queue. You can restore it from Archived reports.' },
+  REMOVED: { title: 'Delete from assigned reports?', button: 'Delete from queue', success: 'Report deleted from the queue', description: 'Remove the report from your organisation’s queue. The original community submission stays available to administrators and public tracking.' },
+} as const;
+
+function AssignedReportActions({ report }: { report: ReportListItem }) {
+  const [pending, setPending] = useState<CboReportVisibility | null>(null);
+  const action = useActionMutation({
+    mutationFn: (visibility: CboReportVisibility) => cboService.setReportVisibility(report.id, visibility),
+    success: (_result, visibility) => visibilityLabels[visibility].success,
+    invalidate: [cboKeys.reports, cboKeys.dashboard],
+    onSuccess: () => setPending(null),
+  });
+  const detail = `/cbo/assigned-reports/${report.id}`;
+  const archived = report.cboVisibility === 'ARCHIVED';
+  const assigned = report.status === 'ASSIGNED';
+  const verified = report.status === 'VERIFIED';
+  const label = pending ? visibilityLabels[pending] : null;
+  return (
+    <>
+      <TableActions view={detail} label={`Actions for ${report.referenceNumber}`}>
+        {archived ? (
+          <DropdownMenuItem onSelect={() => setPending('ACTIVE')}><ArchiveRestore /> Restore</DropdownMenuItem>
+        ) : (
+          <>
+            <DropdownMenuItem asChild={assigned} disabled={!assigned}>
+              {assigned ? <Link to={`${detail}?action=edit`}><Pencil /> Edit</Link> : <><Pencil /> Edit</>}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild={assigned || verified} disabled={!assigned && !verified}>
+              {verified ? <Link to={`${detail}?action=unverify`}><ShieldOff /> Unverify</Link>
+                : assigned ? <Link to={`${detail}?action=verify`}><BadgeCheck /> Verify</Link>
+                  : <><BadgeCheck /> Verify</>}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!assigned && !verified} onSelect={() => setPending('ARCHIVED')}><Archive /> Archive</DropdownMenuItem>
+            <DropdownMenuItem disabled={!assigned} variant="destructive" onSelect={() => setPending('REMOVED')}><Trash2 /> Delete</DropdownMenuItem>
+          </>
+        )}
+      </TableActions>
+      <ConfirmDialog open={!!label} onOpenChange={(open) => !open && setPending(null)}
+        title={label?.title ?? ''} description={label?.description} confirmLabel={label?.button}
+        pending={action.isPending} tone={pending === 'REMOVED' ? 'destructive' : 'default'}
+        onConfirm={() => pending && action.mutate(pending)} />
+    </>
+  );
+}
+
+
 // ---------------------------------------------------------------- Report detail + verification
 export function CboReportDetailPage() {
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
+  const intent = params.get('action');
   const q = useQuery({ queryKey: [...cboKeys.reports, id], queryFn: () => cboService.getReport(id) });
   if (q.isLoading) return <PageSkeleton />;
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Report not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const r = q.data;
-  const canVerify = r.status === 'ASSIGNED' || r.status === 'VERIFIED';
-  const latest = r.verifications[0];
+  const archived = r.cboVisibility === 'ARCHIVED';
+  const canVerify = !archived && !r.supportRequest && (r.status === 'ASSIGNED' || r.status === 'VERIFIED');
+  const mode = intent === 'unverify' && r.status === 'VERIFIED' ? 'unverify' : intent === 'verify' ? 'verify' : undefined;
+  if (intent === 'edit' && canVerify && r.status === 'ASSIGNED') return <EditAssignedReport key={r.id} report={r} />;
+  const category = categoryInfo(r.category);
+  const facts = [
+    { label: 'District', value: r.district, icon: MapPin },
+    { label: 'People affected', value: formatNumber(r.peopleAffected), icon: Users },
+    { label: 'Date assigned', value: formatDate(r.assignedAt), icon: CalendarDays },
+  ];
 
   return (
-    <>
-      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="tabular text-sm font-semibold text-ink-subtle">{r.referenceNumber}</span>
-            <StatusBadge meta={REPORT_STATUS[r.status]} />
+    <div className="@container space-y-5">
+      <header className="overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-card">
+        <div className="flex flex-wrap items-end justify-between gap-4 bg-linear-to-br from-brand-600 via-brand-700 to-brand-900 px-4 py-5 text-white sm:px-6 sm:py-6">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/15"><category.icon aria-hidden="true" className="size-4" /></span>
+              <span className="tabular text-xs font-semibold text-brand-100">{r.referenceNumber}</span>
+              <StatusBadge size="sm" meta={REPORT_STATUS[r.status]} />
+              {archived && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">Archived</span>}
+            </div>
+            <h1 className="mt-3 wrap-anywhere text-xl leading-tight font-bold tracking-tight text-white sm:text-2xl @min-[46rem]:text-[28px]">
+              {category.label} need in {r.community}
+            </h1>
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" />{r.district} · {pluralize(r.peopleAffected, 'person', 'people')} · assigned {formatRelative(r.assignedAt)}</p>
+          {canVerify && r.status === 'VERIFIED' && (
+            <Button asChild variant="on-dark"><Link to={`/cbo/create-support-request?report=${r.id}`}><Plus /> Create support request</Link></Button>
+          )}
+          {r.supportRequest && (
+            <Button asChild variant="on-dark"><Link to={`/cbo/support-requests/${r.supportRequest.id}`}>Open {r.supportRequest.referenceNumber} <ArrowRight /></Link></Button>
+          )}
+          {canVerify && r.status === 'ASSIGNED' && !mode && (
+            <Button asChild variant="on-dark" className="@min-[46rem]:hidden"><a href="#case-verification"><BadgeCheck /> Record verification</a></Button>
+          )}
         </div>
-        {r.status === 'VERIFIED' && !r.supportRequest && (
-          <Button asChild variant="accent"><Link to={`/cbo/create-support-request?report=${r.id}`}><Plus /> Create support request</Link></Button>
-        )}
-        {r.supportRequest && <Button asChild variant="outline"><Link to={`/cbo/support-requests/${r.supportRequest.id}`}>Open {r.supportRequest.referenceNumber} <ArrowRight /></Link></Button>}
+        <dl className="grid grid-cols-1 divide-y divide-brand-100 bg-brand-50/80 @min-[23rem]:grid-cols-3 @min-[23rem]:divide-x @min-[23rem]:divide-y-0">
+          {facts.map((fact) => (
+            <div key={fact.label} className="flex min-w-0 items-center gap-2.5 px-4 py-2.5 sm:px-5">
+              <fact.icon aria-hidden="true" className="size-4 shrink-0 text-brand-600" />
+              <div className="min-w-0">
+                <dt className="text-[11px] leading-snug font-medium text-ink-muted">{fact.label}</dt>
+                <dd className="tabular wrap-anywhere text-sm font-semibold text-ink">{fact.value}</dd>
+              </div>
+            </div>
+          ))}
+        </dl>
       </header>
 
-      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_26rem]">
-        <div className="space-y-6">
-          <SectionCard title="What was reported">
-            <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{r.description}</p>
-            <DetailList className="mt-6 border-t border-mist-200 pt-5" columns={3} items={[
+      <div className="grid items-start gap-4 *:min-w-0 @min-[46rem]:grid-cols-[minmax(0,1.35fr)_minmax(19rem,1fr)]">
+        <div className="space-y-4">
+          <SectionCard title={<span className="flex items-center gap-2"><ClipboardList aria-hidden="true" className="size-4 text-brand-600" /> What was reported</span>}>
+            <p className="max-w-prose wrap-anywhere text-[15px] leading-relaxed whitespace-pre-line text-ink">{r.description}</p>
+            <DetailList className="mt-4 rounded-xl bg-mist-100/75 p-3.5" columns={2} items={[
               { label: 'Received', value: formatDate(r.createdAt) },
-              { label: 'Reporter', value: r.reporterName ? <span className="inline-flex items-center gap-1.5"><User className="size-3.5 text-ink-subtle" />{r.reporterName}</span> : 'Anonymous' },
-              { label: 'Contact', value: r.reporterContact ? <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-ink-subtle" />{r.reporterContact}</span> : null },
-              ...(r.reviewNotes ? [{ label: 'Notes from the administrator', value: r.reviewNotes, wide: true }] : []),
+              { label: 'Reporter', value: <span className="inline-flex items-start gap-1.5"><User aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand-600" /><span className="wrap-anywhere">{r.reporterName || 'Anonymous'}</span></span> },
+              ...(r.reporterContact ? [{ label: 'Contact', value: <span className="inline-flex items-start gap-1.5"><Phone aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand-600" /><span className="wrap-anywhere">{r.reporterContact}</span></span>, wide: true }] : []),
             ]} />
+            {r.reviewNotes && (
+              <div className="mt-4 border-l-2 border-brand-300 pl-3">
+                <p className="text-xs font-semibold text-brand-800">Notes from the administrator</p>
+                <p className="mt-1 wrap-anywhere text-sm whitespace-pre-line text-ink-muted">{r.reviewNotes}</p>
+              </div>
+            )}
           </SectionCard>
-          <SectionCard title="Verification history" description={r.verifications.length ? undefined : 'Nothing recorded yet.'}>
-            {r.verifications.length === 0 ? <p className="text-sm text-ink-muted">Visit the household or community, then record what you found.</p> : (
-              <ol className="space-y-3">
-                {r.verifications.map((v) => (
-                  <li key={v.id} className="rounded-xl border border-mist-200 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <StatusBadge meta={VERIFICATION_STATUS[v.status]} size="sm" />
-                      <span className="text-xs text-ink-subtle">Visited {formatDate(v.verificationDate)}{v.verifiedBy && ` · ${v.verifiedBy.fullName}`} · recorded {formatDateTime(v.createdAt)}</span>
+          <SectionCard title={<span className="flex items-center gap-2"><History aria-hidden="true" className="size-4 text-brand-600" /> Verification history</span>}>
+            {r.verifications.length === 0 ? (
+              <p className="rounded-lg bg-brand-50/70 px-3.5 py-3 text-sm text-ink-muted">No visits have been recorded yet.</p>
+            ) : (
+              <ol className="space-y-4 border-l border-brand-200 pl-4">
+                {r.verifications.map((visit) => (
+                  <li key={visit.id} className="relative">
+                    <span aria-hidden="true" className="absolute top-2 -left-[21px] size-2.5 rounded-full bg-brand-500 ring-2 ring-white" />
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <StatusBadge meta={VERIFICATION_STATUS[visit.status]} size="sm" />
+                      <span className="text-xs text-ink-muted">Visited {formatDate(visit.verificationDate)}</span>
                     </div>
-                    <p className="mt-2 text-sm whitespace-pre-line text-ink">{v.findings}</p>
-                    {v.followUpNotes && <p className="mt-2 text-sm text-ink-muted">Follow-up: {v.followUpNotes}</p>}
+                    <p className="mt-2 wrap-anywhere text-sm leading-relaxed whitespace-pre-line text-ink">{visit.findings}</p>
+                    {visit.followUpNotes && <p className="mt-2 wrap-anywhere text-sm whitespace-pre-line text-ink-muted"><span className="font-medium">Follow-up</span> {visit.followUpNotes}</p>}
+                    <p className="mt-2 text-xs text-ink-muted">
+                      Recorded {formatDateTime(visit.createdAt)}{visit.verifiedBy && ` by ${visit.verifiedBy.fullName}`}
+                    </p>
                   </li>
                 ))}
               </ol>
             )}
           </SectionCard>
         </div>
-        <div>
-          {canVerify && !r.supportRequest ? <VerifyForm report={r} hasPrevious={!!latest} /> : (
-            <SectionCard title="Verification">
-              <p className="text-sm text-ink-muted">{r.supportRequest ? 'A support request has been created from this case.' : 'This report can no longer be verified.'}</p>
+
+        <div id="case-verification" className={mode ? 'order-first scroll-mt-24 @min-[46rem]:order-none' : 'scroll-mt-24'}>
+          {canVerify ? <VerifyForm key={mode ?? r.id} report={r} hasPrevious={r.verifications.length > 0} mode={mode} /> : (
+            <SectionCard title={<span className="flex items-center gap-2"><BadgeCheck aria-hidden="true" className="size-4 text-brand-600" /> Verification</span>} className="border-brand-200 bg-brand-50/70">
+              <p className="text-sm text-ink-muted">{archived ? 'Restore this report from Archived reports before recording a verification.' : r.supportRequest ? 'This case has moved to support requests.' : 'Verification is closed for this report.'}</p>
             </SectionCard>
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const editReportSchema = z.object({
+  category: z.custom<ReportDetail['category']>((value) => CATEGORIES.some((item) => item.value === value), 'Choose a category'),
+  district: z.string().min(1, 'Choose a district'),
+  community: z.string().trim().min(2, 'Enter the community').max(120),
+  description: z.string().trim().min(20, 'Describe the situation in at least 20 characters').max(2000),
+  peopleAffected: z.string().trim().regex(/^\d+$/, 'Enter a whole number').refine((value) => Number(value) >= 1 && Number(value) <= 100000, 'Enter a number from 1 to 100,000'),
+});
+
+function EditAssignedReport({ report }: { report: ReportDetail }) {
+  const [params, setParams] = useSearchParams();
+  const { category, district, community, description, peopleAffected } = report;
+  const form = useForm({ resolver: zodResolver(editReportSchema), defaultValues: { category, district, community, description, peopleAffected: String(peopleAffected) } });
+  const close = () => {
+    const next = new URLSearchParams(params);
+    next.delete('action');
+    setParams(next, { replace: true });
+  };
+  const save = useActionMutation({
+    mutationFn: (input: z.infer<typeof editReportSchema>) => cboService.editReport(report.id, { ...input, peopleAffected: Number(input.peopleAffected) }),
+    success: 'Report updated',
+    invalidate: [cboKeys.reports, cboKeys.dashboard],
+    onSuccess: close,
+    onError: (error) => applyServerErrors(form, error),
+  });
+  return (
+    <>
+      <PageHeader eyebrow={report.referenceNumber} title="Edit assigned report" description="Correct the report details before recording your verification." />
+      <SectionCard className="max-w-3xl">
+        <Form {...form}>
+          <form noValidate onSubmit={form.handleSubmit((values) => save.mutate(values))} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField control={form.control} name="category" label="Need category" options={CATEGORIES} />
+              <DistrictField control={form.control} name="district" label="District" />
+              <TextField control={form.control} name="community" label="Community" />
+              <TextField control={form.control} name="peopleAffected" label="People affected" type="number" min={1} max={100000} />
+            </div>
+            <TextareaField control={form.control} name="description" label="Description" rows={5} maxLength={2000} />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={save.isPending} onClick={close}>Cancel</Button>
+              <Button type="submit" disabled={save.isPending}>Save changes</Button>
+            </div>
+          </form>
+        </Form>
+      </SectionCard>
     </>
   );
 }
+
 
 const today = () => new Date().toISOString().slice(0, 10);
 const verifySchema = z.object({
@@ -239,8 +393,9 @@ const verifySchema = z.object({
 });
 type VerifyValues = z.infer<typeof verifySchema>;
 
-function VerifyForm({ report, hasPrevious }: { report: ReportDetail; hasPrevious: boolean }) {
-  const form = useForm<VerifyValues>({ resolver: zodResolver(verifySchema), defaultValues: { status: undefined, findings: '', verificationDate: today(), followUpNotes: '' } });
+function VerifyForm({ report, hasPrevious, mode }: { report: ReportDetail; hasPrevious: boolean; mode?: 'verify' | 'unverify' }) {
+  const outcome = mode === 'unverify' ? 'NOT_VERIFIED' : mode === 'verify' ? 'VERIFIED' : undefined;
+  const form = useForm<VerifyValues>({ resolver: zodResolver(verifySchema), defaultValues: { status: outcome, findings: '', verificationDate: today(), followUpNotes: '' } });
   const [confirm, setConfirm] = useState<VerifyValues | null>(null);
   const verify = useActionMutation({
     mutationFn: (v: VerifyValues) => cboService.verifyCase(report.id, { status: v.status, findings: v.findings, verificationDate: v.verificationDate, followUpNotes: v.followUpNotes || undefined }),
@@ -252,7 +407,11 @@ function VerifyForm({ report, hasPrevious }: { report: ReportDetail; hasPrevious
   });
   const statuses: CaseVerificationStatus[] = ['VERIFIED', 'MORE_INFORMATION_REQUIRED', 'NOT_VERIFIED', 'PENDING_VERIFICATION'];
   return (
-    <SectionCard title={hasPrevious ? 'Record a new verification' : 'Verify this case'} description="Record what you found when you visited." className="xl:sticky xl:top-24">
+    <SectionCard
+      title={<span className="flex items-center gap-2"><BadgeCheck aria-hidden="true" className="size-4 text-brand-600" />{mode === 'unverify' ? 'Unverify this case' : mode === 'verify' || !hasPrevious ? 'Verify this case' : 'Record a new verification'}</span>}
+      description="Record the outcome and findings of your visit."
+      className="border-brand-200 [&_header]:bg-brand-50/80"
+    >
       <Form {...form}>
         <form onSubmit={form.handleSubmit((v) => setConfirm(v))} noValidate className="space-y-4">
           <SelectField control={form.control} name="status" label="Outcome" options={statuses.map((s) => ({ value: s, label: VERIFICATION_STATUS[s].label }))} />

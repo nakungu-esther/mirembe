@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowRight, CheckCircle2, ClipboardCheck, Layers, ListChecks, Loader2, MessageSquareReply, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Layers, ListChecks, Loader2, MapPin, MessageSquareReply, Plus, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,7 +35,7 @@ import { cboReferralService, cboService } from '@/services/cboService';
 import { ApiError } from '@/services/api';
 import { cn } from '@/lib/utils';
 import type { SupportCategory, SupportRequestDetail, SupportRequestListItem, SupportRequestStatus, Urgency } from '@/types/api';
-import { formatRelative } from '@/utils/format';
+import { formatNumber, formatRelative } from '@/utils/format';
 import { cboKeys } from './CboCasesPages';
 
 const ACTIVE: SupportRequestStatus[] = ['OPEN', 'DISPATCHED', 'PARTIALLY_ACCEPTED', 'ACCEPTED', 'IN_PROGRESS', 'UNRESOLVED', 'ESCALATED'];
@@ -99,9 +99,9 @@ export function CboNewSupportRequestPage() {
   useEffect(() => {
     const r = report.data;
     if (!r) return;
-    form.setValue('category', r.category);
-    if (!form.getValues('description')) form.setValue('description', r.verifications[0]?.findings ?? r.description);
-    if (!form.getValues('title')) form.setValue('title', `${categoryLabel(r.category)} support in ${r.community}`);
+    if (!form.getFieldState('category').isDirty) form.setValue('category', r.category);
+    if (!form.getFieldState('description').isDirty) form.setValue('description', r.verifications[0]?.findings ?? r.description);
+    if (!form.getFieldState('title').isDirty) form.setValue('title', `${categoryLabel(r.category)} support in ${r.community}`.slice(0, 150));
   }, [report.data, form]);
 
   const create = useActionMutation({
@@ -116,34 +116,56 @@ export function CboNewSupportRequestPage() {
     onError: (err) => applyServerErrors(form, err),
   });
 
-  const options = (verified.data?.data ?? []).map((r) => ({ value: r.id, label: `${r.referenceNumber} · ${categoryLabel(r.category)} · ${r.community}` }));
+  const selected = report.data;
+  const eligible = selected?.status === 'VERIFIED' && selected.cboVisibility !== 'ARCHIVED' && !selected.supportRequest;
+  const cases = verified.data?.data ?? [];
+  const options = (eligible && !cases.some((item) => item.id === selected.id) ? [selected, ...cases] : cases)
+    .map((item) => ({ value: item.id, label: `${item.referenceNumber} · ${categoryLabel(item.category)} · ${item.community}` }));
 
   return (
-    <>
-      <PageHeader title="New support request" description="Describe what the verified case needs. Next, you will choose the NGOs to ask." />
+    <div className="@container space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-600 via-brand-700 to-brand-900 px-4 py-5 text-white shadow-card sm:px-6 sm:py-6">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <span className="grid size-8 place-items-center rounded-lg bg-white/15"><Layers aria-hidden="true" className="size-4" /></span>
+            <span className="rounded-full bg-white/15 px-2.5 py-1 text-white">Step 1 of 2</span>
+          </div>
+          <h1 className="mt-3 text-2xl leading-tight font-bold tracking-tight text-white sm:text-[28px]">New support request</h1>
+          <p className="mt-1.5 max-w-xl text-sm text-brand-100">Describe the support needed. You’ll choose which organisations to ask in the next step.</p>
+        </div>
+        <Button asChild variant="on-dark"><Link to="/cbo/verified-cases"><ArrowLeft /> Verified cases</Link></Button>
+      </header>
+
       {verified.isLoading ? <PageSkeleton /> : verified.error ? <SectionCard><ErrorState error={verified.error} onRetry={() => void verified.refetch()} /></SectionCard> : options.length === 0 && !reportId ? (
         <SectionCard><EmptyState icon={ClipboardCheck} title="No verified cases waiting" description="Verify an assigned report first. Each verified case can become one support request."
           action={<Button asChild variant="outline"><Link to="/cbo/assigned-reports?status=ASSIGNED">Cases to verify</Link></Button>} /></SectionCard>
       ) : (
-        <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
-          <SectionCard>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit((v) => create.mutate(v))} noValidate className="space-y-5">
+        <div className="grid items-start gap-4 *:min-w-0 @min-[47rem]:grid-cols-[minmax(0,1.7fr)_minmax(17rem,1fr)]">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit((values) => { if (eligible) create.mutate(values); })} noValidate className="min-w-0 space-y-4">
+              <SectionCard title={<span className="flex items-center gap-2"><ClipboardCheck aria-hidden="true" className="size-4 text-brand-600" /> Case and request details</span>}
+                className="border-brand-200 [&>header]:bg-brand-50/80" bodyClassName="space-y-4">
                 <SelectField control={form.control} name="reportId" label="Verified case" options={options} placeholder="Choose a verified case" />
-                <TextField control={form.control} name="title" label="Title" placeholder="e.g. Food and school support for a child-headed household" />
-                <TextareaField control={form.control} name="description" label="What is needed" rows={6} maxLength={4000} description="NGOs see this. Do not include the reporter’s name or phone number." />
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <SelectField control={form.control} name="category" label="Main category" options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+                {selected && !eligible && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Choose an active verified case that still needs a support request.</p>}
+                <TextField control={form.control} name="title" label="Request title" placeholder="e.g. Transport to health appointments" />
+                <TextareaField control={form.control} name="description" label="What support is needed?" rows={4} maxLength={4000}
+                  description="Organisations will see this description. Leave out names and contact details." />
+              </SectionCard>
+
+              <SectionCard title={<span className="flex items-center gap-2"><ListChecks aria-hidden="true" className="size-4 text-brand-600" /> Services and priority</span>}
+                className="border-brand-200 [&>header]:bg-brand-50/80" bodyClassName="space-y-4">
+                <div className="grid gap-4 @min-[55rem]:grid-cols-2">
+                  <SelectField control={form.control} name="category" label="Main category" options={CATEGORIES} />
                   <FormField control={form.control} name="urgency" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Urgency</FormLabel>
                       <FormControl>
-                        <RadioGroup value={field.value ?? ''} onValueChange={field.onChange} className="grid grid-cols-4 gap-1.5">
-                          {(Object.keys(URGENCY) as Urgency[]).map((u) => (
-                            <label key={u} className={cn('flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2 text-xs font-semibold transition-colors',
-                              field.value === u ? (u === 'CRITICAL' ? 'border-red-400 bg-red-50 text-red-800' : 'border-brand-500 bg-brand-50 text-brand-800') : 'border-mist-300 text-ink-muted hover:border-brand-200')}>
-                              <RadioGroupItem value={u} className="sr-only" />{URGENCY[u].label}
-                            </label>
+                        <RadioGroup value={field.value ?? ''} onValueChange={field.onChange} className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-4">
+                          {(Object.keys(URGENCY) as Urgency[]).map((urgency) => (
+                            <RadioGroupItem key={urgency} value={urgency} className={cn('flex aspect-auto size-auto min-h-9 cursor-pointer items-center justify-center rounded-lg border px-2 text-xs font-semibold shadow-none focus-visible:ring-2 focus-visible:ring-brand-300 motion-safe:transition-colors',
+                              field.value === urgency ? 'border-brand-600 bg-brand-600 text-white' : 'border-mist-300 bg-mist-50 text-ink-muted hover:border-brand-300 hover:text-brand-800')}>
+                              {URGENCY[urgency].label}
+                            </RadioGroupItem>
                           ))}
                         </RadioGroup>
                       </FormControl>
@@ -154,32 +176,53 @@ export function CboNewSupportRequestPage() {
                 <FormField control={form.control} name="requiredServices" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Services needed</FormLabel>
-                    <TagsInput value={field.value} onChange={field.onChange} placeholder="e.g. Food parcels, then press Enter" />
-                    <FormDescription>Each service you list helps match NGOs that offer it.</FormDescription>
+                    <TagsInput value={field.value} onChange={field.onChange} placeholder="e.g. Transport, then press Enter" />
+                    <FormDescription>List each service separately so you can find organisations that offer it.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )} />
-                <TextField control={form.control} name="responseWindowHours" label="Response window (hours)" optional inputMode="numeric" className="sm:w-64" description="Leave empty to use the platform default." />
-                <div className="flex justify-end gap-2 border-t border-mist-200 pt-5">
-                  <Button type="button" variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
-                  <Button type="submit" disabled={create.isPending}>{create.isPending ? <Loader2 className="animate-spin" /> : null} Create and choose NGOs <ArrowRight /></Button>
+                <TextField control={form.control} name="responseWindowHours" label="Response window (hours)" optional inputMode="numeric"
+                  className="sm:max-w-72" description="Leave empty to use the platform default." />
+                <div className="flex flex-wrap justify-end gap-2 border-t border-mist-200 pt-3">
+                  <Button asChild variant="outline"><Link to="/cbo/support-requests">Cancel</Link></Button>
+                  <Button type="submit" disabled={create.isPending || (!!reportId && !eligible)}>
+                    {create.isPending && <Loader2 className="motion-safe:animate-spin" />} Create and choose organisations <ArrowRight />
+                  </Button>
                 </div>
-              </form>
-            </Form>
-          </SectionCard>
-          <SectionCard title="The case">
-            {!reportId ? <p className="text-sm text-ink-muted">Choose a verified case to see its details.</p> : report.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-mist-100" /> : report.data ? (
-              <div className="space-y-3 text-sm">
-                <CategoryTag category={report.data.category} />
-                <p className="text-ink-muted">{report.data.community}, {report.data.district} · {report.data.peopleAffected} affected</p>
-                <p className="whitespace-pre-line text-ink">{report.data.description}</p>
-                {report.data.verifications[0] && <p className="rounded-lg bg-brand-50 p-3 text-ink ring-1 ring-brand-100"><span className="block text-[11px] font-semibold tracking-wide text-brand-700 uppercase">Your verification</span>{report.data.verifications[0].findings}</p>}
-              </div>
-            ) : <ErrorState error={report.error} />}
-          </SectionCard>
+              </SectionCard>
+            </form>
+          </Form>
+
+          <aside className="space-y-3 @min-[47rem]:sticky @min-[47rem]:top-[4.5rem]">
+            <SectionCard title="Selected case" className="border-brand-200 [&>header]:bg-brand-50/80">
+              {!reportId ? (
+                <p className="rounded-lg bg-mist-100/75 px-3.5 py-3 text-sm text-ink-muted">Choose a verified case to see its location and verification notes.</p>
+              ) : report.isLoading ? (
+                <div className="h-28 rounded-lg bg-mist-100 motion-safe:animate-pulse" />
+              ) : selected ? (
+                <div className="space-y-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RefLink to={`/cbo/assigned-reports/${selected.id}`}>{selected.referenceNumber}</RefLink>
+                    <CategoryTag category={selected.category} short />
+                  </div>
+                  <ul className="space-y-1.5 text-ink-muted">
+                    <li className="flex items-start gap-2"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-600" /> <span className="wrap-anywhere">{selected.community}, {selected.district}</span></li>
+                    <li className="flex items-center gap-2"><Users aria-hidden="true" className="size-4 shrink-0 text-brand-600" /> {formatNumber(selected.peopleAffected)} people affected</li>
+                  </ul>
+                  <p className="wrap-anywhere whitespace-pre-line text-ink">{selected.description}</p>
+                  {selected.verifications[0] && (
+                    <div className="rounded-lg bg-brand-50 p-3">
+                      <p className="text-xs font-semibold text-brand-800">Verification findings</p>
+                      <p className="mt-1 wrap-anywhere whitespace-pre-line text-ink-muted">{selected.verifications[0].findings}</p>
+                    </div>
+                  )}
+                </div>
+              ) : <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
+            </SectionCard>
+          </aside>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

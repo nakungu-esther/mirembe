@@ -120,11 +120,21 @@ function UserMenu() {
           <ChevronDown className="hidden size-3.5 text-ink-subtle md:block" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64 rounded-xl">
-        <DropdownMenuLabel className="font-normal">
-          <p className="text-sm font-semibold text-ink">{user.fullName}</p>
-          <p className="truncate text-xs text-ink-muted">{user.email}</p>
-          <p className="mt-1.5 text-xs text-ink-subtle">{ROLE_LABEL[user.role]}{user.organization ? ` · ${user.organization.name}` : ''}</p>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-80 max-w-[calc(100dvw-1rem)] rounded-xl p-1.5">
+        <DropdownMenuLabel className="space-y-3 px-3 py-3.5 font-normal">
+          <div>
+            <p className="wrap-anywhere text-sm leading-snug font-semibold text-ink">{user.fullName}</p>
+            <p className="mt-1 wrap-anywhere text-xs leading-relaxed text-ink-muted">{user.email}</p>
+          </div>
+          <div className="space-y-2 rounded-lg bg-brand-50 px-2.5 py-2">
+            <p className="text-xs font-semibold text-brand-700">{ROLE_LABEL[user.role]}</p>
+            {user.organization && (
+              <p className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
+                <Building aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-brand-600" />
+                <span className="min-w-0 wrap-anywhere">{user.organization.name}</span>
+              </p>
+            )}
+          </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {user.role !== 'ADMIN' && (

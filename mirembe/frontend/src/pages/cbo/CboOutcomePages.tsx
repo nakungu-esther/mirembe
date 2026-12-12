@@ -4,13 +4,16 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { AlertTriangle, FileCheck2, Plus, Trophy } from 'lucide-react';
+import { AlertTriangle, FileCheck2, Inbox, Plus, Trophy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryTag } from '@/components/common/CategoryTag';
 import { DataTable } from '@/components/tables/DataTable';
+import { TableActions } from '@/components/tables/TableActions';
+import { TableToolbar } from '@/components/tables/TableToolbar';
 import { RefLink } from '@/components/requests/RequestParts';
 import { REPORT_STATUS, REQUEST_STATUS } from '@/constants/status';
 import { useListState } from '@/hooks/useListState';
@@ -25,31 +28,57 @@ const UNRESOLVED_REASON: Record<UnresolvedReason, string> = {
 };
 
 // ---------------------------------------------------------------- Verified cases
+const VERIFIED_CASE_STATUSES = ['VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'] as const;
+
 export function CboVerifiedCasesPage() {
-  const list = useListState([] as const);
+  const list = useListState(['status'] as const);
+  const statuses = VERIFIED_CASE_STATUSES.filter((status) => status === list.filters.status);
   const q = useQuery({
-    queryKey: ['cbo', 'reports', 'verified', list.page, list.search],
-    queryFn: () => cboService.listReports({ status: ['VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'], page: list.page, pageSize: list.pageSize, search: list.search || undefined, sortBy: 'updatedAt', sortOrder: 'desc' }),
+    queryKey: ['cbo', 'reports', 'verified', list.page, list.search, list.filters.status],
+    queryFn: () => cboService.listReports({
+      status: statuses.length ? statuses : [...VERIFIED_CASE_STATUSES],
+      page: list.page, pageSize: list.pageSize, search: list.search || undefined,
+      sortBy: 'updatedAt', sortOrder: 'desc',
+    }),
     placeholderData: (prev) => prev,
   });
   const columns = useMemo<ColumnDef<ReportListItem, unknown>[]>(() => [
-    { header: 'Reference', cell: ({ row }) => <RefLink to={`/cbo/assigned-reports/${row.original.id}`}>{row.original.referenceNumber}</RefLink> },
-    { header: 'Need', cell: ({ row }) => <CategoryTag category={row.original.category} short /> },
-    { header: 'Location', cell: ({ row }) => <div><p className="text-ink">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
+    { header: 'Case', cell: ({ row }) => (
+      <div className="space-y-1">
+        <RefLink to={casePath(row.original)}>{row.original.referenceNumber}</RefLink>
+        <div className="md:hidden"><CategoryTag category={row.original.category} short /></div>
+      </div>
+    ) },
+    { header: 'Need', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <CategoryTag category={row.original.category} short /> },
+    { header: 'Location', cell: ({ row }) => <div><p className="text-ink">{row.original.community}</p><p className="text-xs text-ink-muted">{row.original.district}</p></div> },
     { header: 'People', meta: { className: 'hidden md:table-cell text-right' }, cell: ({ row }) => <span className="tabular">{formatNumber(row.original.peopleAffected)}</span> },
     { header: 'Updated', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.updatedAt)}</span> },
-    { header: 'Next step', cell: ({ row }) => row.original.status === 'VERIFIED'
-      ? <Button asChild size="sm" variant="accent"><Link to={`/cbo/create-support-request?report=${row.original.id}`}><Plus /> Support request</Link></Button>
-      : <StatusBadge meta={REPORT_STATUS[row.original.status]} size="sm" /> },
+    { header: 'Status', cell: ({ row }) => <StatusBadge meta={REPORT_STATUS[row.original.status]} size="sm" /> },
   ], []);
   return (
     <>
-      <PageHeader title="Verified cases" description="Reports you confirmed in person. Turn each into a support request so NGOs and rehabilitation centres can be asked to help." />
+      <PageHeader title="Verified cases" description="Review confirmed needs and create support requests for cases that still need assistance."
+        actions={<Button asChild variant="outline"><Link to="/cbo/assigned-reports"><Inbox /> Assigned reports</Link></Button>} />
+      <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search reference or community' }}
+        filters={[{ key: 'status', label: 'Statuses', value: list.filters.status, options: VERIFIED_CASE_STATUSES.map((status) => ({ value: status, label: REPORT_STATUS[status].label })), onChange: (value) => list.setFilter('status', value) }]}
+        hasFilters={list.hasFilters} onClear={list.clear} />
       <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
-        rowHref={(r) => `/cbo/assigned-reports/${r.id}`}
-        empty={<EmptyState icon={FileCheck2} title="No verified cases yet" description="Cases appear here once you record a verification on an assigned report." action={<Button asChild variant="outline"><Link to="/cbo/assigned-reports">Assigned reports</Link></Button>} />} />
+        rowHref={casePath}
+        rowActions={(report) => (
+          <TableActions view={casePath(report)} label={`Actions for ${report.referenceNumber}`}>
+            {report.status === 'VERIFIED' && (
+              <DropdownMenuItem asChild><Link to={`/cbo/create-support-request?report=${report.id}`}><Plus /> Create support request</Link></DropdownMenuItem>
+            )}
+          </TableActions>
+        )}
+        empty={<EmptyState icon={FileCheck2} title={list.hasFilters ? 'No matching cases' : 'No verified cases yet'}
+          description={list.hasFilters ? 'Try another search or status.' : 'Cases appear here once you record a verification on an assigned report.'} />} />
     </>
   );
+}
+
+function casePath(report: ReportListItem) {
+  return `/cbo/assigned-reports/${report.id}`;
 }
 
 // ---------------------------------------------------------------- Shared request table

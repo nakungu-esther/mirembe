@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { BellOff, CheckCheck, Gauge, KeyRound, Loader2, Pencil, Plus, Trash2, UserRound, Wrench } from 'lucide-react';
+import { ArrowRight, BellOff, CheckCheck, Eye, EyeOff, Gauge, KeyRound, Loader2, MonitorSmartphone, Pencil, Plus, Settings, Trash2, UserRound, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
@@ -349,10 +349,31 @@ const passwordSchema = z.object({
   confirm: z.string(),
 }).refine((v) => v.newPassword === v.confirm, { message: 'The passwords do not match', path: ['confirm'] });
 
-/** Name, phone and password of the signed-in user. Used on every role's settings page. */
+export function SettingsHeader({ platform = false }: { platform?: boolean }) {
+  const user = useCurrentUser();
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-600 via-brand-700 to-brand-900 px-4 py-5 text-white shadow-card sm:px-6 sm:py-6">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/15 sm:size-12"><Settings aria-hidden="true" className="size-5" /></span>
+        <div>
+          <h1 className="text-2xl leading-tight font-bold tracking-tight text-white sm:text-[28px]">Settings</h1>
+          <p className="mt-1.5 text-sm text-brand-100">{platform ? 'Manage platform defaults and your account.' : 'Manage your account details, password, and sign-in sessions.'}</p>
+        </div>
+      </div>
+      {user.role !== 'ADMIN' && (
+        <Button asChild variant="on-dark" size="sm"><Link to={ORG_PATHS[user.role].profile}>Organisation profile <ArrowRight /></Link></Button>
+      )}
+    </header>
+  );
+}
+
+/** Shared account and security controls for each workspace. */
 export function AccountSettingsSections() {
   const user = useCurrentUser();
-  const { reload } = useAuth();
+  const navigate = useNavigate();
+  const { logoutAll, reload } = useAuth();
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const account = useForm<z.infer<typeof accountSchema>>({ resolver: zodResolver(accountSchema), defaultValues: { fullName: user.fullName, phone: user.phone ?? '' } });
   const pw = useForm<z.infer<typeof passwordSchema>>({ resolver: zodResolver(passwordSchema), defaultValues: { currentPassword: '', newPassword: '', confirm: '' } });
   const saveAccount = useActionMutation({
@@ -364,35 +385,70 @@ export function AccountSettingsSections() {
   const changePassword = useActionMutation({
     mutationFn: (v: z.infer<typeof passwordSchema>) => authService.changePassword(v.currentPassword, v.newPassword),
     success: 'Password changed', successDescription: 'You have been signed out on every other device.',
-    onSuccess: () => pw.reset(),
+    onSuccess: () => { pw.reset(); setShowPasswords(false); },
     onError: (err) => applyServerErrors(pw, err),
   });
+  const endSessions = useActionMutation({
+    mutationFn: logoutAll,
+    success: 'Signed out on all devices',
+    onSuccess: () => navigate('/login', { replace: true }),
+  });
+  const passwordType = showPasswords ? 'text' : 'password';
+
   return (
-    <div className="grid gap-4 *:min-w-0 xl:grid-cols-2">
-      <SectionCard title="Your account" description="How colleagues and administrators see you.">
-        <Form {...account}>
-          <form onSubmit={account.handleSubmit((v) => saveAccount.mutate(v))} noValidate className="space-y-4">
-            <div className="flex items-center gap-3 rounded-xl bg-mist-50 p-3 text-sm ring-1 ring-mist-200">
-              <UserRound className="size-5 text-brand-600" />
-              <div className="min-w-0"><p className="truncate font-medium text-ink">{user.email}</p><p className="text-xs text-ink-subtle">{ROLE_LABEL[user.role]}{user.organization ? ` · ${user.organization.name}` : ''}</p></div>
-            </div>
-            <TextField control={account.control} name="fullName" label="Full name" autoComplete="name" />
-            <TextField control={account.control} name="phone" label="Phone" optional autoComplete="tel" />
-            <p className="text-xs text-ink-subtle">Your email address and role can only be changed by an administrator.</p>
-            <div className="flex justify-end"><Button type="submit" disabled={saveAccount.isPending || !account.formState.isDirty}>{saveAccount.isPending && <Loader2 className="animate-spin" />} Save details</Button></div>
-          </form>
-        </Form>
-      </SectionCard>
-      <SectionCard title="Change password" description="Other devices are signed out when you change it.">
-        <Form {...pw}>
-          <form onSubmit={pw.handleSubmit((v) => changePassword.mutate(v))} noValidate className="space-y-4">
-            <TextField control={pw.control} name="currentPassword" label="Current password" type="password" autoComplete="current-password" />
-            <TextField control={pw.control} name="newPassword" label="New password" type="password" autoComplete="new-password" description="At least 8 characters, with a letter and a number." />
-            <TextField control={pw.control} name="confirm" label="Confirm new password" type="password" autoComplete="new-password" />
-            <div className="flex justify-end"><Button type="submit" disabled={changePassword.isPending}>{changePassword.isPending ? <Loader2 className="animate-spin" /> : <KeyRound />} Change password</Button></div>
-          </form>
-        </Form>
-      </SectionCard>
+    <div className="@container">
+      <div className="grid items-start gap-4 *:min-w-0 @min-[44rem]:grid-cols-2">
+        <div className="space-y-4">
+          <SectionCard title={<span className="flex items-center gap-2"><UserRound aria-hidden="true" className="size-4 text-brand-600" /> Account details</span>}
+            className="border-brand-200 [&>header]:bg-brand-50/80" bodyClassName="space-y-4">
+            <dl className="grid gap-2.5 rounded-xl bg-mist-100/70 px-3.5 py-3 text-sm">
+              <div><dt className="text-xs text-ink-muted">Sign-in email</dt><dd className="wrap-anywhere font-semibold text-ink">{user.email}</dd></div>
+              <div>
+                <dt className="text-xs text-ink-muted">Workspace</dt>
+                <dd className="wrap-anywhere text-ink">{ROLE_LABEL[user.role]}{user.organization && <> · {user.organization.name}</>}</dd>
+              </div>
+            </dl>
+            <Form {...account}>
+              <form onSubmit={account.handleSubmit((v) => saveAccount.mutate(v))} noValidate className="space-y-4">
+                <TextField control={account.control} name="fullName" label="Full name" autoComplete="name" />
+                <TextField control={account.control} name="phone" label="Phone" type="tel" optional autoComplete="tel" />
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-mist-200 pt-3">
+                  <span role="status" className="text-xs text-ink-muted">{account.formState.isDirty ? 'Unsaved changes' : ''}</span>
+                  <Button type="submit" disabled={saveAccount.isPending || !account.formState.isDirty}>{saveAccount.isPending && <Loader2 className="motion-safe:animate-spin" />} Save details</Button>
+                </div>
+              </form>
+            </Form>
+          </SectionCard>
+
+          <SectionCard title={<span className="flex items-center gap-2"><MonitorSmartphone aria-hidden="true" className="size-4 text-brand-600" /> Sign-in sessions</span>}
+            className="border-brand-200 [&>header]:bg-brand-50/80">
+            <p className="text-sm text-ink-muted">End all active sessions, including the one in this browser.</p>
+            <Button variant="destructive-outline" size="sm" className="mt-3" onClick={() => setConfirmSignOut(true)}>Sign out of all devices</Button>
+          </SectionCard>
+        </div>
+
+        <SectionCard title={<span className="flex items-center gap-2"><KeyRound aria-hidden="true" className="size-4 text-brand-600" /> Change password</span>}
+          description="Changing your password signs out your other devices." className="border-brand-200 [&>header]:bg-brand-50/80">
+          <Form {...pw}>
+            <form onSubmit={pw.handleSubmit((v) => changePassword.mutate(v))} noValidate className="space-y-4">
+              <TextField control={pw.control} name="currentPassword" label="Current password" type={passwordType} autoComplete="current-password" />
+              <TextField control={pw.control} name="newPassword" label="New password" type={passwordType} autoComplete="new-password" description="Use at least 8 characters, including a letter and a number." />
+              <TextField control={pw.control} name="confirm" label="Confirm new password" type={passwordType} autoComplete="new-password" />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-mist-200 pt-3">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowPasswords((visible) => !visible)}>
+                  {showPasswords ? <EyeOff /> : <Eye />} {showPasswords ? 'Hide passwords' : 'Show passwords'}
+                </Button>
+                <Button type="submit" disabled={changePassword.isPending || !pw.formState.isDirty}>
+                  {changePassword.isPending && <Loader2 className="motion-safe:animate-spin" />} Update password
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </SectionCard>
+      </div>
+      <ConfirmDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} pending={endSessions.isPending} tone="destructive"
+        title="Sign out of all devices?" description="Every browser where you are signed in, including this one, will need to sign in again."
+        confirmLabel="Sign out everywhere" onConfirm={() => endSessions.mutate()} />
     </div>
   );
 }
@@ -408,16 +464,10 @@ export function MyProfilePage() {
 }
 
 export function AccountSettingsPage() {
-  const user = useCurrentUser();
   return (
-    <>
-      <PageHeader title="Settings" description="Your account and sign-in." />
+    <div className="space-y-4">
+      <SettingsHeader />
       <AccountSettingsSections />
-      {user.role !== 'ADMIN' && (
-        <p className="mt-6 text-sm text-ink-muted">
-          Organisation details are on your <Link className="font-semibold text-brand-700 underline" to={ORG_PATHS[user.role].profile}>organisation profile</Link>.
-        </p>
-      )}
-    </>
+    </div>
   );
 }

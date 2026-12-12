@@ -20,7 +20,7 @@ const SERIES = ['#54258F', '#9A72CC', '#17131D', '#C2A5E2', '#7444B0', '#6F6876'
 const axis = { fontSize: 12, fill: '#6F6876' };
 
 /** Shown instead of an empty chart: no data means no chart, never a placeholder one. */
-export function ChartEmpty({ height = 180, message = 'No data yet' }: { height?: number; message?: string }) {
+export function ChartEmpty({ height = 180, message = 'No data yet' }: { height?: number | '100%'; message?: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg bg-mist-50 text-center" style={{ height }}>
       <BarChart3 className="size-5 text-brand-400" />
@@ -145,7 +145,7 @@ export function StackedBarChart<T extends { name: string }>({ data, series, empt
 }
 
 /** A trend over time: a smooth line with a soft purple fill. */
-export function AreaTrend({ data, height = 210, name = 'Count', emptyMessage }: { data: Datum[]; height?: number; name?: string; emptyMessage?: string }) {
+export function AreaTrend({ data, height = 210, name = 'Count', emptyMessage }: { data: Datum[]; height?: number | '100%'; name?: string; emptyMessage?: string }) {
   const gradient = useId().replace(/:/g, '');
   if (total(data) === 0) return <ChartEmpty height={height} message={emptyMessage} />;
   return (
@@ -197,14 +197,14 @@ export function RingStat({ label, value, caption, color = '#54258F' }: { label: 
   const c = 2 * Math.PI * r;
   return (
     <div className="flex items-center gap-3">
-      <svg viewBox="0 0 76 76" className="size-[72px] shrink-0 -rotate-90" aria-hidden>
+      <svg viewBox="0 0 76 76" className="size-14 shrink-0 -rotate-90" aria-hidden>
         <circle cx="38" cy="38" r={r} fill="none" stroke="#EEEAF3" strokeWidth="8" />
         {value !== null && <circle cx="38" cy="38" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} className="animate-ring transition-[stroke-dashoffset] duration-700" style={{ ['--ring' as string]: c }} />}
       </svg>
       <div className="min-w-0">
         <p className="tabular text-xl leading-6 font-bold text-ink">{value === null ? '—' : `${pct}%`}</p>
-        <p className="text-[13px] font-medium text-ink">{label}</p>
-        {caption && <p className="text-xs text-ink-subtle">{caption}</p>}
+        <p className="text-[13px] leading-snug font-semibold text-ink">{label}</p>
+        {caption && <p className="mt-0.5 text-xs leading-snug text-ink-muted">{caption}</p>}
       </div>
     </div>
   );
