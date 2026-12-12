@@ -47,76 +47,38 @@ export async function adminDashboard() {
   };
 }
 
-/**
- * The CBO overview. Every figure is counted from the CBO's own records at request time; nothing is
- * stored or estimated. Membership figures are included only for staff allowed to see membership.
- */
-export async function cboDashboard(user: OrgUser, now = new Date()) {
-  await flagOverdueRequests(now);
+export async function cboDashboard(user: OrgUser) {
+  await flagOverdueRequests();
   const org = user.organizationId;
-  const own = { supportRequest: { cboId: org } };
-  const ownIntervention = { referral: own };
-  const canSeeMembership = user.permissions.includes('MEMBERSHIP_VIEW');
-  const soon = new Date(now.getTime() + 14 * 86_400_000);
   const [
-    assignedReports, awaitingVerification, readyForRequest, openCases, supportRequests, pendingNgoResponses, acceptedReferrals,
-    activeInterventions, completedOutcomes, unresolved, pendingMembership, byStatus, recentActivity, recentUpdates,
-    outstandingResponses, followUps, overdueResponses, overdueInterventions, declinedReferrals,
+    assignedReports, pendingVerification, verifiedCases, activeRequests, totalReferrals, acceptedReferrals,
+    pendingResponses, unresolved, recentUpdates, byStatus, declinedReferrals, interventionsInProgress, completedCases,
   ] = await Promise.all([
-    prisma.publicReport.count({ where: { assignedCboId: org } }),
-    prisma.publicReport.count({ where: { assignedCboId: org, status: 'ASSIGNED', verifiedAt: null } }),
-    prisma.publicReport.count({ where: { assignedCboId: org, OR: [{ status: 'VERIFIED' }, { status: 'ASSIGNED', verifiedAt: { not: null } }] } }),
+    prisma.publicReport.count({ where: { assignedCboId: org, cboVisibility: 'ACTIVE' } }),
+    prisma.publicReport.count({ where: { assignedCboId: org, cboVisibility: 'ACTIVE', status: 'ASSIGNED' } }),
+    prisma.publicReport.count({ where: { assignedCboId: org, cboVisibility: 'ACTIVE', status: { in: ['VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'] } } }),
     prisma.supportRequest.count({ where: { cboId: org, status: { in: ACTIVE_REQUEST } } }),
-    prisma.supportRequest.count({ where: { cboId: org } }),
-    prisma.referral.count({ where: { ...own, status: { in: AWAITING_RESPONSE } } }),
-    prisma.referral.count({ where: { ...own, status: 'ACCEPTED' } }),
-    prisma.intervention.count({ where: { ...ownIntervention, status: { in: ACTIVE_INTERVENTION } } }),
-    prisma.supportRequest.count({ where: { cboId: org, status: { in: ['RESOLVED', 'CLOSED'] } } }),
+    prisma.referral.count({ where: { supportRequest: { cboId: org } } }),
+    prisma.referral.count({ where: { supportRequest: { cboId: org }, status: 'ACCEPTED' } }),
+    prisma.referral.count({ where: { supportRequest: { cboId: org }, status: { in: AWAITING_RESPONSE } } }),
     prisma.supportRequest.findMany({
       where: { cboId: org, status: { in: ['UNRESOLVED', 'ESCALATED'] } },
       select: { id: true, referenceNumber: true, title: true, status: true, unresolvedReason: true, unresolvedAt: true, community: true, district: true },
       orderBy: { unresolvedAt: 'asc' },
     }),
-    canSeeMembership ? prisma.membershipApplication.count({ where: { organizationId: org, status: { in: ['PENDING', 'MORE_INFORMATION_REQUIRED'] } } }) : Promise.resolve(null),
+    prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
     prisma.supportRequest.groupBy({ by: ['status'], where: { cboId: org }, _count: { _all: true } }),
-    // What colleagues in this organisation did recently (actions only, no record contents).
-    prisma.auditLog.findMany({
-      where: { actor: { organizationId: org }, NOT: { action: { startsWith: 'auth.' } } },
-      orderBy: { createdAt: 'desc' }, take: 10,
-      select: { id: true, action: true, entityType: true, entityId: true, createdAt: true, actor: { select: { fullName: true } } },
-    }),
-    prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 8 }),
-    prisma.referral.findMany({
-      where: { ...own, status: { in: AWAITING_RESPONSE } },
-      orderBy: { createdAt: 'asc' }, take: 8,
-      select: { id: true, status: true, createdAt: true, ngo: { select: { name: true } }, supportRequest: { select: { id: true, referenceNumber: true, responseDeadline: true } } },
-    }),
-    prisma.caseOutcome.findMany({
-      where: { supportRequest: { cboId: org }, followUpRequired: true, followUpDate: { not: null, lte: soon } },
-      orderBy: { followUpDate: 'asc' }, take: 8,
-      select: { id: true, followUpDate: true, status: true, supportRequest: { select: { id: true, referenceNumber: true, title: true } } },
-    }),
-    prisma.referral.count({ where: { ...own, status: { in: AWAITING_RESPONSE }, supportRequest: { cboId: org, responseDeadline: { lt: now } } } }),
-    prisma.intervention.findMany({
-      where: { ...ownIntervention, status: { in: ACTIVE_INTERVENTION }, expectedCompletionDate: { lt: now } },
-      orderBy: { expectedCompletionDate: 'asc' }, take: 8,
-      select: { id: true, expectedCompletionDate: true, ngo: { select: { name: true } }, referral: { select: { supportRequest: { select: { referenceNumber: true } } } } },
-    }),
-    prisma.referral.count({ where: { ...own, status: 'DECLINED' } }),
+    prisma.referral.count({ where: { supportRequest: { cboId: org }, status: 'DECLINED' } }),
+    prisma.intervention.count({ where: { referral: { supportRequest: { cboId: org } }, status: { in: ACTIVE_INTERVENTION } } }),
+    prisma.supportRequest.count({ where: { cboId: org, status: { in: ['RESOLVED', 'CLOSED'] } } }),
   ]);
-  const overdueFollowUps = followUps.filter((f) => f.followUpDate && f.followUpDate < now).length;
   return {
     stats: {
-      assignedReports, awaitingVerification, readyForRequest, openCases, supportRequests, pendingNgoResponses, acceptedReferrals, declinedReferrals,
-      activeInterventions, completedOutcomes, unresolvedEscalations: unresolved.length, pendingMembership,
-      overdueActions: overdueResponses + overdueInterventions.length + overdueFollowUps,
+      assignedReports, pendingVerification, verifiedCases, activeRequests, totalReferrals, acceptedReferrals, declinedReferrals,
+      pendingResponses, interventionsInProgress, completedCases, unresolvedRequests: unresolved.length,
     },
     unresolved,
-    recentActivity,
     recentUpdates,
-    outstandingResponses,
-    pendingFollowUps: followUps,
-    overdue: { responses: overdueResponses, interventions: overdueInterventions, followUps: overdueFollowUps },
     requestsByStatus: toCounts(byStatus.map((r) => ({ key: r.status, count: r._count._all }))),
   };
 }

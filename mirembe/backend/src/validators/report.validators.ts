@@ -31,6 +31,18 @@ export const reportListQuery = listQuery(['createdAt', 'updatedAt', 'status', 'c
   ready: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
 });
 
+export const cboReportListQuery = reportListQuery.extend({
+  visibility: z.enum(['ACTIVE', 'ARCHIVED']).default('ACTIVE'),
+});
+
+export const editAssignedReportBody = submitReportBody.pick({
+  category: true, district: true, community: true, description: true, peopleAffected: true,
+});
+
+export const cboReportVisibilityBody = z.object({
+  visibility: z.enum(['ACTIVE', 'ARCHIVED', 'REMOVED']),
+});
+
 export const reviewReportBody = z.discriminatedUnion('action', [
   z.object({ action: z.literal('START_REVIEW'), notes: optionalText(2000) }),
   z.object({ action: z.literal('REJECT'), reason: z.string().trim().min(5, 'Give a reason for rejecting this report').max(1000), notes: optionalText(2000) }),
