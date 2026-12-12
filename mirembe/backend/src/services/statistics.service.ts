@@ -35,7 +35,7 @@ export const isOutdated = (dataYear: number, now = new Date()) => now.getFullYea
  * Two statistics describe the same thing when these match. Only one of them may be active
  * (pending or verified) at a time, so the same figure is never shown twice from two publications.
  */
-const sameMeasure = (s: Pick<SocialStatistic, 'indicatorCode' | 'geographicArea' | 'breakdownDimension' | 'breakdownValue' | 'dataPeriod'>) => ({
+export const sameMeasure = (s: Pick<SocialStatistic, 'indicatorCode' | 'geographicArea' | 'breakdownDimension' | 'breakdownValue' | 'dataPeriod'>) => ({
   indicatorCode: s.indicatorCode,
   geographicArea: { equals: s.geographicArea, mode: 'insensitive' as const },
   breakdownDimension: s.breakdownDimension,
