@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { InterventionStatus, ReferralStatus, SupportRequestStatus, Urgency } from '@prisma/client';
+import { category, csv, district, optionalText } from './common.js';
+import { listQuery } from '../utils/pagination.js';
+
+const ngoIds = z
+  .array(z.uuid('Invalid NGO id'))
+  .min(1, 'Select at least one NGO')
+  .max(20, 'Select at most 20 NGOs at once');
+
+export const createSupportRequestBody = z.object({
+  reportId: z.uuid('Choose a verified report'),
+  title: z.string().trim().min(5, 'Give the request a short title').max(150),
+  description: z.string().trim().min(20, 'Describe the need in at least 20 characters').max(4000),
+  urgency: z.enum(Urgency),
+  requiredServices: z.array(z.string().trim().min(2).max(80)).min(1, 'List at least one required service').max(20),
+  // Default to the values on the verified report when omitted.
+  category: category.optional(),
+  district: district.optional(),
+  community: z.string().trim().min(2).max(120).optional(),
+  peopleAffected: z.coerce.number().int().min(1).max(100000).optional(),
+  responseWindowHours: z.coerce.number().int().min(1).max(720).optional(),
+});
+
+export const supportRequestListQuery = listQuery(['createdAt', 'updatedAt', 'urgency', 'status'], 'createdAt').extend({
+  status: z
+    .union([z.enum(SupportRequestStatus), csv.pipe(z.array(z.enum(SupportRequestStatus)))])
+    .transform((v) => (Array.isArray(v) ? v : [v]))
+    .optional(),
+  category: category.optional(),
+  urgency: z.enum(Urgency).optional(),
+  search: z.string().trim().max(100).optional(),
+  // Requests that were escalated at any point, including ones help was later found for.
+  escalated: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
+});
+
+export const dispatchReferralsBody = z.object({ ngoIds });
+
+export const outcomeBody = z.object({
+  needAddressed: z.boolean(),
+  summary: z.string().trim().min(10, 'Summarise the outcome in at least 10 characters').max(4000),
+});
+
+export const informationReplyBody = z.object({
+  message: z.string().trim().min(5, 'Write a reply').max(4000),
+});
+
+export const escalateBody = z.object({
+  notes: z.string().trim().min(10, 'Explain the escalation in at least 10 characters').max(4000),
+  ngoIds: ngoIds.optional(),
+});
+
+export const eligibleNgoQuery = z.object({
+  supportRequestId: z.uuid().optional(),
+  category: category.optional(),
+  district: z.string().trim().max(80).optional(),
+  service: z.string().trim().max(80).optional(),
+  availableOnly: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+});
+
+export const ngoDirectoryQuery = listQuery(['name', 'availableCapacity', 'createdAt'], 'name').extend({
+  category: category.optional(),
+  district: z.string().trim().max(80).optional(),
+  search: z.string().trim().max(100).optional(),
+  availableOnly: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
+});
+
+// ---- NGO side ----
+
+export const referralListQuery = listQuery(['createdAt', 'updatedAt', 'status'], 'createdAt').extend({
+  status: z
+    .union([z.enum(ReferralStatus), csv.pipe(z.array(z.enum(ReferralStatus)))])
+    .transform((v) => (Array.isArray(v) ? v : [v]))
+    .optional(),
+});
+
+export const acceptReferralBody = z.object({ note: optionalText(2000) });
+export const declineReferralBody = z.object({ reason: z.string().trim().min(5, 'Give a reason for declining').max(2000) });
+export const requestInformationBody = z.object({ message: z.string().trim().min(10, 'Say what information you need').max(2000) });
+
+const progress = z.coerce.number().int().min(0).max(100);
+
+export const createInterventionBody = z.object({
+  assistanceProvided: z.string().trim().min(3, 'Describe the assistance').max(500),
+  description: optionalText(4000),
+  status: z.enum(InterventionStatus).default('NOT_STARTED'),
+  progress: progress.default(0),
+  startDate: z.coerce.date().optional(),
+});
+
+export const updateInterventionBody = z.object({
+  note: z.string().trim().min(3, 'Write a short progress note').max(4000),
+  status: z.enum(InterventionStatus).optional(),
+  progress: progress.optional(),
+  assistanceProvided: z.string().trim().min(3).max(500).optional(),
+  description: optionalText(4000),
+  startDate: z.coerce.date().optional(),
+  completionDate: z.coerce.date().optional(),
+  outcome: optionalText(4000),
+});
+
+export const interventionListQuery = listQuery(['createdAt', 'updatedAt', 'status', 'progress'], 'updatedAt').extend({
+  status: z
+    .union([z.enum(InterventionStatus), csv.pipe(z.array(z.enum(InterventionStatus)))])
+    .transform((v) => (Array.isArray(v) ? v : [v]))
+    .optional(),
+});

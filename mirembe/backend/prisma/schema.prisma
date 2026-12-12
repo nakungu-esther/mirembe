@@ -1,0 +1,490 @@
+// Mirembe data model.
+// Flow: PublicReport -> (admin review) -> assigned CBO -> CaseVerification
+//       -> SupportRequest -> one Referral per NGO -> Intervention per accepted referral.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  ADMIN
+  CBO
+  NGO
+  REHABILITATION_CENTRE
+}
+
+enum OrganizationType {
+  CBO
+  NGO
+  REHABILITATION_CENTRE
+}
+
+enum OrganizationVerificationStatus {
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  EXPIRED
+  UNAVAILABLE
+}
+
+enum SupportCategory {
+  EDUCATION
+  FOOD
+  HEALTH
+  SHELTER
+  PROTECTION
+  LIVELIHOOD
+  WATER_SANITATION
+  DISABILITY
+  COMMUNITY_DEVELOPMENT
+  OTHER
+  WOMEN_FAMILY
+  REHABILITATION
+  COUNSELLING
+  EMERGENCY
+}
+
+/**
+ * How much of a service or organisation's capacity is open to new people.
+ */
+enum ServiceAvailability {
+  AVAILABLE
+  LIMITED
+  WAITLIST
+  UNAVAILABLE
+}
+
+/**
+ * EXACT: the public map shows the registered point. APPROXIMATE: only a stored, offset point (a general area).
+ */
+enum LocationVisibility {
+  EXACT
+  APPROXIMATE
+}
+
+enum ReportStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ASSIGNED
+  REJECTED
+  VERIFIED
+  CONVERTED_TO_SUPPORT_REQUEST
+}
+
+enum CaseVerificationStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  NOT_VERIFIED
+  MORE_INFORMATION_REQUIRED
+}
+
+enum Urgency {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum SupportRequestStatus {
+  DRAFT
+  OPEN
+  DISPATCHED
+  PARTIALLY_ACCEPTED
+  ACCEPTED
+  IN_PROGRESS
+  UNRESOLVED
+  ESCALATED
+  RESOLVED
+  CLOSED
+}
+
+enum UnresolvedReason {
+  ALL_DECLINED
+  NO_RESPONSE
+  INTERVENTIONS_UNSUCCESSFUL
+}
+
+enum ReferralStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  MORE_INFORMATION_REQUIRED
+  CANCELLED
+}
+
+enum InterventionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  PARTIALLY_COMPLETED
+  COMPLETED
+  UNSUCCESSFUL
+}
+
+// ---------- People and organisations ----------
+
+model User {
+  id             String        @id @default(uuid())
+  email          String        @unique
+  passwordHash   String
+  fullName       String
+  phone          String?
+  role           Role
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  isActive       Boolean       @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  refreshTokens         RefreshToken[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  reviewedReports       PublicReport[]         @relation("ReportReviewer")
+  assignedReports       PublicReport[]         @relation("ReportAssigner")
+  caseVerifications     CaseVerification[]
+  createdRequests       SupportRequest[]       @relation("RequestCreator")
+  escalatedRequests     SupportRequest[]       @relation("RequestEscalator")
+  dispatchedReferrals   Referral[]             @relation("ReferralDispatcher")
+  respondedReferrals    Referral[]             @relation("ReferralResponder")
+  interventionUpdates   InterventionUpdate[]
+  verifiedOrganizations Organization[]         @relation("OrganizationVerifier")
+  submittedDocuments    VerificationDocument[]
+
+  @@index([organizationId])
+  @@index([role])
+}
+
+// Refresh tokens are stored hashed. Each login starts a new family; every refresh
+// rotates the token within that family. Presenting a revoked token revokes the family.
+model RefreshToken {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  familyId   String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Organization {
+  id                     String                         @id @default(uuid())
+  name                   String                         @unique
+  type                   OrganizationType
+  registrationNumber     String?                        @unique
+  description            String?
+  email                  String
+  phone                  String?
+  address                String?
+  district               String
+  districtsServed        String[]
+  eligibilityCriteria    String?
+  // Number of additional cases the organisation can currently take on (NGOs).
+  availableCapacity      Int                            @default(0)
+  website                String?
+  communitiesServed      String?
+  operatingHours         String?
+  availability           ServiceAvailability            @default(AVAILABLE)
+  acceptsPublicEnquiries Boolean                        @default(true)
+  requiresReferral       Boolean                        @default(false)
+  howToRequestSupport    String?
+  // Type-specific registration numbers, permits and licences as submitted (kind = organisation type).
+  registrationDetails    Json?
+  // Registered location (private) and the point the public map may show.
+  latitude               Float?
+  longitude              Float?
+  locationVisibility     LocationVisibility             @default(EXACT)
+  publicLatitude         Float?
+  publicLongitude        Float?
+  // When the permit or licence the verification relied on expires; past this date the status becomes EXPIRED.
+  verificationExpiresAt  DateTime?
+  // How verification was carried out, e.g. DOCUMENT_REVIEW (an administrator checked the submitted documents).
+  verificationMethod     String?
+  verificationStatus     OrganizationVerificationStatus @default(PENDING)
+  // Person the platform contacts about the organisation (may differ from the account holder).
+  contactPerson          String?
+  verificationNote       String?
+  // Set when an administrator rejects the organisation; cleared when it resubmits.
+  rejectionReason        String?
+  reviewStartedAt        DateTime?
+  verifiedAt             DateTime?
+  verifiedById           String?
+  verifiedBy             User?                          @relation("OrganizationVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  createdAt              DateTime                       @default(now())
+  updatedAt              DateTime                       @updatedAt
+
+  users                 User[]
+  verificationDocuments VerificationDocument[]
+  services              Service[]
+  assignedReports       PublicReport[]
+  caseVerifications     CaseVerification[]
+  supportRequests       SupportRequest[]
+  referrals             Referral[]
+  interventions         Intervention[]
+
+  @@index([type, verificationStatus])
+  @@index([district])
+}
+
+model Service {
+  id                      String              @id @default(uuid())
+  organizationId          String
+  organization            Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                    String
+  category                SupportCategory
+  description             String?
+  eligibility             String?
+  assistanceType          String?
+  districtsServed         String[]
+  targetBeneficiaries     String[]
+  availability            ServiceAvailability @default(AVAILABLE)
+  availableCapacity       Int?
+  referralRequirements    String?
+  applicationInstructions String?
+  isActive                Boolean             @default(true)
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([category, isActive])
+}
+
+// ---------- Case flow ----------
+
+model PublicReport {
+  id              String          @id @default(uuid())
+  referenceNumber String          @unique
+  category        SupportCategory
+  district        String
+  community       String
+  description     String
+  peopleAffected  Int
+  reporterName    String?
+  reporterContact String?
+  status          ReportStatus    @default(SUBMITTED)
+  reviewNotes     String?
+  rejectionReason String?
+  reviewedById    String?
+  reviewedBy      User?           @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt      DateTime?
+  assignedCboId   String?
+  assignedCbo     Organization?   @relation(fields: [assignedCboId], references: [id], onDelete: SetNull)
+  assignedById    String?
+  assignedBy      User?           @relation("ReportAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  assignedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  verifications  CaseVerification[]
+  supportRequest SupportRequest?
+
+  @@index([status, createdAt])
+  @@index([assignedCboId, status])
+  @@index([category])
+  @@index([district])
+}
+
+// Verification is kept as history: a CBO may first ask for more information, then verify.
+model CaseVerification {
+  id               String                 @id @default(uuid())
+  reportId         String
+  report           PublicReport           @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  organizationId   String
+  organization     Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  verifiedById     String
+  verifiedBy       User                   @relation(fields: [verifiedById], references: [id], onDelete: Restrict)
+  status           CaseVerificationStatus
+  findings         String
+  verificationDate DateTime
+  followUpNotes    String?
+  createdAt        DateTime               @default(now())
+
+  @@index([reportId, createdAt])
+  @@index([organizationId])
+}
+
+model SupportRequest {
+  id                  String               @id @default(uuid())
+  referenceNumber     String               @unique
+  reportId            String               @unique
+  report              PublicReport         @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  cboId               String
+  cbo                 Organization         @relation(fields: [cboId], references: [id], onDelete: Restrict)
+  createdById         String
+  createdBy           User                 @relation("RequestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  title               String
+  category            SupportCategory
+  description         String
+  district            String
+  community           String
+  peopleAffected      Int
+  urgency             Urgency
+  requiredServices    String[]
+  status              SupportRequestStatus @default(OPEN)
+  // How long NGOs have to respond after dispatch before the request is flagged.
+  responseWindowHours Int                  @default(72)
+  responseDeadline    DateTime?
+  dispatchedAt        DateTime?
+  unresolvedReason    UnresolvedReason?
+  unresolvedAt        DateTime?
+  escalatedAt         DateTime?
+  escalatedById       String?
+  escalatedBy         User?                @relation("RequestEscalator", fields: [escalatedById], references: [id], onDelete: SetNull)
+  escalationNotes     String?
+  outcomeSummary      String?
+  outcomeConfirmedAt  DateTime?
+  resolvedAt          DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  referrals Referral[]
+
+  @@index([cboId, status])
+  @@index([status, responseDeadline])
+}
+
+model Referral {
+  id                 String         @id @default(uuid())
+  supportRequestId   String
+  supportRequest     SupportRequest @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  ngoId              String
+  ngo                Organization   @relation(fields: [ngoId], references: [id], onDelete: Restrict)
+  status             ReferralStatus @default(PENDING)
+  declineReason      String?
+  informationRequest String?
+  informationReply   String?
+  responseNote       String?
+  respondedAt        DateTime?
+  respondedById      String?
+  respondedBy        User?          @relation("ReferralResponder", fields: [respondedById], references: [id], onDelete: SetNull)
+  dispatchedById     String
+  dispatchedBy       User           @relation("ReferralDispatcher", fields: [dispatchedById], references: [id], onDelete: Restrict)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  intervention Intervention?
+
+  // One referral per NGO per support request: the duplicate-referral guard.
+  @@unique([supportRequestId, ngoId])
+  @@index([ngoId, status])
+}
+
+model Intervention {
+  id                 String             @id @default(uuid())
+  referralId         String             @unique
+  referral           Referral           @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  ngoId              String
+  ngo                Organization       @relation(fields: [ngoId], references: [id], onDelete: Restrict)
+  assistanceProvided String
+  description        String?
+  status             InterventionStatus @default(NOT_STARTED)
+  progress           Int                @default(0)
+  startDate          DateTime?
+  completionDate     DateTime?
+  outcome            String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  updates InterventionUpdate[]
+
+  @@index([ngoId, status])
+}
+
+model InterventionUpdate {
+  id             String             @id @default(uuid())
+  interventionId String
+  intervention   Intervention       @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+  authorId       String
+  author         User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  status         InterventionStatus
+  progress       Int
+  note           String
+  createdAt      DateTime           @default(now())
+
+  @@index([interventionId, createdAt])
+}
+
+// ---------- Platform ----------
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+// Per-year counters for human-readable reference numbers (MIR-2026-00001, REQ-2026-00001).
+model ReferenceCounter {
+  scope String @id // e.g. "MIR-2026"
+  value Int    @default(0)
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+enum VerificationDocumentType {
+  REGISTRATION_CERTIFICATE
+  OPERATING_PERMIT
+  CONSTITUTION
+  TAX_CLEARANCE
+  REFERENCE_LETTER
+  OTHER
+}
+
+/**
+ * Evidence an organisation submits for verification. The MVP stores a reference to the document
+ * (its number, or a link to where the organisation keeps it securely), not the file itself.
+ */
+model VerificationDocument {
+  id             String                   @id @default(uuid())
+  organizationId String
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type           VerificationDocumentType
+  title          String
+  reference      String
+  note           String?
+  submittedById  String?
+  submittedBy    User?                    @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime                 @default(now())
+
+  @@index([organizationId])
+}

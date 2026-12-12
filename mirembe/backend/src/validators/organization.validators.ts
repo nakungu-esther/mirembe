@@ -1,0 +1,236 @@
+import { z } from 'zod';
+import { LocationVisibility, OrganizationType, OrganizationVerificationStatus, Role, ServiceAvailability, VerificationDocumentType } from '@prisma/client';
+import { category, district, optionalText } from './common.js';
+import { listQuery } from '../utils/pagination.js';
+
+export const password = z
+  .string()
+  .min(8, 'Use at least 8 characters')
+  .max(128)
+  .regex(/[A-Za-z]/, 'Include at least one letter')
+  .regex(/\d/, 'Include at least one number');
+
+const email = z.email('Enter a valid email address').trim().toLowerCase().max(160);
+
+const profileFields = {
+  description: optionalText(2000),
+  contactPerson: optionalText(120),
+  email,
+  phone: optionalText(40),
+  address: optionalText(300),
+  district,
+  districtsServed: z.array(district).max(150).default([]),
+  eligibilityCriteria: optionalText(2000),
+  availableCapacity: z.coerce.number().int().min(0).max(100000).default(0),
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD');
+const notExpired = (msg: string) => isoDate.refine((d) => d >= today(), msg);
+const regNo = (msg: string) => z.string().trim().min(2, msg).max(80);
+
+/** Registration numbers, permits and licences. Each organisation type has its own requirements. */
+export const registrationDetails = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('NGO'),
+    ursbNumber: optionalText(80),
+    ngoBureauNumber: regNo('Enter the NGO Bureau registration number'),
+    certificateNumber: optionalText(80),
+    permitNumber: regNo('Enter the permit of operation number'),
+    permitExpiry: notExpired('This permit has expired'),
+  }),
+  z.object({
+    kind: z.literal('CBO'),
+    cboRegistrationNumber: regNo('Enter the CBO registration number'),
+    registrationDistrict: district,
+    certificateNumber: optionalText(80),
+    permitNumber: optionalText(80),
+  }),
+  // Rehabilitation centres are licensed facilities: no NGO Bureau number is required.
+  z.object({
+    kind: z.literal('REHABILITATION_CENTRE'),
+    legalRegistrationNumber: regNo('Enter the legal registration number'),
+    licenceType: z.string().trim().min(3, 'Name the operating licence or facility approval').max(160),
+    licensingAuthority: z.string().trim().min(2, 'Name the licensing authority').max(160),
+    licenceNumber: regNo('Enter the licence number'),
+    licenceExpiry: notExpired('This licence has expired').optional(),
+  }),
+]);
+
+/** Fields every service has, at registration and when managed later. */
+const serviceFields = {
+  name: z.string().trim().min(2, 'Service name is required').max(120),
+  category,
+  description: optionalText(2000),
+  eligibility: optionalText(1000),
+  assistanceType: optionalText(120),
+  districtsServed: z.array(district).max(150).optional(),
+  targetBeneficiaries: z.array(z.string().trim().min(2).max(60)).max(20).optional(),
+  availability: z.enum(ServiceAvailability).optional(),
+  availableCapacity: z.coerce.number().int().min(0).max(100000).nullable().optional(),
+  referralRequirements: optionalText(600),
+  applicationInstructions: optionalText(600),
+};
+
+/** Uganda, with a little margin. */
+export const latitude = z.number().min(-1.6, 'Latitude must be in Uganda').max(4.4, 'Latitude must be in Uganda');
+export const longitude = z.number().min(29.4, 'Longitude must be in Uganda').max(35.1, 'Longitude must be in Uganda');
+
+export const registerOrganizationBody = z.object({
+  organization: z
+    .object({
+      name: z.string().trim().min(3, 'Organisation name is required').max(160),
+      type: z.enum(OrganizationType),
+      registrationNumber: optionalText(80),
+      ...profileFields,
+      website: optionalText(200),
+      location: z.object({ latitude, longitude, visibility: z.enum(LocationVisibility) }).optional(),
+      registration: registrationDetails.optional(),
+      services: z
+        .array(z.object({ ...serviceFields, description: z.string().trim().min(10, 'Describe the service').max(2000) }))
+        .max(60, 'Register at most 60 services; add more after verification')
+        .optional(),
+      delivery: z
+        .object({
+          districtsServed: z.array(district).max(150),
+          communitiesServed: optionalText(500),
+          operatingHours: z.string().trim().min(2, 'Enter your operating hours').max(200),
+          availability: z.enum(ServiceAvailability),
+          availableCapacity: z.coerce.number().int().min(0).max(100000).optional(),
+          acceptsPublicEnquiries: z.boolean(),
+          requiresReferral: z.boolean(),
+        })
+        .optional(),
+    })
+    // The registration details must be for the type being registered.
+    .refine((o) => !o.registration || o.registration.kind === o.type, { message: 'Registration details do not match the organisation type', path: ['registration', 'kind'] })
+    // Service names are unique within an organisation.
+    .refine((o) => new Set((o.services ?? []).map((s) => s.name.toLowerCase())).size === (o.services ?? []).length, {
+      message: 'Two services have the same name', path: ['services'],
+    }),
+  contact: z.object({
+    fullName: z.string().trim().min(2, 'Your name is required').max(120),
+    email,
+    phone: optionalText(40),
+    password,
+  }),
+});
+
+export const updateOrganizationBody = z
+  .object({
+    description: profileFields.description,
+    contactPerson: profileFields.contactPerson,
+    website: optionalText(200),
+    communitiesServed: optionalText(500),
+    operatingHours: optionalText(200),
+    availability: z.enum(ServiceAvailability).optional(),
+    acceptsPublicEnquiries: z.boolean().optional(),
+    requiresReferral: z.boolean().optional(),
+    howToRequestSupport: optionalText(1000),
+    latitude: latitude.optional(),
+    longitude: longitude.optional(),
+    locationVisibility: z.enum(LocationVisibility).optional(),
+    email: email.optional(),
+    phone: profileFields.phone,
+    address: profileFields.address,
+    district: district.optional(),
+    districtsServed: z.array(district).max(150).optional(),
+    eligibilityCriteria: profileFields.eligibilityCriteria,
+    availableCapacity: z.coerce.number().int().min(0).max(100000).optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to update')
+  .refine((v) => (v.latitude === undefined) === (v.longitude === undefined), { message: 'Give both latitude and longitude', path: ['longitude'] });
+
+export const organizationListQuery = listQuery(['name', 'createdAt', 'district', 'availableCapacity'], 'name').extend({
+  type: z.enum(OrganizationType).optional(),
+  status: z.enum(OrganizationVerificationStatus).optional(),
+  district: z.string().trim().max(80).optional(),
+  category: category.optional(),
+  search: z.string().trim().max(100).optional(),
+});
+
+/** UNDER_REVIEW: the administrator has started checking. REJECTED needs a reason the organisation will see. */
+export const verifyOrganizationBody = z
+  .object({
+    // EXPIRED is set by the system when a permit or licence lapses, never by hand.
+    status: z.enum(['UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'UNAVAILABLE']),
+    expiresAt: isoDate.optional(),
+    note: optionalText(1000),
+  })
+  .refine((v) => v.status !== 'REJECTED' || (v.note && v.note.length >= 5), { message: 'Give a reason for rejecting', path: ['note'] })
+  .refine((v) => v.status !== 'UNAVAILABLE' || (v.note && v.note.length >= 5), { message: 'Explain why verification could not be completed', path: ['note'] });
+
+export const verificationDocumentBody = z.object({
+  type: z.enum(VerificationDocumentType),
+  title: z.string().trim().min(3, 'Name the document').max(120),
+  reference: z.string().trim().min(3, 'Give the document number or a secure link').max(300),
+  note: optionalText(500),
+});
+
+// ---- Services offered ----
+
+export const createServiceBody = z.object({ ...serviceFields, isActive: z.boolean().default(true) });
+
+export const updateServiceBody = z
+  .object({
+    ...serviceFields,
+    name: serviceFields.name.optional(),
+    category: category.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to update');
+
+export const serviceListQuery = z.object({
+  organizationId: z.uuid().optional(),
+  category: category.optional(),
+  includeInactive: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
+});
+
+// ---- Users and settings (admin) ----
+
+export const loginBody = z.object({
+  email: z.email('Enter a valid email address').trim().toLowerCase(),
+  password: z.string().min(1, 'Enter your password').max(128),
+});
+
+export const createUserBody = z
+  .object({
+    email,
+    fullName: z.string().trim().min(2).max(120),
+    password,
+    role: z.enum(Role),
+    organizationId: z.uuid().optional(),
+  })
+  .refine((v) => (v.role === 'ADMIN') === !v.organizationId, {
+    message: 'CBO and NGO users need an organisation; administrators must not have one',
+    path: ['organizationId'],
+  });
+
+export const updateUserBody = z
+  .object({ fullName: z.string().trim().min(2).max(120).optional(), isActive: z.boolean().optional() })
+  .refine((v) => v.fullName !== undefined || v.isActive !== undefined, 'Nothing to update');
+
+export const userListQuery = listQuery(['createdAt', 'fullName', 'email', 'lastLoginAt'], 'createdAt').extend({
+  role: z.enum(Role).optional(),
+  organizationId: z.uuid().optional(),
+  search: z.string().trim().max(100).optional(),
+  isActive: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
+});
+
+export const settingsBody = z.object({
+  responseWindowHours: z.coerce.number().int().min(1).max(720),
+});
+
+// ---- Account settings (the signed-in user) ----
+
+export const updateProfileBody = z
+  .object({
+    fullName: z.string().trim().min(2, 'Enter your full name').max(120).optional(),
+    phone: z.string().trim().max(40).optional().transform((v) => (v === undefined ? undefined : v === '' ? null : v)),
+  })
+  .refine((v) => v.fullName !== undefined || v.phone !== undefined, 'Nothing to update');
+
+export const changePasswordBody = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password').max(128),
+  newPassword: password,
+});

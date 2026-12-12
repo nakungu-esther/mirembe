@@ -1,0 +1,488 @@
+// Pages for organisations that receive referrals and deliver support: NGOs (/ngo) and
+// rehabilitation centres (/rehabilitation). The two share these components; paths, wording and the
+// API prefix come from useProvider(), and the server scopes every call to the caller's organisation.
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  Activity, ArrowRight, CheckCircle2, ClipboardCheck, Clock, Gauge, Inbox, Loader2, Mail, MapPin, MessageCircleQuestion, Phone, Plus,
+  Stethoscope, TrendingUp, Users, XCircle,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Progress } from '@/components/ui/progress';
+import { Form } from '@/components/ui/form';
+import { PageHeader } from '@/components/common/PageHeader';
+import { ErrorState } from '@/components/common/ErrorState';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PageSkeleton, StatGridSkeleton } from '@/components/common/LoadingState';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { CategoryTag } from '@/components/common/CategoryTag';
+import { DetailList } from '@/components/common/DetailList';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { StatCard } from '@/components/dashboard/StatCard';
+import { SectionCard } from '@/components/dashboard/SectionCard';
+import { DataTable } from '@/components/tables/DataTable';
+import { SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
+import { Deadline, Note, RefLink } from '@/components/requests/RequestParts';
+import { INTERVENTION_STATUS, REFERRAL_STATUS, URGENCY } from '@/constants/status';
+import { useCurrentUser } from '@/hooks/useAuth';
+import { useActionMutation } from '@/hooks/useActionMutation';
+import { useListState } from '@/hooks/useListState';
+import { useProvider, type Provider } from '@/hooks/useProvider';
+import { ApiError } from '@/services/api';
+import type { Intervention, InterventionStatus, NgoInterventionListItem, NgoReferral, ReferralStatus } from '@/types/api';
+import { formatDate, formatDateTime, formatRelative, pluralize } from '@/utils/format';
+import { cn } from '@/lib/utils';
+
+const ACTIVE: InterventionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED'];
+const CLOSED: InterventionStatus[] = ['COMPLETED', 'UNSUCCESSFUL'];
+
+// ---------------------------------------------------------------- Dashboard
+export function ProviderDashboardPage() {
+  const user = useCurrentUser();
+  const p = useProvider();
+  const { paths, terms } = p;
+  const q = useQuery({ queryKey: p.keys.dashboard, queryFn: p.api.dashboard });
+  const rehab = p.role === 'REHABILITATION_CENTRE';
+  return (
+    <>
+      <PageHeader eyebrow={user.organization?.name} title="Dashboard"
+        description={rehab ? 'Referrals waiting for your assessment and the recovery programmes you are running.' : 'Referrals waiting for your answer and the support you are delivering.'}
+        actions={<Button asChild><Link to={paths.incoming}><Inbox /> {rehab ? 'Referrals' : 'Incoming referrals'}</Link></Button>} />
+      {q.isLoading ? <StatGridSkeleton count={8} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : q.data && (() => {
+        const s = q.data.stats;
+        return (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              <StatCard label="Waiting for your answer" value={s.pendingResponses} icon={Clock} tone="ember" to={paths.incoming} hint={`${s.incomingReferrals} received in total`} />
+              <StatCard label={rehab ? 'In assessment' : 'Information requested'} value={s.moreInformationRequired} icon={rehab ? Stethoscope : MessageCircleQuestion} tone="neutral" to={paths.information} />
+              <StatCard label="Accepted referrals" value={s.acceptedReferrals} icon={CheckCircle2} to={paths.accepted} />
+              <StatCard label="Declined referrals" value={s.declinedReferrals} icon={XCircle} tone="neutral" to={paths.declined} />
+              <StatCard label={`Active ${terms.interventions}`} value={s.activeInterventions} icon={Activity} to={paths.active} />
+              <StatCard label={`Completed ${terms.interventions}`} value={s.completedInterventions} icon={ClipboardCheck} to={paths.completed} />
+              <StatCard label="Available capacity" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'forest'} to={paths.capacity}
+                hint={s.availableCapacity === 0 ? 'CBOs do not see you as available' : rehab ? 'Places you can offer now' : 'More cases you can take on'} />
+            </div>
+            <SectionCard title="Latest referrals" flush action={<Button asChild variant="ghost" size="sm"><Link to={paths.incoming}>All <ArrowRight /></Link></Button>}>
+              {q.data.recentReferrals.length === 0 ? <EmptyState compact icon={Inbox} title="No referrals yet" description={`CBOs send you verified requests that match your services and districts.`} /> : (
+                <ul className="divide-y divide-cream-200">
+                  {q.data.recentReferrals.map((r) => (
+                    <li key={r.id}>
+                      <Link to={paths.referral(r.id)} className="flex items-center gap-4 px-5 py-3.5 hover:bg-forest-50/50 sm:px-6">
+                        <div className="min-w-0 flex-1">
+                          <p className="tabular text-xs font-semibold text-ink-subtle">{r.supportRequest.referenceNumber} · {r.supportRequest.district}</p>
+                          <p className="truncate text-sm font-medium text-forest-900">{r.supportRequest.title}</p>
+                        </div>
+                        <StatusBadge meta={URGENCY[r.supportRequest.urgency]} size="sm" className="hidden sm:inline-flex" />
+                        <StatusBadge meta={REFERRAL_STATUS[r.status]} size="sm" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
+          </div>
+        );
+      })()}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Referral lists
+const REFERRAL_FILTERS: { value: ReferralStatus; label: string }[] = [
+  { value: 'PENDING', label: 'New' },
+  { value: 'MORE_INFORMATION_REQUIRED', label: 'In assessment' },
+  { value: 'ACCEPTED', label: 'Accepted' },
+  { value: 'DECLINED', label: 'Declined' },
+];
+
+function ReferralList({ title, description, statuses, empty, filterable }: { title: string; description: string; statuses: ReferralStatus[]; empty: string; filterable?: boolean }) {
+  const p = useProvider();
+  const list = useListState([] as const);
+  const [params, setParams] = useSearchParams();
+  const chosen = params.get('status') as ReferralStatus | null;
+  const active = filterable && chosen && REFERRAL_FILTERS.some((f) => f.value === chosen) ? [chosen] : statuses;
+  const q = useQuery({
+    queryKey: [...p.keys.referrals, active, list.page],
+    queryFn: () => p.api.referrals.list({ status: active, page: list.page, pageSize: list.pageSize }),
+    placeholderData: (prev) => prev,
+  });
+  const columns = useMemo<ColumnDef<NgoReferral, unknown>[]>(() => [
+    { header: 'Request', cell: ({ row }) => <div className="max-w-80 min-w-0"><RefLink to={p.paths.referral(row.original.id)}>{row.original.supportRequest.referenceNumber}</RefLink><p className="truncate text-xs text-ink-muted">{row.original.supportRequest.title}</p></div> },
+    { header: 'Need', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <CategoryTag category={row.original.supportRequest.category} short /> },
+    { header: 'Where', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.supportRequest.community}, {row.original.supportRequest.district}</span> },
+    { header: 'From', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.supportRequest.cbo.name}</span> },
+    { header: 'Urgency', cell: ({ row }) => <StatusBadge meta={URGENCY[row.original.supportRequest.urgency]} size="sm" /> },
+    { header: 'Received', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.createdAt)}</span> },
+    { header: 'Status', cell: ({ row }) => <StatusBadge meta={REFERRAL_STATUS[row.original.status]} size="sm" /> },
+  ], [p.paths]);
+  return (
+    <>
+      <PageHeader title={title} description={description} />
+      {filterable && (
+        <div role="radiogroup" aria-label="Referral status" className="mb-4 flex flex-wrap gap-2">
+          {REFERRAL_FILTERS.map((f) => {
+            const on = active.length === 1 && active[0] === f.value;
+            return (
+              <button key={f.value} type="button" role="radio" aria-checked={on}
+                onClick={() => { list.setPage(1); setParams(f.value === 'PENDING' ? {} : { status: f.value }, { replace: true }); }}
+                className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors', on ? 'bg-forest-700 text-white ring-forest-700' : 'bg-white text-ink-muted ring-cream-300 hover:text-forest-800')}>
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
+        rowHref={(r) => p.paths.referral(r.id)} empty={<EmptyState icon={Inbox} title={empty} />} />
+    </>
+  );
+}
+
+export const NgoIncomingReferralsPage = () => <ReferralList title="Incoming referrals" description="Requests sent to you by CBOs. Each one waits for your answer." statuses={['PENDING']} empty="No referrals waiting for an answer" />;
+export const NgoInformationRequestsPage = () => <ReferralList title="Information requests" description="Referrals where you asked the CBO a question. You can still accept or decline them." statuses={['MORE_INFORMATION_REQUIRED']} empty="No open questions" />;
+export const ProviderAcceptedReferralsPage = () => <ReferralList title="Accepted referrals" description="Requests you agreed to support." statuses={['ACCEPTED']} empty="No accepted referrals yet" />;
+export const NgoDeclinedReferralsPage = () => <ReferralList title="Declined referrals" description="Requests you could not support, with the reason you gave." statuses={['DECLINED']} empty="No declined referrals" />;
+export const RehabReferralsPage = () => <ReferralList filterable title="Referrals" description="Cases referred to your centre by CBOs. New referrals wait for your decision." statuses={['PENDING']} empty="No referrals with this status" />;
+export const RehabAssessmentsPage = () => (
+  <ReferralList title="Assessments" description="Referrals you are assessing: you asked the referring CBO for more information before deciding on admission. You can still accept or decline them."
+    statuses={['MORE_INFORMATION_REQUIRED']} empty="No referrals in assessment" />
+);
+
+// ---------------------------------------------------------------- Referral detail
+type Action = 'accept' | 'decline' | 'info';
+
+export function ProviderReferralDetailPage() {
+  const { id = '' } = useParams();
+  const p = useProvider();
+  const q = useQuery({ queryKey: [...p.keys.referrals, id], queryFn: () => p.api.referrals.get(id) });
+  const [action, setAction] = useState<Action | null>(null);
+  if (q.isLoading) return <PageSkeleton />;
+  if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Referral not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
+  const r = q.data;
+  const sr = r.supportRequest;
+  const canRespond = r.status === 'PENDING' || r.status === 'MORE_INFORMATION_REQUIRED';
+  const rehab = p.role === 'REHABILITATION_CENTRE';
+
+  return (
+    <>
+      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="tabular text-sm font-semibold text-ink-subtle">{sr.referenceNumber}</span>
+            <StatusBadge meta={REFERRAL_STATUS[r.status]} />
+            <StatusBadge meta={{ ...URGENCY[sr.urgency], label: `${URGENCY[sr.urgency].label} urgency` }} size="sm" />
+          </div>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-forest-900 sm:text-[28px]">{sr.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+            <CategoryTag category={sr.category} />
+            <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{sr.community}, {sr.district}</span>
+            <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{pluralize(sr.peopleAffected, 'person', 'people')}</span>
+          </div>
+        </div>
+        {canRespond && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setAction('info')}>{rehab ? <Stethoscope /> : <MessageCircleQuestion />} {rehab ? 'Request assessment information' : 'Ask for information'}</Button>
+            <Button variant="destructive-outline" onClick={() => setAction('decline')}><XCircle /> Decline</Button>
+            <Button onClick={() => setAction('accept')}><CheckCircle2 /> {rehab ? 'Accept for admission' : 'Accept'}</Button>
+          </div>
+        )}
+      </header>
+
+      {canRespond && sr.responseDeadline && (
+        <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl bg-ember-50 px-4 py-3 text-sm text-ember-800 ring-1 ring-ember-100">
+          <Clock className="size-4" /> Please answer by <Deadline at={sr.responseDeadline} />. Other organisations may also have been asked; each answers independently.
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="space-y-6">
+          <SectionCard title="What is needed">
+            <p className="text-[15px] leading-relaxed whitespace-pre-line text-forest-900">{sr.description}</p>
+            {sr.requiredServices.length > 0 && <ul className="mt-4 flex flex-wrap gap-1.5">{sr.requiredServices.map((s) => <li key={s} className="rounded-full bg-forest-50 px-2.5 py-1 text-xs font-medium text-forest-800 ring-1 ring-forest-100">{s}</li>)}</ul>}
+            {r.informationRequest && <Note tone="info" label="Your question" icon={MessageCircleQuestion}>{r.informationRequest}</Note>}
+            {r.informationReply && <Note tone="neutral" label="CBO reply">{r.informationReply}</Note>}
+            {r.status === 'DECLINED' && r.declineReason && <Note tone="danger" label="You declined">{r.declineReason}</Note>}
+            {r.status === 'ACCEPTED' && r.responseNote && <Note tone="success" label="Your note">{r.responseNote}</Note>}
+          </SectionCard>
+          {r.status === 'ACCEPTED' && (r.intervention
+            ? <InterventionProgress intervention={r.intervention} provider={p} />
+            : <CreateIntervention referralId={r.id} provider={p} />)}
+        </div>
+        <div className="space-y-6">
+          <SectionCard title="Referred by">
+            <p className="font-semibold text-forest-900">{sr.cbo.name}</p>
+            <p className="text-sm text-ink-muted">{sr.cbo.district}</p>
+            <div className="mt-3 space-y-1.5 text-sm">
+              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
+              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
+            </div>
+            <p className="mt-4 border-t border-cream-200 pt-3 text-xs text-ink-subtle">The CBO verified this case in person. The reporter’s identity is kept private.</p>
+          </SectionCard>
+          <SectionCard title="Referral">
+            <DetailList columns={1} items={[
+              { label: 'Received', value: formatDateTime(r.createdAt) },
+              { label: 'Answered', value: r.respondedAt ? `${formatDateTime(r.respondedAt)}${r.respondedBy ? ` by ${r.respondedBy.fullName}` : ''}` : null },
+              { label: 'Request created', value: formatDate(sr.createdAt) },
+            ]} />
+            {r.intervention && <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link to={p.paths.intervention(r.intervention.id)}>Open {p.terms.intervention} <ArrowRight /></Link></Button>}
+          </SectionCard>
+        </div>
+      </div>
+      {action && <RespondDialog referral={r} action={action} provider={p} onClose={() => setAction(null)} />}
+    </>
+  );
+}
+
+function actionCopy(action: Action, rehab: boolean) {
+  const subject = rehab ? 'recovery programme' : 'intervention';
+  return {
+    accept: { title: rehab ? 'Accept this referral for admission?' : 'Accept this referral?', description: `You commit to supporting this request. The CBO is notified and you can record the ${subject} next.`, label: 'Accept referral', field: 'Note for the CBO', min: 0, required: false, tone: 'default' as const },
+    decline: { title: 'Decline this referral?', description: 'The CBO is notified with your reason and can ask other organisations. This cannot be undone.', label: 'Decline', field: 'Reason', min: 5, required: true, tone: 'destructive' as const },
+    info: {
+      title: rehab ? 'Request information for your assessment' : 'Ask the CBO for more information',
+      description: 'The CBO is notified and its reply appears here. You can still accept or decline afterwards.',
+      label: 'Send question', field: 'What do you need to know?', min: 10, required: true, tone: 'default' as const,
+    },
+  }[action];
+}
+
+function RespondDialog({ referral, action, provider: p, onClose }: { referral: NgoReferral; action: Action; provider: Provider; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const c = actionCopy(action, p.role === 'REHABILITATION_CENTRE');
+  const respond = useActionMutation({
+    mutationFn: () => action === 'accept' ? p.api.referrals.accept(referral.id, text || undefined) : action === 'decline' ? p.api.referrals.decline(referral.id, text) : p.api.referrals.requestInformation(referral.id, text),
+    success: action === 'accept' ? 'Referral accepted' : action === 'decline' ? 'Referral declined' : 'Question sent to the CBO',
+    invalidate: [p.keys.all],
+    onSuccess: onClose,
+  });
+  return (
+    <ConfirmDialog open onOpenChange={(o) => !o && onClose()} pending={respond.isPending} tone={c.tone} title={c.title} description={c.description} confirmLabel={c.label}
+      confirmDisabled={c.required && text.trim().length < c.min} onConfirm={() => respond.mutate()}>
+      <div className="space-y-2">
+        <Label htmlFor="respond-text">{c.field} {!c.required && <span className="font-normal text-ink-subtle">(optional)</span>}</Label>
+        <Textarea id="respond-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
+        {c.min > 0 && <p className="text-xs text-ink-subtle">At least {c.min} characters.</p>}
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+// ---------------------------------------------------------------- Interventions / recovery programmes
+const today = () => new Date().toISOString().slice(0, 10);
+const STATUS_OPTIONS = (Object.keys(INTERVENTION_STATUS) as InterventionStatus[]).map((s) => ({ value: s, label: INTERVENTION_STATUS[s].label }));
+const pct = z.string().trim().regex(/^\d{1,3}$/, 'A number from 0 to 100').refine((v) => Number(v) <= 100, 'A number from 0 to 100');
+
+const createSchema = z.object({
+  assistanceProvided: z.string().trim().min(3, 'Describe the assistance').max(500),
+  description: z.string().trim().max(4000),
+  status: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED']),
+  progress: pct,
+  startDate: z.string(),
+}).refine((v) => v.status !== 'NOT_STARTED' || Number(v.progress) === 0, { message: 'Must be 0 until the work starts', path: ['progress'] });
+const updateSchema = z.object({
+  note: z.string().trim().min(3, 'Write a short progress note').max(4000),
+  status: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'PARTIALLY_COMPLETED', 'COMPLETED', 'UNSUCCESSFUL']),
+  progress: pct,
+  outcome: z.string().trim().max(4000),
+}).refine((v) => !['COMPLETED', 'UNSUCCESSFUL'].includes(v.status) || v.outcome.length >= 3, { message: 'Record the outcome', path: ['outcome'] });
+
+function CreateIntervention({ referralId, provider: p }: { referralId: string; provider: Provider }) {
+  const rehab = p.role === 'REHABILITATION_CENTRE';
+  const form = useForm<z.infer<typeof createSchema>>({ resolver: zodResolver(createSchema), defaultValues: { assistanceProvided: '', description: '', status: 'NOT_STARTED', progress: '0', startDate: '' } });
+  const create = useActionMutation({
+    mutationFn: (v: z.infer<typeof createSchema>) => p.api.interventions.create(referralId, { assistanceProvided: v.assistanceProvided, description: v.description || undefined, status: v.status, progress: Number(v.progress), startDate: v.startDate || undefined }),
+    success: `${p.terms.Intervention} recorded`, successDescription: 'The CBO can now follow its progress.', invalidate: [p.keys.all],
+    onError: (err) => applyServerErrors(form, err),
+  });
+  return (
+    <SectionCard title={`Record the ${p.terms.intervention}`} description={rehab ? 'Describe the programme you will run. The CBO sees its status and progress, not clinical notes.' : 'Tell the CBO what support you will provide.'}>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit((v) => create.mutate(v))} noValidate className="space-y-4">
+          <TextField control={form.control} name="assistanceProvided" label={rehab ? 'Programme' : 'Assistance'} placeholder={rehab ? 'e.g. Twelve-week residential recovery programme' : 'e.g. Two-week food parcel and nutrition screening'} />
+          <TextareaField control={form.control} name="description" label="Details" optional rows={3} maxLength={4000} />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <SelectField control={form.control} name="status" label="Status" options={STATUS_OPTIONS.slice(0, 3)} />
+            <TextField control={form.control} name="progress" label="Progress (%)" inputMode="numeric" />
+            <TextField control={form.control} name="startDate" label="Start date" type="date" optional max={today()} />
+          </div>
+          <div className="flex justify-end"><Button type="submit" disabled={create.isPending}>{create.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Record {p.terms.intervention}</Button></div>
+        </form>
+      </Form>
+    </SectionCard>
+  );
+}
+
+function InterventionProgress({ intervention: i, provider: p }: { intervention: Intervention; provider: Provider }) {
+  const closed = CLOSED.includes(i.status);
+  const form = useForm<z.infer<typeof updateSchema>>({ resolver: zodResolver(updateSchema), defaultValues: { note: '', status: i.status, progress: String(i.progress), outcome: i.outcome ?? '' } });
+  const status = form.watch('status');
+  useEffect(() => { if (status === 'COMPLETED') form.setValue('progress', '100'); }, [status, form]);
+  const update = useActionMutation({
+    mutationFn: (v: z.infer<typeof updateSchema>) => p.api.interventions.update(i.id, { note: v.note, status: v.status, progress: Number(v.progress), outcome: v.outcome || undefined }),
+    success: (x) => (x.status === 'COMPLETED' ? `${p.terms.Intervention} completed` : 'Progress updated'),
+    successDescription: (x) => (x.status === 'COMPLETED' ? 'The CBO will confirm the outcome with the household.' : undefined),
+    invalidate: [p.keys.all],
+    onSuccess: (x) => form.reset({ note: '', status: x.status, progress: String(x.progress), outcome: x.outcome ?? '' }),
+    onError: (err) => applyServerErrors(form, err),
+  });
+  return (
+    <SectionCard title={p.terms.Intervention} action={<StatusBadge meta={INTERVENTION_STATUS[i.status]} />}>
+      <p className="font-medium text-forest-900">{i.assistanceProvided}</p>
+      {i.description && <p className="mt-1 text-sm text-ink-muted">{i.description}</p>}
+      <div className="mt-4 flex items-center gap-3"><Progress value={i.progress} className="h-2" aria-label="Progress" /><span className="tabular w-11 text-right text-sm font-semibold">{i.progress}%</span></div>
+      <DetailList className="mt-4" columns={3} items={[{ label: 'Started', value: i.startDate ? formatDate(i.startDate) : null }, { label: 'Completed', value: i.completionDate ? formatDate(i.completionDate) : null }, { label: 'Outcome', value: i.outcome }]} />
+      {!closed && (
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit((v) => update.mutate(v))} noValidate className="mt-6 space-y-4 border-t border-cream-200 pt-5">
+            <p className="text-sm font-semibold text-forest-900">Post an update</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField control={form.control} name="status" label="Status" options={STATUS_OPTIONS} />
+              <TextField control={form.control} name="progress" label="Progress (%)" inputMode="numeric" disabled={status === 'COMPLETED'} />
+            </div>
+            <TextareaField control={form.control} name="note" label="What happened" rows={3} maxLength={4000}
+              description={p.role === 'REHABILITATION_CENTRE' ? 'Visible to the referring CBO. Do not include clinical details.' : undefined} />
+            {CLOSED.includes(status) && <TextareaField control={form.control} name="outcome" label="Outcome" rows={2} maxLength={4000} description={`Closing the ${p.terms.intervention} cannot be undone.`} />}
+            <div className="flex justify-end"><Button type="submit" disabled={update.isPending}>{update.isPending && <Loader2 className="animate-spin" />} Save update</Button></div>
+          </form>
+        </Form>
+      )}
+      {i.updates && i.updates.length > 0 && (
+        <div className="mt-6 border-t border-cream-200 pt-5">
+          <p className="mb-3 text-sm font-semibold text-forest-900">History</p>
+          <ol className="space-y-3">
+            {i.updates.map((u) => (
+              <li key={u.id} className="flex gap-3 text-sm">
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-forest-500" />
+                <div><p className="text-forest-900">{u.note}</p><p className="text-xs text-ink-subtle">{formatDateTime(u.createdAt)} · {INTERVENTION_STATUS[u.status].label} · {u.progress}%{u.author && ` · ${u.author.fullName}`}</p></div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
+function InterventionList({ title, description, statuses, empty }: { title: string; description: string; statuses: InterventionStatus[]; empty: string }) {
+  const p = useProvider();
+  const list = useListState([] as const);
+  const q = useQuery({
+    queryKey: [...p.keys.interventions, statuses, list.page],
+    queryFn: () => p.api.interventions.list({ status: statuses, page: list.page, pageSize: list.pageSize }),
+    placeholderData: (prev) => prev,
+  });
+  const columns = useMemo<ColumnDef<NgoInterventionListItem, unknown>[]>(() => [
+    { header: p.role === 'REHABILITATION_CENTRE' ? 'Programme' : 'Support', cell: ({ row }) => <div className="max-w-72 min-w-0"><Link to={p.paths.intervention(row.original.id)} className="font-medium text-forest-900 hover:underline">{row.original.assistanceProvided}</Link><p className="tabular text-xs text-ink-subtle">{row.original.referral.supportRequest.referenceNumber}</p></div> },
+    { header: 'Where', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.referral.supportRequest.community}, {row.original.referral.supportRequest.district}</span> },
+    { header: 'CBO', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.referral.supportRequest.cbo.name}</span> },
+    { header: 'Progress', meta: { className: 'hidden md:table-cell w-48' }, cell: ({ row }) => <div className="flex items-center gap-2"><Progress value={row.original.progress} className="h-1.5" /><span className="tabular w-9 text-right text-xs font-semibold">{row.original.progress}%</span></div> },
+    { header: 'Updated', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.updatedAt)}</span> },
+    { header: 'Status', cell: ({ row }) => <StatusBadge meta={INTERVENTION_STATUS[row.original.status]} size="sm" /> },
+  ], [p.paths, p.role]);
+  return (
+    <>
+      <PageHeader title={title} description={description} />
+      <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
+        rowHref={(i) => p.paths.intervention(i.id)} empty={<EmptyState icon={Activity} title={empty} />} />
+    </>
+  );
+}
+
+export const NgoInterventionsPage = () => <InterventionList title="Interventions" description="Support you are delivering now. Post updates so the CBO can follow." statuses={ACTIVE} empty="No active interventions" />;
+export const NgoCompletedInterventionsPage = () => <InterventionList title="Completed interventions" description="Closed interventions and their outcomes." statuses={CLOSED} empty="No completed interventions yet" />;
+export const RehabProgrammesPage = () => <InterventionList title="Recovery programmes" description="Programmes running for referred clients. Post updates so the referring CBO can follow." statuses={ACTIVE} empty="No active recovery programmes" />;
+export const RehabCompletedProgrammesPage = () => <InterventionList title="Completed programmes" description="Closed recovery programmes and their outcomes." statuses={CLOSED} empty="No completed programmes yet" />;
+
+// ---------------------------------------------------------------- Intervention / programme detail
+export function ProviderInterventionDetailPage() {
+  const { id = '' } = useParams();
+  const p = useProvider();
+  const q = useQuery({ queryKey: [...p.keys.interventions, 'detail', id], queryFn: () => p.api.interventions.get(id) });
+  if (q.isLoading) return <PageSkeleton />;
+  if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? `${p.terms.Intervention} not found` : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
+  const i = q.data;
+  const sr = i.referral.supportRequest;
+  return (
+    <>
+      <header className="mb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="tabular text-sm font-semibold text-ink-subtle">{sr.referenceNumber}</span>
+          <StatusBadge meta={INTERVENTION_STATUS[i.status]} />
+        </div>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-forest-900 sm:text-[28px]">{i.assistanceProvided}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+          <CategoryTag category={sr.category} />
+          <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{sr.community}, {sr.district}</span>
+          <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{pluralize(sr.peopleAffected, 'person', 'people')}</span>
+        </div>
+      </header>
+      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <InterventionProgress intervention={i} provider={p} />
+        <div className="space-y-6">
+          <SectionCard title="Support request">
+            <p className="font-medium text-forest-900">{sr.title}</p>
+            <p className="mt-1 line-clamp-6 text-sm whitespace-pre-line text-ink-muted">{sr.description}</p>
+            <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link to={p.paths.referral(i.referral.id)}>Open referral <ArrowRight /></Link></Button>
+          </SectionCard>
+          <SectionCard title="Referring CBO">
+            <p className="font-semibold text-forest-900">{sr.cbo.name}</p>
+            <div className="mt-3 space-y-1.5 text-sm">
+              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
+              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
+            </div>
+          </SectionCard>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Progress tracking (rehabilitation)
+export function RehabProgressTrackingPage() {
+  const p = useProvider();
+  const q = useQuery({
+    queryKey: [...p.keys.interventions, 'progress'],
+    queryFn: () => p.api.interventions.list({ status: ACTIVE, pageSize: 100, sortBy: 'updatedAt', sortOrder: 'asc' }),
+  });
+  const items = q.data?.data ?? [];
+  const stale = (iso: string) => Date.now() - new Date(iso).getTime() > 14 * 86_400_000;
+  return (
+    <>
+      <PageHeader title="Progress tracking" description="Every running programme, least recently updated first. Programmes without an update for two weeks are flagged so the referring CBO is not left without news." />
+      {q.isLoading ? <StatGridSkeleton count={3} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : items.length === 0 ? (
+        <SectionCard><EmptyState icon={TrendingUp} title="No programmes running" description="Accepted referrals appear here once you record a recovery programme." action={<Button asChild variant="outline"><Link to={p.paths.accepted}>Accepted referrals</Link></Button>} /></SectionCard>
+      ) : (
+        <>
+          {q.data && q.data.meta.total > items.length && <p className="mb-3 text-sm text-ink-muted">Showing the {items.length} least recently updated of {q.data.meta.total} programmes.</p>}
+          <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {items.map((i) => (
+              <li key={i.id}>
+                <Link to={p.paths.intervention(i.id)} className="block h-full rounded-2xl border border-cream-200 bg-white p-5 shadow-card transition-shadow hover:shadow-raised">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="tabular text-xs font-semibold text-ink-subtle">{i.referral.supportRequest.referenceNumber}</p>
+                      <p className="truncate font-semibold text-forest-900">{i.assistanceProvided}</p>
+                    </div>
+                    <StatusBadge meta={INTERVENTION_STATUS[i.status]} size="sm" />
+                  </div>
+                  <div className="mt-4 flex items-center gap-3"><Progress value={i.progress} className="h-2" aria-label={`${i.assistanceProvided} progress`} /><span className="tabular w-11 text-right text-sm font-semibold">{i.progress}%</span></div>
+                  <p className={cn('mt-3 text-xs', stale(i.updatedAt) ? 'font-semibold text-ember-700' : 'text-ink-subtle')}>
+                    {stale(i.updatedAt) ? 'No update for over two weeks · ' : 'Updated '}{formatRelative(i.updatedAt)}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-subtle">Referred by {i.referral.supportRequest.cbo.name}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}

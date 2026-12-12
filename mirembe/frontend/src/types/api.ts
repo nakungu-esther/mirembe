@@ -1,0 +1,528 @@
+// Types mirroring the Mirembe API (backend/prisma/schema.prisma and the services' response shapes).
+// Dates arrive as ISO strings.
+
+export type ISODate = string;
+
+// ---------- Enums ----------
+export type Role = 'ADMIN' | 'CBO' | 'NGO' | 'REHABILITATION_CENTRE';
+export type OrganizationType = 'CBO' | 'NGO' | 'REHABILITATION_CENTRE';
+/** Roles that work for an organisation. */
+export type OrgRole = Exclude<Role, 'ADMIN'>;
+/** Organisations that receive referrals and deliver support. */
+export type ProviderRole = 'NGO' | 'REHABILITATION_CENTRE';
+/**
+ * EXPIRED: the permit or licence the verification relied on has lapsed.
+ * UNAVAILABLE: verification could not be completed (for example a registry could not be reached).
+ */
+export type OrganizationVerificationStatus = 'PENDING' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED' | 'EXPIRED' | 'UNAVAILABLE';
+export type ServiceAvailability = 'AVAILABLE' | 'LIMITED' | 'WAITLIST' | 'UNAVAILABLE';
+export type LocationVisibility = 'EXACT' | 'APPROXIMATE';
+export type VerificationDocumentType = 'REGISTRATION_CERTIFICATE' | 'OPERATING_PERMIT' | 'CONSTITUTION' | 'TAX_CLEARANCE' | 'REFERENCE_LETTER' | 'OTHER';
+export type SupportCategory =
+  | 'EDUCATION' | 'FOOD' | 'HEALTH' | 'SHELTER' | 'PROTECTION' | 'LIVELIHOOD'
+  | 'WATER_SANITATION' | 'DISABILITY' | 'COMMUNITY_DEVELOPMENT' | 'OTHER'
+  | 'WOMEN_FAMILY' | 'REHABILITATION' | 'COUNSELLING' | 'EMERGENCY';
+export type ReportStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'ASSIGNED' | 'REJECTED' | 'VERIFIED' | 'CONVERTED_TO_SUPPORT_REQUEST';
+export type CaseVerificationStatus = 'PENDING_VERIFICATION' | 'VERIFIED' | 'NOT_VERIFIED' | 'MORE_INFORMATION_REQUIRED';
+export type Urgency = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type SupportRequestStatus =
+  | 'DRAFT' | 'OPEN' | 'DISPATCHED' | 'PARTIALLY_ACCEPTED' | 'ACCEPTED' | 'IN_PROGRESS'
+  | 'UNRESOLVED' | 'ESCALATED' | 'RESOLVED' | 'CLOSED';
+export type UnresolvedReason = 'ALL_DECLINED' | 'NO_RESPONSE' | 'INTERVENTIONS_UNSUCCESSFUL';
+export type ReferralStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'MORE_INFORMATION_REQUIRED' | 'CANCELLED';
+export type InterventionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'PARTIALLY_COMPLETED' | 'COMPLETED' | 'UNSUCCESSFUL';
+
+// ---------- Envelopes ----------
+export interface ApiData<T> { data: T }
+export interface PageMeta { page: number; pageSize: number; total: number; totalPages: number }
+export interface Paged<T> { data: T[]; meta: PageMeta }
+export interface ApiErrorBody {
+  error: { code: string; message: string; details?: unknown };
+}
+export interface FieldIssue { path: string; message: string }
+
+export interface ListParams {
+  page?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  search?: string;
+}
+
+// ---------- Shared shapes ----------
+export interface Ref { id: string; name: string }
+export interface PersonRef { id: string; fullName: string }
+
+// ---------- Auth ----------
+export interface CurrentUser {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: Role;
+  lastLoginAt: ISODate | null;
+  createdAt: ISODate;
+  organization: { id: string; name: string; type: OrganizationType; verificationStatus: OrganizationVerificationStatus; district: string } | null;
+}
+export interface LoginResponse { accessToken: string; expiresIn: number; user: CurrentUser }
+export interface RefreshResponse { accessToken: string; expiresIn: number }
+
+// ---------- Organisations and services ----------
+export interface Service {
+  id: string;
+  organizationId: string;
+  name: string;
+  category: SupportCategory;
+  description: string | null;
+  eligibility: string | null;
+  assistanceType: string | null;
+  districtsServed: string[];
+  targetBeneficiaries: string[];
+  availability: ServiceAvailability;
+  availableCapacity: number | null;
+  referralRequirements: string | null;
+  applicationInstructions: string | null;
+  isActive: boolean;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  organization?: { id: string; name: string; type: OrganizationType };
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  type: OrganizationType;
+  registrationNumber: string | null;
+  description: string | null;
+  email: string;
+  phone: string | null;
+  address: string | null;
+  district: string;
+  districtsServed: string[];
+  eligibilityCriteria: string | null;
+  availableCapacity: number;
+  website?: string | null;
+  communitiesServed?: string | null;
+  operatingHours?: string | null;
+  availability?: ServiceAvailability;
+  acceptsPublicEnquiries?: boolean;
+  requiresReferral?: boolean;
+  howToRequestSupport?: string | null;
+  registrationDetails?: Record<string, unknown> | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationVisibility?: LocationVisibility;
+  publicLatitude?: number | null;
+  publicLongitude?: number | null;
+  verificationExpiresAt?: ISODate | null;
+  verificationMethod?: string | null;
+  contactPerson?: string | null;
+  verificationStatus: OrganizationVerificationStatus;
+  verificationNote?: string | null;
+  rejectionReason?: string | null;
+  reviewStartedAt?: ISODate | null;
+  verifiedAt: ISODate | null;
+  verificationDocuments?: VerificationDocument[];
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  services?: Service[];
+  _count?: { users: number; assignedReports: number; referrals: number; supportRequests: number };
+  users?: { id: string; fullName: string; email: string; isActive: boolean; lastLoginAt: ISODate | null }[];
+  verifiedBy?: PersonRef | null;
+}
+
+export interface VerificationDocument {
+  id: string;
+  type: VerificationDocumentType;
+  title: string;
+  reference: string;
+  note: string | null;
+  createdAt: ISODate;
+  submittedBy: PersonRef | null;
+}
+
+/** An organisation's own view of its verification (GET /organizations/me/verification). */
+export interface VerificationInfo {
+  id: string;
+  name: string;
+  type: OrganizationType;
+  registrationNumber: string | null;
+  email: string;
+  phone: string | null;
+  address: string | null;
+  district: string;
+  description: string | null;
+  contactPerson: string | null;
+  verificationStatus: OrganizationVerificationStatus;
+  rejectionReason: string | null;
+  reviewStartedAt: ISODate | null;
+  verifiedAt: ISODate | null;
+  verificationExpiresAt: ISODate | null;
+  verificationMethod: string | null;
+  registrationDetails: Record<string, unknown> | null;
+  /** The administrator's explanation, present only while the status is UNAVAILABLE. */
+  unavailableReason: string | null;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  verificationDocuments: VerificationDocument[];
+  checklist: { key: string; label: string; done: boolean }[];
+}
+
+/** Organisation as listed in the public directory (verified only). */
+export interface DirectoryOrganization {
+  id: string;
+  name: string;
+  type: OrganizationType;
+  district: string;
+  districtsServed: string[];
+  description: string | null;
+  availableCapacity: number;
+  eligibilityCriteria: string | null;
+  email: string;
+  phone: string | null;
+  services: Pick<Service, 'id' | 'name' | 'category'>[];
+}
+
+/** An NGO or rehabilitation centre, as a CBO sees it when choosing whom to refer to. */
+export interface NgoSummary {
+  id: string;
+  name: string;
+  type: ProviderRole;
+  district: string;
+  districtsServed: string[];
+  eligibilityCriteria: string | null;
+  availableCapacity: number;
+  description: string | null;
+  email: string;
+  phone: string | null;
+  services: Pick<Service, 'id' | 'name' | 'category' | 'eligibility'>[];
+}
+
+export interface EligibleNgo extends NgoSummary {
+  score: number;
+  reasons: string[];
+  servesDistrict: boolean;
+  alreadyReferred: boolean;
+  referralStatus: ReferralStatus | null;
+}
+
+// ---------- Reports ----------
+export interface ReportListItem {
+  id: string;
+  referenceNumber: string;
+  category: SupportCategory;
+  district: string;
+  community: string;
+  peopleAffected: number;
+  status: ReportStatus;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  assignedAt: ISODate | null;
+  assignedCbo: Ref | null;
+}
+
+export interface CaseVerification {
+  id: string;
+  reportId: string;
+  organizationId: string;
+  status: CaseVerificationStatus;
+  findings: string;
+  verificationDate: ISODate;
+  followUpNotes: string | null;
+  createdAt: ISODate;
+  verifiedBy?: PersonRef;
+}
+
+export interface ReportDetail extends ReportListItem {
+  description: string;
+  reporterName: string | null;
+  reporterContact: string | null;
+  reviewNotes: string | null;
+  rejectionReason: string | null;
+  reviewedAt: ISODate | null;
+  assignedCbo: (Ref & { district: string; phone: string | null; email: string }) | null;
+  reviewedBy: PersonRef | null;
+  assignedBy: PersonRef | null;
+  verifications: CaseVerification[];
+  supportRequest: { id: string; referenceNumber: string; status: SupportRequestStatus; title: string } | null;
+}
+
+export interface SubmitReportResponse { referenceNumber: string; status: ReportStatus; submittedAt: ISODate }
+
+export interface TrackedReport {
+  referenceNumber: string;
+  stage: string;
+  description: string;
+  category: SupportCategory;
+  district: string;
+  submittedAt: ISODate;
+  lastUpdatedAt: ISODate;
+}
+
+// ---------- Support requests, referrals, interventions ----------
+export interface InterventionUpdate {
+  id: string;
+  interventionId: string;
+  status: InterventionStatus;
+  progress: number;
+  note: string;
+  createdAt: ISODate;
+  author?: PersonRef;
+}
+
+export interface Intervention {
+  id: string;
+  referralId: string;
+  ngoId: string;
+  assistanceProvided: string;
+  description: string | null;
+  status: InterventionStatus;
+  progress: number;
+  startDate: ISODate | null;
+  completionDate: ISODate | null;
+  outcome: string | null;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  updates?: InterventionUpdate[];
+}
+
+export interface Referral {
+  id: string;
+  supportRequestId: string;
+  ngoId: string;
+  status: ReferralStatus;
+  declineReason: string | null;
+  informationRequest: string | null;
+  informationReply: string | null;
+  responseNote: string | null;
+  respondedAt: ISODate | null;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  ngo?: Ref & { district?: string; email?: string; phone?: string | null };
+  respondedBy?: PersonRef | null;
+  intervention?: Intervention | null;
+}
+
+export interface ReferralSummary {
+  id: string;
+  status: ReferralStatus;
+  ngo: Ref;
+  intervention: Pick<Intervention, 'id' | 'status' | 'progress'> | null;
+  declineReason?: string | null;
+}
+
+export interface SupportRequest {
+  id: string;
+  referenceNumber: string;
+  reportId: string;
+  cboId: string;
+  title: string;
+  category: SupportCategory;
+  description: string;
+  district: string;
+  community: string;
+  peopleAffected: number;
+  urgency: Urgency;
+  requiredServices: string[];
+  status: SupportRequestStatus;
+  responseWindowHours: number;
+  responseDeadline: ISODate | null;
+  dispatchedAt: ISODate | null;
+  unresolvedReason: UnresolvedReason | null;
+  unresolvedAt: ISODate | null;
+  escalatedAt: ISODate | null;
+  escalationNotes: string | null;
+  outcomeSummary: string | null;
+  outcomeConfirmedAt: ISODate | null;
+  resolvedAt: ISODate | null;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+}
+
+export interface SupportRequestListItem extends SupportRequest {
+  cbo: Ref;
+  report: { id: string; referenceNumber: string };
+  referrals: ReferralSummary[];
+}
+
+export interface SupportRequestDetail extends SupportRequest {
+  cbo: Ref & { district: string; email: string; phone: string | null };
+  createdBy: PersonRef;
+  escalatedBy: PersonRef | null;
+  report: {
+    id: string;
+    referenceNumber: string;
+    description: string;
+    createdAt: ISODate;
+    reporterName: string | null;
+    reporterContact: string | null;
+    verifications: Pick<CaseVerification, 'status' | 'findings' | 'verificationDate'>[];
+  };
+  referrals: (Referral & { ngo: Ref & { district: string; email: string; phone: string | null }; intervention: Intervention | null })[];
+}
+
+export interface UnresolvedRequest extends SupportRequest {
+  cbo: Ref;
+  escalatedBy: PersonRef | null;
+  referrals: ReferralSummary[];
+}
+
+/** What an NGO sees of a support request: no reporter identity. */
+export interface NgoRequestView {
+  id: string;
+  referenceNumber: string;
+  title: string;
+  description: string;
+  category: SupportCategory;
+  district: string;
+  community: string;
+  peopleAffected: number;
+  urgency: Urgency;
+  requiredServices: string[];
+  status: SupportRequestStatus;
+  responseDeadline: ISODate | null;
+  createdAt: ISODate;
+  cbo: Ref & { email: string; phone: string | null; district: string };
+}
+
+export interface NgoReferral extends Referral {
+  supportRequest: NgoRequestView;
+  intervention: (Intervention & { updates?: InterventionUpdate[] }) | null;
+}
+
+export interface NgoInterventionListItem extends Intervention {
+  referral: {
+    id: string;
+    supportRequest: { id: string; referenceNumber: string; title: string; district: string; community: string; urgency: Urgency; cbo: { name: string } };
+  };
+}
+
+/** GET /{ngo|rehabilitation}/interventions/:id */
+export interface InterventionDetail extends Intervention {
+  updates: InterventionUpdate[];
+  referral: {
+    id: string; status: ReferralStatus; createdAt: ISODate; respondedAt: ISODate | null;
+    supportRequest: {
+      id: string; referenceNumber: string; title: string; description: string; category: SupportCategory; urgency: Urgency;
+      district: string; community: string; peopleAffected: number; status: SupportRequestStatus;
+      cbo: { id: string; name: string; phone: string | null; email: string };
+    };
+  };
+}
+
+/** GET /admin/service-categories */
+export interface ServiceCategoryOverview {
+  category: SupportCategory;
+  activeServices: number;
+  inactiveServices: number;
+  availableServices: number;
+  organizations: number;
+  verifiedOrganizations: number;
+  reports: number;
+  supportRequests: number;
+}
+
+// ---------- Notifications, audit, users, settings ----------
+export interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  link: string | null;
+  readAt: ISODate | null;
+  createdAt: ISODate;
+}
+export interface NotificationPage extends Paged<Notification> { meta: PageMeta & { unread: number } }
+
+export interface AuditLog {
+  id: string;
+  actorId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: unknown;
+  createdAt: ISODate;
+  actor: { id?: string; fullName: string; role: Role } | null;
+}
+
+export interface UserAccount {
+  id: string;
+  email: string;
+  fullName: string;
+  role: Role;
+  isActive: boolean;
+  lastLoginAt: ISODate | null;
+  createdAt: ISODate;
+  organization: { id: string; name: string; type: OrganizationType; verificationStatus: OrganizationVerificationStatus } | null;
+}
+
+export interface PlatformSettings { responseWindowHours: number }
+
+// ---------- Dashboards ----------
+export interface CountByKey<K extends string = string> { key: K; count: number }
+
+export interface AdminDashboard {
+  stats: {
+    totalReports: number; awaitingReview: number; assignedReports: number; verifiedOrganizations: number; pendingOrganizations: number;
+    activeRequests: number; unresolvedRequests: number; escalatedRequests: number; resolvedRequests: number;
+  };
+  reportsByCategory: CountByKey<SupportCategory>[];
+  requestsByStatus: CountByKey<SupportRequestStatus>[];
+  recentActivity: AuditLog[];
+  organizationsByTypeAndStatus: { type: OrganizationType; status: OrganizationVerificationStatus; count: number }[];
+}
+
+export interface CboDashboard {
+  stats: {
+    assignedReports: number; pendingVerification: number; verifiedCases: number; activeRequests: number;
+    totalReferrals: number; acceptedReferrals: number; pendingResponses: number; unresolvedRequests: number;
+  };
+  unresolved: Pick<SupportRequest, 'id' | 'referenceNumber' | 'title' | 'status' | 'unresolvedReason' | 'unresolvedAt' | 'community' | 'district'>[];
+  recentUpdates: Notification[];
+  requestsByStatus: CountByKey<SupportRequestStatus>[];
+}
+
+export interface NgoDashboard {
+  stats: {
+    incomingReferrals: number; pendingResponses: number; acceptedReferrals: number; declinedReferrals: number;
+    moreInformationRequired: number; activeInterventions: number; completedInterventions: number; availableCapacity: number;
+  };
+  recentReferrals: { id: string; status: ReferralStatus; createdAt: ISODate; supportRequest: Pick<SupportRequest, 'referenceNumber' | 'title' | 'urgency' | 'district'> }[];
+}
+
+// ---------- Analytics ----------
+export interface NgoResponsePattern { ngoId: string; name: string; total: number; accepted: number; declined: number; pending: number; moreInformation: number }
+
+export interface Analytics {
+  reportsByCategory: CountByKey<SupportCategory>[];
+  reportsByDistrict: CountByKey[];
+  reportsByStatus: CountByKey<ReportStatus>[];
+  reportsOverTime: { month: string; count: number }[];
+  requestsByStatus: CountByKey<SupportRequestStatus>[];
+  requestsByUrgency: CountByKey<Urgency>[];
+  referralsByStatus: CountByKey<ReferralStatus>[];
+  interventionsByStatus: CountByKey<InterventionStatus>[];
+  ngoResponsePatterns: NgoResponsePattern[];
+  summary: {
+    averageResponseHours: number | null;
+    acceptanceRate: number | null;
+    resolutionRate: number | null;
+    resolvedRequests: number;
+    totalRequests: number;
+  };
+}
+
+export interface PublicStats {
+  reportsReceived: number;
+  verifiedCbos: number;
+  verifiedNgos: number;
+  referralsSent: number;
+  requestsResolved: number;
+  peopleSupported: number;
+}
+
+export interface CboInterventionListItem extends Intervention {
+  ngo: Ref;
+  updates: InterventionUpdate[];
+  referral: { id: string; supportRequest: Pick<SupportRequest, 'id' | 'referenceNumber' | 'title' | 'status' | 'district' | 'community'> };
+}

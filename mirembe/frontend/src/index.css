@@ -1,0 +1,217 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Mirembe is light-only. shadcn components carry dark: styles; bind them to an explicit
+   .dark class (never set) instead of the OS colour scheme. */
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------
+   Mirembe design tokens
+   Forest  #145C43  primary actions, brand
+   Pine    #103D30  depth: admin sidebar, footer, headings on cream
+   Cream   #F8F7F2  app canvas
+   Ember   #E99A45  sparing highlight: CTAs on dark, key numbers
+   Ink     #252A27  text
+   ------------------------------------------------------------------ */
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-forest-50: #eef6f2;
+  --color-forest-100: #d7eae0;
+  --color-forest-200: #afd4c2;
+  --color-forest-300: #7fb89e;
+  --color-forest-400: #4c9878;
+  --color-forest-500: #2a7a5a;
+  --color-forest-600: #145c43;
+  --color-forest-700: #10503a;
+  --color-forest-800: #103d30;
+  --color-forest-900: #0b2b22;
+  --color-forest-950: #071c16;
+
+  --color-ember-50: #fdf6ec;
+  --color-ember-100: #fbebd7;
+  --color-ember-200: #f6d3aa;
+  --color-ember-300: #f0b877;
+  --color-ember-400: #e99a45;
+  --color-ember-500: #d9822b;
+  --color-ember-600: #b9671f;
+  --color-ember-700: #8f4e1a;
+  --color-ember-800: #6b3b17;
+
+  --color-cream-50: #fcfbf8;
+  --color-cream-100: #f8f7f2;
+  --color-cream-200: #f1efe7;
+  --color-cream-300: #e7e5dc;
+  --color-cream-400: #d6d3c6;
+
+  --color-ink: #252a27;
+  --color-ink-muted: #5b6660;
+  --color-ink-subtle: #8a948f;
+
+  --shadow-card: 0 1px 2px rgb(16 61 48 / 0.05), 0 1px 1px rgb(16 61 48 / 0.03);
+  --shadow-raised: 0 1px 2px rgb(16 61 48 / 0.06), 0 12px 32px -12px rgb(16 61 48 / 0.18);
+  --shadow-overlay: 0 24px 64px -16px rgb(16 61 48 / 0.28);
+
+  --text-display: 3.5rem;
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.035em;
+  --text-display--font-weight: 750;
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* shadcn/ui semantic variables, mapped onto the brand */
+:root {
+  --radius: 0.75rem;
+  --background: #f8f7f2;
+  --foreground: #252a27;
+  --card: #ffffff;
+  --card-foreground: #252a27;
+  --popover: #ffffff;
+  --popover-foreground: #252a27;
+  --primary: #145c43;
+  --primary-foreground: #ffffff;
+  --secondary: #eef6f2;
+  --secondary-foreground: #103d30;
+  --muted: #f1efe7;
+  --muted-foreground: #5b6660;
+  --accent: #eef6f2;
+  --accent-foreground: #103d30;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #e7e5dc;
+  --input: #dcd9ce;
+  --ring: #145c43;
+
+  --chart-1: #145c43;
+  --chart-2: #e99a45;
+  --chart-3: #4c9878;
+  --chart-4: #103d30;
+  --chart-5: #f0b877;
+  --chart-6: #afd4c2;
+
+  --sidebar: #103d30;
+  --sidebar-foreground: #f8f7f2;
+  --sidebar-primary: #f8f7f2;
+  --sidebar-primary-foreground: #103d30;
+  --sidebar-accent: rgb(255 255 255 / 0.08);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.1);
+  --sidebar-ring: #e99a45;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01", "ss03";
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 {
+    @apply text-forest-900 tracking-tight;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-forest-600;
+  }
+  ::selection {
+    @apply bg-forest-100 text-forest-900;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Numbers that line up in tables and stat cards */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Small uppercase label above a heading */
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-forest-500;
+  }
+  /* Faint dotted texture for hero and empty areas */
+  .bg-dots {
+    background-image: radial-gradient(rgb(20 92 67 / 0.12) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
+
+/* ---------- Leaflet maps ---------- */
+.leaflet-container { font-family: inherit; }
+.mirembe-marker { background: none; border: 0; }
+.mirembe-marker:focus-visible { outline: none; }
+.mirembe-marker:focus-visible svg path { stroke: var(--color-ember-400); stroke-width: 3; }
+.leaflet-tooltip.mirembe-tooltip {
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--color-forest-800);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  box-shadow: 0 4px 12px rgb(16 61 48 / 0.25);
+}
+.leaflet-tooltip.mirembe-tooltip::before { display: none; }
+.leaflet-control-zoom.leaflet-bar { border: 0; box-shadow: 0 2px 8px rgb(16 61 48 / 0.18); border-radius: 0.75rem; overflow: hidden; }
+.leaflet-control-zoom.leaflet-bar a { color: var(--color-forest-800); }

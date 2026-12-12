@@ -1,0 +1,15 @@
+# Local PostgreSQL for development and tests. Production uses Neon.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mirembe-postgres
+    environment:
+      POSTGRES_USER: mirembe
+      POSTGRES_PASSWORD: mirembe
+      POSTGRES_DB: mirembe_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - mirembe-pg:/var/lib/postgresql/data
+volumes:
+  mirembe-pg:

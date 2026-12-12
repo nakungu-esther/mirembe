@@ -1,0 +1,364 @@
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Ban, Building, Building2, Shapes, CheckCircle2, FileText, HandHeart, LifeBuoy, Mail, MapPin, Phone, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { ROLE_LABEL } from '@/constants/navigation';
+import { availabilityInfo } from '@/constants/directory';
+import { registrationRows } from '@/pages/shared/SharedPages';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { PageHeader } from '@/components/common/PageHeader';
+import { ErrorState } from '@/components/common/ErrorState';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PageSkeleton } from '@/components/common/LoadingState';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { DetailList } from '@/components/common/DetailList';
+import { CategoryTag } from '@/components/common/CategoryTag';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { SectionCard } from '@/components/dashboard/SectionCard';
+import { DataTable } from '@/components/tables/DataTable';
+import { TableToolbar } from '@/components/tables/TableToolbar';
+import { districtOptions } from '@/components/forms/fields';
+import { CATEGORIES, categoryLabel } from '@/constants/categories';
+import { DOCUMENT_TYPE, ORG_STATUS } from '@/constants/status';
+import { useActionMutation } from '@/hooks/useActionMutation';
+import { useListState } from '@/hooks/useListState';
+import { adminService } from '@/services/adminService';
+import { ApiError } from '@/services/api';
+import type { Organization, OrganizationType, OrganizationVerificationStatus, SupportCategory } from '@/types/api';
+import { formatDate, formatNumber, formatRelative } from '@/utils/format';
+import { adminKeys } from './AdminPlatformPages';
+
+const TYPE_SHORT: Record<OrganizationType, string> = { CBO: 'CBO', NGO: 'NGO', REHABILITATION_CENTRE: 'Rehabilitation' };
+const DIRECTORY_COPY: Record<OrganizationType, { title: string; description: string; empty: string; icon: typeof Building2 }> = {
+  CBO: { title: 'CBO management', description: 'Community-based organisations that verify cases and coordinate support.', empty: 'No CBOs registered yet', icon: Building2 },
+  NGO: { title: 'NGO management', description: 'Non-governmental organisations that receive referrals and deliver support.', empty: 'No NGOs registered yet', icon: HandHeart },
+  REHABILITATION_CENTRE: { title: 'Rehabilitation centres', description: 'Licensed facilities that receive referrals and run recovery programmes. Their exact locations are never published.', empty: 'No rehabilitation centres registered yet', icon: LifeBuoy },
+};
+
+function useOrgColumns(type: OrganizationType | null): ColumnDef<Organization, unknown>[] {
+  return useMemo(() => {
+    const cols: ColumnDef<Organization, unknown>[] = [
+      { header: 'Organisation', cell: ({ row }) => (
+        <div className="min-w-0">
+          <Link to={`/admin/organisations/${row.original.id}`} className="font-semibold text-forest-900 hover:text-forest-700 hover:underline">{row.original.name}</Link>
+          <p className="truncate text-xs text-ink-subtle">{row.original.email}</p>
+        </div>
+      ) },
+      ...(type === null ? [{ header: 'Type', cell: ({ row }) => <span className="text-ink-muted">{TYPE_SHORT[row.original.type]}</span> } as ColumnDef<Organization, unknown>] : []),
+      { header: 'District', cell: ({ row }) => <span className="text-ink-muted">{row.original.district}</span> },
+      { header: 'Serves', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.districtsServed.length ? `${row.original.districtsServed.length} districts` : '—'}</span> },
+      ...(type !== 'CBO' ? [
+        { header: 'Services', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.services?.length ?? 0}</span> },
+        { header: 'Capacity', meta: { className: 'hidden md:table-cell text-right' }, cell: ({ row }) => <span className="tabular">{formatNumber(row.original.availableCapacity)}</span> },
+      ] as ColumnDef<Organization, unknown>[] : []),
+      { header: 'Registered', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.createdAt)}</span> },
+      { header: 'Status', cell: ({ row }) => <StatusBadge meta={ORG_STATUS[row.original.verificationStatus]} size="sm" /> },
+    ];
+    return cols;
+  }, [type]);
+}
+
+function Directory({ type }: { type: OrganizationType | null }) {
+  const list = useListState(['status', 'district', 'category', 'type'] as const);
+  const columns = useOrgColumns(type);
+  const q = useQuery({
+    queryKey: [...adminKeys.orgs, type, list.page, list.search, list.filters],
+    queryFn: () => adminService.listOrganizations({
+      type: type ?? ((list.filters.type || undefined) as OrganizationType | undefined), page: list.page, pageSize: list.pageSize, search: list.search || undefined,
+      status: (list.filters.status || undefined) as OrganizationVerificationStatus | undefined, district: list.filters.district || undefined,
+      category: (list.filters.category || undefined) as SupportCategory | undefined,
+    }),
+    placeholderData: (prev) => prev,
+  });
+  const copy = type ? DIRECTORY_COPY[type] : { title: 'All organisations', description: 'Every registered organisation, whatever its type or verification status.', empty: 'No organisations registered yet', icon: Building };
+  const Icon = copy.icon;
+  return (
+    <>
+      <PageHeader title={copy.title} description={copy.description} />
+      <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search name or email' }} hasFilters={list.hasFilters} onClear={list.clear}
+        filters={[
+          { key: 'status', label: 'Statuses', value: list.filters.status, options: Object.entries(ORG_STATUS).map(([v, m]) => ({ value: v, label: m.label })), onChange: (v) => list.setFilter('status', v) },
+          { key: 'district', label: 'Districts', value: list.filters.district, options: districtOptions, onChange: (v) => list.setFilter('district', v) },
+          ...(type === null ? [{ key: 'type', label: 'Types', value: list.filters.type, options: (Object.keys(TYPE_SHORT) as OrganizationType[]).map((t) => ({ value: t, label: ROLE_LABEL[t] })), onChange: (v: string) => list.setFilter('type', v) }] : []),
+          ...(type !== 'CBO' ? [{ key: 'category', label: 'Services', value: list.filters.category, options: CATEGORIES.map((c) => ({ value: c.value, label: c.label })), onChange: (v: string) => list.setFilter('category', v) }] : []),
+        ]} />
+      <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
+        rowHref={(o) => `/admin/organisations/${o.id}`}
+        empty={<EmptyState icon={Icon} title={list.hasFilters ? 'No organisations match' : copy.empty} description={list.hasFilters ? 'Try a different filter.' : 'Organisations register from the public site.'} />} />
+    </>
+  );
+}
+
+export const AdminCboDirectoryPage = () => <Directory type="CBO" />;
+export const AdminNgoDirectoryPage = () => <Directory type="NGO" />;
+export const AdminRehabilitationCentresPage = () => <Directory type="REHABILITATION_CENTRE" />;
+export const AdminAllOrganisationsPage = () => <Directory type={null} />;
+
+// ---------------------------------------------------------------- Verification monitoring
+const STAGES: [OrganizationVerificationStatus, string][] = [
+  ['PENDING', 'Waiting'], ['UNDER_REVIEW', 'Under review'], ['EXPIRED', 'Expired'], ['UNAVAILABLE', 'Unavailable'], ['REJECTED', 'Rejected'],
+];
+const STAGE_EMPTY: Partial<Record<OrganizationVerificationStatus, string>> = {
+  PENDING: 'No organisations waiting', UNDER_REVIEW: 'Nothing under review', EXPIRED: 'No expired verifications', UNAVAILABLE: 'No verifications marked unavailable', REJECTED: 'No rejected registrations',
+};
+export function AdminVerificationPage() {
+  const list = useListState(['stage'] as const);
+  const columns = useOrgColumns(null);
+  const status: OrganizationVerificationStatus = STAGES.some(([k]) => k === list.filters.stage) ? (list.filters.stage as OrganizationVerificationStatus) : 'PENDING';
+  const q = useQuery({
+    queryKey: [...adminKeys.orgs, 'queue', status, list.page],
+    queryFn: () => adminService.listOrganizations({ status, page: list.page, pageSize: list.pageSize, sortBy: 'createdAt', sortOrder: 'asc' }),
+    placeholderData: (prev) => prev,
+  });
+  const counts = useQuery({
+    queryKey: [...adminKeys.orgs, 'queue-counts'],
+    queryFn: async () => {
+      const totals = await Promise.all(STAGES.map(([k]) => adminService.listOrganizations({ status: k, pageSize: 1 }).then((r) => [k, r.meta.total] as const)));
+      return Object.fromEntries(totals) as Record<OrganizationVerificationStatus, number>;
+    },
+  });
+  const tabs = STAGES;
+  return (
+    <>
+      <PageHeader title="Verification monitoring" description="Every organisation that is not currently verified, oldest first. None of them can work on cases until verification is complete." />
+      <div className="mb-4 flex gap-3 rounded-xl bg-cream-50 p-4 text-sm text-ink-muted ring-1 ring-cream-200">
+        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-forest-600" />
+        <p>Uganda’s URSB, NGO Bureau and licensing registries do not offer a public verification API, so verification is a <strong className="text-forest-900">document review</strong>: check the submitted registration numbers and documents with the issuing authority, then decide. Verifications lapse automatically (<em>Expired</em>) when the permit or licence they relied on expires.</p>
+      </div>
+      <div role="tablist" className="mb-4 inline-flex max-w-full flex-wrap rounded-xl border border-cream-300 bg-white p-1 shadow-card">
+        {tabs.map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={status === key} onClick={() => list.setFilter('stage', key === 'PENDING' ? '' : key)}
+            className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${status === key ? 'bg-forest-600 text-white' : 'text-ink-muted hover:text-forest-800'}`}>
+            {label}{counts.data && <span className={`tabular rounded-full px-1.5 text-xs ${status === key ? 'bg-white/20' : 'bg-cream-200'}`}>{counts.data[key]}</span>}
+          </button>
+        ))}
+      </div>
+      <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
+        rowHref={(o) => `/admin/organisations/${o.id}`}
+        empty={<EmptyState icon={ShieldCheck} title={STAGE_EMPTY[status] ?? 'Nothing here'} />} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Organisation detail
+export function AdminOrganizationDetailPage() {
+  const { id = '' } = useParams();
+  const q = useQuery({ queryKey: [...adminKeys.orgs, id], queryFn: () => adminService.getOrganization(id) });
+  const [decision, setDecision] = useState<'VERIFIED' | 'REJECTED' | 'UNAVAILABLE' | null>(null);
+  const [expiresAt, setExpiresAt] = useState('');
+  const startReview = useActionMutation({
+    mutationFn: () => adminService.verifyOrganization(id, 'UNDER_REVIEW'),
+    success: 'Review started',
+    successDescription: 'The organisation has been told its registration is being reviewed.',
+    invalidate: [adminKeys.orgs, adminKeys.dashboard],
+  });
+  const [note, setNote] = useState('');
+  const verify = useActionMutation({
+    mutationFn: () => adminService.verifyOrganization(id, decision!, note || undefined, decision === 'VERIFIED' && expiresAt ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : undefined),
+    success: (o) => (o.verificationStatus === 'VERIFIED' ? `${o.name} is verified` : o.verificationStatus === 'UNAVAILABLE' ? `Verification of ${o.name} marked unavailable` : `${o.name} was not approved`),
+    successDescription: 'The organisation has been notified.',
+    invalidate: [adminKeys.orgs, adminKeys.dashboard],
+    onSuccess: () => { setDecision(null); setNote(''); setExpiresAt(''); },
+  });
+
+  if (q.isLoading) return <PageSkeleton />;
+  if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Organisation not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
+  const o = q.data;
+  const isNgo = o.type !== 'CBO';
+  const canDecide = o.verificationStatus !== 'VERIFIED';
+
+  return (
+    <>
+      <PageHeader eyebrow={ROLE_LABEL[o.type]} title={o.name}
+        description={<span className="inline-flex items-center gap-1.5"><MapPin className="size-4" />{o.district} · registered {formatDate(o.createdAt)}</span>}
+        actions={
+          <>
+            <StatusBadge meta={ORG_STATUS[o.verificationStatus]} />
+            {o.verificationStatus === 'PENDING' && <Button variant="outline" onClick={() => startReview.mutate()} disabled={startReview.isPending}><Search /> Start review</Button>}
+            {canDecide && o.verificationStatus !== 'UNAVAILABLE' && <Button variant="outline" onClick={() => setDecision('UNAVAILABLE')}><Ban /> Unavailable</Button>}
+            {canDecide && <Button onClick={() => setDecision('VERIFIED')}><CheckCircle2 /> Verify</Button>}
+            {o.verificationStatus !== 'REJECTED' && <Button variant="destructive-outline" onClick={() => setDecision('REJECTED')}><XCircle /> {o.verificationStatus === 'VERIFIED' ? 'Revoke' : 'Reject'}</Button>}
+          </>
+        } />
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="space-y-6">
+          <SectionCard title="Details">
+            {o.description && <p className="mb-6 text-sm whitespace-pre-line text-forest-900">{o.description}</p>}
+            <DetailList items={[
+              { label: 'Email', value: <a href={`mailto:${o.email}`} className="inline-flex items-center gap-1.5 hover:underline"><Mail className="size-3.5 text-ink-subtle" />{o.email}</a> },
+              { label: 'Phone', value: o.phone ? <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-ink-subtle" />{o.phone}</span> : null },
+              { label: 'Address', value: o.address },
+              { label: 'Contact person', value: o.contactPerson },
+              { label: 'Website', value: o.website },
+              { label: 'Operating hours', value: o.operatingHours },
+              { label: 'Availability', value: o.availability ? availabilityInfo(o.availability).label : null },
+              { label: 'Communities served', value: o.communitiesServed },
+              { label: 'Registration number', value: o.registrationNumber },
+              ...registrationRows(o.registrationDetails),
+              { label: 'Registered location', value: o.latitude != null && o.longitude != null ? `${o.latitude.toFixed(5)}, ${o.longitude.toFixed(5)} (private)` : null },
+              { label: 'Public map', value: o.publicLatitude == null ? 'Not shown' : o.locationVisibility === 'APPROXIMATE' ? 'General area only (point moved 1–2 km)' : 'Exact location' },
+              { label: 'Districts served', value: o.districtsServed.length ? o.districtsServed.join(', ') : null, wide: true },
+              ...(isNgo ? [
+                { label: 'Available capacity', value: formatNumber(o.availableCapacity) },
+                { label: 'Eligibility', value: o.eligibilityCriteria, wide: true },
+              ] : []),
+            ]} />
+          </SectionCard>
+          <SectionCard title="Supporting documents" description="References submitted by the organisation. Check them against the issuing registry." flush>
+            {!o.verificationDocuments?.length ? <EmptyState compact icon={FileText} title="No documents submitted" description="The organisation can add them from its Verification page." /> : (
+              <ul className="divide-y divide-cream-200">
+                {o.verificationDocuments.map((d) => (
+                  <li key={d.id} className="flex items-start gap-3 px-5 py-3.5 sm:px-6">
+                    <FileText className="mt-0.5 size-4 shrink-0 text-forest-600" />
+                    <div className="min-w-0 text-sm">
+                      <p className="font-medium text-forest-900">{d.title} <span className="font-normal text-ink-subtle">· {DOCUMENT_TYPE[d.type]}</span></p>
+                      <p className="break-all text-ink-muted">{d.reference}</p>
+                      {d.note && <p className="text-xs text-ink-subtle">{d.note}</p>}
+                      <p className="text-[11px] text-ink-subtle">Added {formatDate(d.createdAt)}{d.submittedBy && ` by ${d.submittedBy.fullName}`}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+          {(
+            <SectionCard title="Services" description={`${o.services?.length ?? 0} listed`} flush>
+              {!o.services?.length ? <EmptyState compact icon={HandHeart} title="No services listed" /> : (
+                <ul className="divide-y divide-cream-200">
+                  {o.services.map((s) => (
+                    <li key={s.id} className="flex items-start justify-between gap-4 px-5 py-3.5 sm:px-6">
+                      <div><p className="text-sm font-medium text-forest-900">{s.name}</p>{s.description && <p className="text-xs text-ink-muted">{s.description}</p>}</div>
+                      <div className="flex shrink-0 items-center gap-2"><span className="text-xs text-ink-subtle">{categoryLabel(s.category)}</span>{!s.isActive && <StatusBadge size="sm" meta={{ label: 'Paused', tone: 'neutral' }} />}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
+          )}
+        </div>
+        <div className="space-y-6">
+          <SectionCard title="Verification">
+            <DetailList columns={1} items={[
+              { label: 'Status', value: <StatusBadge meta={ORG_STATUS[o.verificationStatus]} size="sm" /> },
+              { label: 'Method', value: o.verificationMethod === 'DOCUMENT_REVIEW' ? 'Document review by an administrator' : o.verificationMethod },
+              { label: 'Valid until', value: o.verificationExpiresAt ? formatDate(o.verificationExpiresAt) : null },
+              { label: 'Review started', value: o.reviewStartedAt ? formatDate(o.reviewStartedAt) : null },
+              { label: 'Verified', value: o.verifiedAt ? `${formatDate(o.verifiedAt)}${o.verifiedBy ? ` by ${o.verifiedBy.fullName}` : ''}` : null },
+              { label: 'Note', value: o.verificationNote },
+              ...(o.rejectionReason ? [{ label: 'Rejection reason', value: <span className="text-red-800">{o.rejectionReason}</span> }] : []),
+            ]} />
+          </SectionCard>
+          {o._count && (
+            <SectionCard title="Activity">
+              <DetailList columns={1} items={isNgo
+                ? [{ label: 'Referrals received', value: formatNumber(o._count.referrals) }, { label: 'User accounts', value: formatNumber(o._count.users) }]
+                : [{ label: 'Reports assigned', value: formatNumber(o._count.assignedReports) }, { label: 'Support requests', value: formatNumber(o._count.supportRequests) }, { label: 'User accounts', value: formatNumber(o._count.users) }]} />
+            </SectionCard>
+          )}
+          {o.users && o.users.length > 0 && (
+            <SectionCard title="People" flush>
+              <ul className="divide-y divide-cream-200">
+                {o.users.map((u) => (
+                  <li key={u.id} className="px-5 py-3 text-sm sm:px-6">
+                    <p className="font-medium text-forest-900">{u.fullName}{!u.isActive && <span className="ml-2 text-xs text-ink-subtle">deactivated</span>}</p>
+                    <p className="text-xs text-ink-subtle">{u.email} · {u.lastLoginAt ? `signed in ${formatRelative(u.lastLoginAt)}` : 'never signed in'}</p>
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
+        </div>
+      </div>
+
+      <ConfirmDialog open={!!decision} onOpenChange={(v) => !v && setDecision(null)} pending={verify.isPending} tone={decision === 'REJECTED' ? 'destructive' : 'default'}
+        confirmDisabled={decision !== 'VERIFIED' && note.trim().length < 5}
+        title={decision === 'VERIFIED' ? `Verify ${o.name}?` : decision === 'UNAVAILABLE' ? `Mark verification of ${o.name} unavailable?` : `${o.verificationStatus === 'VERIFIED' ? 'Revoke verification for' : 'Reject'} ${o.name}?`}
+        description={decision === 'VERIFIED'
+          ? `Confirm you have checked the registration documents with the issuing authority. They will be able to ${isNgo ? 'receive referrals' : 'be assigned reports and send referrals'} and appear in the public directory.`
+          : decision === 'UNAVAILABLE'
+            ? 'Use this when verification cannot be completed for now, for example because a registry cannot be reached. The organisation sees your explanation and can resubmit later.'
+            : 'They will not be able to work on cases. Give the reason; the organisation will see it.'}
+        confirmLabel={decision === 'VERIFIED' ? 'Verify organisation' : decision === 'UNAVAILABLE' ? 'Mark unavailable' : o.verificationStatus === 'VERIFIED' ? 'Revoke' : 'Reject'} onConfirm={() => verify.mutate()}>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="verify-note">{decision === 'VERIFIED' ? 'Note' : decision === 'UNAVAILABLE' ? 'Explanation' : 'Reason'} {decision === 'VERIFIED' && <span className="font-normal text-ink-subtle">(optional)</span>}</Label>
+            <Textarea id="verify-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
+          </div>
+          {decision === 'VERIFIED' && (
+            <div className="space-y-2">
+              <Label htmlFor="verify-expiry">Valid until <span className="font-normal text-ink-subtle">(optional)</span></Label>
+              <Input id="verify-expiry" type="date" value={expiresAt} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setExpiresAt(e.target.value)} className="sm:w-56" />
+              <p className="text-xs text-ink-subtle">Leave empty to use the permit or licence expiry from the registration, if there is one.</p>
+            </div>
+          )}
+        </div>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Service categories
+/**
+ * The platform's support categories (a fixed list the API validates against) with live counts:
+ * how many organisations offer each, and how much demand reports and requests show for it.
+ */
+export function AdminServiceCategoriesPage() {
+  const q = useQuery({ queryKey: [...adminKeys.orgs, 'service-categories'], queryFn: adminService.serviceCategories });
+  const rows = q.data ?? [];
+  const gaps = rows.filter((r) => r.reports + r.supportRequests > 0 && r.verifiedOrganizations === 0);
+  return (
+    <>
+      <PageHeader title="Service categories" description="Categories organisations register services under and the public reports needs in. Counts come from live records." />
+      {q.isLoading ? <PageSkeleton /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : (
+        <div className="space-y-6">
+          {gaps.length > 0 && (
+            <div className="flex gap-3 rounded-2xl bg-ember-50 p-5 text-sm text-ember-800 ring-1 ring-ember-100">
+              <Shapes className="size-5 shrink-0" />
+              <p><strong>Coverage gaps:</strong> {gaps.map((g) => categoryLabel(g.category)).join(', ')} {gaps.length === 1 ? 'has' : 'have'} reported needs but no verified organisation offering the service.</p>
+            </div>
+          )}
+          <SectionCard flush>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-cream-200 text-left text-xs text-ink-subtle">
+                    <th scope="col" className="px-5 py-3 font-medium sm:px-6">Category</th>
+                    <th scope="col" className="px-3 py-3 text-right font-medium">Active services</th>
+                    <th scope="col" className="hidden px-3 py-3 text-right font-medium md:table-cell">Available now</th>
+                    <th scope="col" className="px-3 py-3 text-right font-medium">Organisations</th>
+                    <th scope="col" className="px-3 py-3 text-right font-medium">Verified</th>
+                    <th scope="col" className="hidden px-3 py-3 text-right font-medium lg:table-cell">Paused services</th>
+                    <th scope="col" className="px-3 py-3 text-right font-medium">Reports</th>
+                    <th scope="col" className="hidden px-3 py-3 text-right font-medium md:table-cell">Requests</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-cream-200">
+                  {rows.map((r) => (
+                    <tr key={r.category}>
+                      <th scope="row" className="px-5 py-3 text-left font-normal sm:px-6">
+                        <Link to={`/admin/organisations?category=${r.category}`} className="hover:underline"><CategoryTag category={r.category} /></Link>
+                      </th>
+                      <td className="tabular px-3 py-3 text-right font-semibold text-forest-900">{r.activeServices}</td>
+                      <td className="tabular hidden px-3 py-3 text-right text-ink-muted md:table-cell">{r.availableServices}</td>
+                      <td className="tabular px-3 py-3 text-right text-ink-muted">{r.organizations}</td>
+                      <td className={`tabular px-3 py-3 text-right ${r.verifiedOrganizations === 0 && r.reports + r.supportRequests > 0 ? 'font-semibold text-ember-700' : 'text-ink-muted'}`}>{r.verifiedOrganizations}</td>
+                      <td className="tabular hidden px-3 py-3 text-right text-ink-muted lg:table-cell">{r.inactiveServices}</td>
+                      <td className="tabular px-3 py-3 text-right text-ink-muted">{r.reports}</td>
+                      <td className="tabular hidden px-3 py-3 text-right text-ink-muted md:table-cell">{r.supportRequests}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </SectionCard>
+          <p className="text-xs text-ink-subtle">Categories are fixed by the platform so that reports, services and the public directory always match. Organisations manage their own services within them.</p>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,413 @@
+// Pages every organisation workspace has: services, capacity, notifications and account settings.
+// All data comes from the API; the server scopes each call to the signed-in user and organisation.
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { BellOff, CheckCheck, Gauge, KeyRound, Loader2, Pencil, Plus, Trash2, UserRound, Wrench } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { PageHeader } from '@/components/common/PageHeader';
+import { ErrorState } from '@/components/common/ErrorState';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PageSkeleton } from '@/components/common/LoadingState';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { CategoryTag } from '@/components/common/CategoryTag';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { SectionCard } from '@/components/dashboard/SectionCard';
+import { DistrictsMultiField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
+import { notificationKeys } from '@/components/layout/NotificationMenu';
+import { CATEGORIES } from '@/constants/categories';
+import { ASSISTANCE_TYPES, AVAILABILITY, TARGET_BENEFICIARIES, availabilityInfo } from '@/constants/directory';
+import { ORG_PATHS, ROLE_LABEL, isProviderRole } from '@/constants/navigation';
+import { useAuth, useCurrentUser } from '@/hooks/useAuth';
+import { useActionMutation } from '@/hooks/useActionMutation';
+import { serviceService, type ServiceInput } from '@/services/serviceService';
+import { organizationService } from '@/services/organizationService';
+import { notificationService } from '@/services/notificationService';
+import { authService } from '@/services/authService';
+import type { Notification, Service, ServiceAvailability, SupportCategory } from '@/types/api';
+import { formatDateTime, formatRelative, pluralize } from '@/utils/format';
+import { cn } from '@/lib/utils';
+
+const servicesKey = ['organization', 'services'] as const;
+const availabilityTone = { success: 'success', warning: 'waiting', info: 'info', neutral: 'neutral' } as const;
+
+// ---------------------------------------------------------------- Service management
+export function ServiceManagementPage() {
+  const user = useCurrentUser();
+  const orgId = user.organization?.id;
+  const provider = isProviderRole(user.role);
+  const q = useQuery({ queryKey: [...servicesKey, orgId], queryFn: () => serviceService.list({ organizationId: orgId, includeInactive: true }), enabled: !!orgId });
+  const [editing, setEditing] = useState<Service | 'new' | null>(null);
+  const [removing, setRemoving] = useState<Service | null>(null);
+  const toggle = useActionMutation({
+    mutationFn: (s: Service) => serviceService.update(s.id, { isActive: !s.isActive }),
+    success: (s) => (s.isActive ? `${s.name} is offered again` : `${s.name} is paused`), invalidate: [servicesKey, ['organization']],
+  });
+  const remove = useActionMutation({
+    mutationFn: (s: Service) => serviceService.remove(s.id), success: 'Service removed', invalidate: [servicesKey, ['organization']], onSuccess: () => setRemoving(null),
+  });
+  return (
+    <>
+      <PageHeader title={provider ? 'Service management' : 'Services'}
+        description={provider
+          ? 'CBOs find you by the services you offer and the districts you serve. Once you are verified, active services also appear in the public directory.'
+          : 'Services your organisation provides directly. Once you are verified, active services appear in the public directory.'}
+        actions={<Button onClick={() => setEditing('new')}><Plus /> Add service</Button>} />
+      <SectionCard title="Services you offer" flush>
+        {q.isLoading ? <div className="h-48 animate-pulse" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? (
+          <EmptyState icon={Wrench} title="No services listed" description="Add the support you provide so the right cases reach you." action={<Button variant="outline" onClick={() => setEditing('new')}><Plus /> Add service</Button>} />
+        ) : (
+          <ul className="divide-y divide-cream-200">
+            {q.data.map((s) => {
+              const a = availabilityInfo(s.availability);
+              return (
+                <li key={s.id} className="flex flex-wrap items-start gap-4 px-5 py-4 sm:px-6">
+                  <CategoryTag category={s.category} short className="w-36 shrink-0" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="flex flex-wrap items-center gap-2 font-medium text-forest-900">
+                      {s.name}
+                      {s.isActive ? <StatusBadge size="sm" meta={{ label: a.label, tone: availabilityTone[a.tone] }} /> : <StatusBadge size="sm" meta={{ label: 'Paused', tone: 'neutral' }} />}
+                    </p>
+                    {s.description && <p className="text-sm text-ink-muted">{s.description}</p>}
+                    <p className="text-xs text-ink-subtle">
+                      {[s.assistanceType, s.eligibility && `Eligibility: ${s.eligibility}`, s.districtsServed.length > 0 && pluralize(s.districtsServed.length, 'district'),
+                        s.availableCapacity !== null && `${s.availableCapacity} places`].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Switch checked={s.isActive} onCheckedChange={() => toggle.mutate(s)} aria-label={s.isActive ? `Pause ${s.name}` : `Offer ${s.name}`} disabled={toggle.isPending} />
+                    <Button variant="ghost" size="icon-sm" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`}><Pencil /></Button>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setRemoving(s)} aria-label={`Remove ${s.name}`}><Trash2 className="text-red-600" /></Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SectionCard>
+      {editing && <ServiceDialog service={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} pending={remove.isPending} tone="destructive" onConfirm={() => removing && remove.mutate(removing)}
+        title={`Remove ${removing?.name}?`} description="You will no longer be found for this service. To stop it temporarily, pause it instead." confirmLabel="Remove service" />
+    </>
+  );
+}
+
+const serviceSchema = z.object({
+  name: z.string().trim().min(2, 'Name the service').max(120),
+  category: z.string().min(1, 'Choose a category'),
+  description: z.string().trim().max(2000),
+  assistanceType: z.string(),
+  eligibility: z.string().trim().max(1000),
+  districtsServed: z.array(z.string()),
+  targetBeneficiaries: z.array(z.string()),
+  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE']),
+  availableCapacity: z.string().trim().refine((v) => v === '' || /^\d+$/.test(v), 'Enter a whole number or leave empty'),
+  referralRequirements: z.string().trim().max(600),
+  applicationInstructions: z.string().trim().max(600),
+});
+type ServiceValues = z.infer<typeof serviceSchema>;
+
+function ServiceDialog({ service, onClose }: { service: Service | null; onClose: () => void }) {
+  const form = useForm<ServiceValues>({
+    resolver: zodResolver(serviceSchema),
+    defaultValues: {
+      name: service?.name ?? '', category: service?.category ?? '', description: service?.description ?? '', assistanceType: service?.assistanceType ?? '',
+      eligibility: service?.eligibility ?? '', districtsServed: service?.districtsServed ?? [], targetBeneficiaries: service?.targetBeneficiaries ?? [],
+      availability: service?.availability ?? 'AVAILABLE', availableCapacity: service?.availableCapacity == null ? '' : String(service.availableCapacity),
+      referralRequirements: service?.referralRequirements ?? '', applicationInstructions: service?.applicationInstructions ?? '',
+    },
+  });
+  const save = useActionMutation({
+    mutationFn: (v: ServiceValues) => {
+      const body: ServiceInput = {
+        name: v.name, category: v.category as SupportCategory, description: v.description || undefined, assistanceType: v.assistanceType || undefined,
+        eligibility: v.eligibility || undefined, districtsServed: v.districtsServed, targetBeneficiaries: v.targetBeneficiaries, availability: v.availability as ServiceAvailability,
+        availableCapacity: v.availableCapacity === '' ? null : Number(v.availableCapacity),
+        referralRequirements: v.referralRequirements || undefined, applicationInstructions: v.applicationInstructions || undefined,
+      };
+      return service ? serviceService.update(service.id, body) : serviceService.create(body);
+    },
+    success: service ? 'Service updated' : 'Service added', invalidate: [servicesKey, ['organization']], onSuccess: onClose,
+    onError: (err) => applyServerErrors(form, err),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-2xl sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{service ? 'Edit service' : 'Add a service'}</DialogTitle><DialogDescription>Describe one kind of support you provide.</DialogDescription></DialogHeader>
+        <Form {...form}>
+          <form id="service-form" onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField control={form.control} name="name" label="Service name" placeholder="e.g. Emergency food parcels" />
+              <SelectField control={form.control} name="category" label="Category" options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+              <SelectField control={form.control} name="assistanceType" label="Type of assistance" optional options={ASSISTANCE_TYPES.map((a) => ({ value: a, label: a }))} />
+              <SelectField control={form.control} name="availability" label="Availability" options={AVAILABILITY.map((a) => ({ value: a.value, label: a.label }))} />
+            </div>
+            <TextareaField control={form.control} name="description" label="Description" optional rows={3} maxLength={2000} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField control={form.control} name="eligibility" label="Who is eligible" optional />
+              <TextField control={form.control} name="availableCapacity" label="Places available" optional inputMode="numeric" description="Leave empty if you do not count places." />
+            </div>
+            <DistrictsMultiField control={form.control} name="districtsServed" label="Districts where this service is offered" optional />
+            <FormField control={form.control} name="targetBeneficiaries" render={({ field }) => (
+              <FormItem>
+                <Label>Who it is for <span className="font-normal text-ink-subtle">(optional)</span></Label>
+                <FormControl>
+                  <div role="group" aria-label="Who it is for" className="flex flex-wrap gap-2">
+                    {TARGET_BENEFICIARIES.map((b) => {
+                      const on = (field.value as string[]).includes(b);
+                      return (
+                        <button key={b} type="button" aria-pressed={on} onClick={() => field.onChange(on ? (field.value as string[]).filter((x) => x !== b) : [...(field.value as string[]), b])}
+                          className={cn('rounded-full px-3 py-1 text-xs font-medium ring-1 transition-colors', on ? 'bg-forest-700 text-white ring-forest-700' : 'bg-white text-ink-muted ring-cream-300 hover:text-forest-800')}>
+                          {b}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <TextareaField control={form.control} name="referralRequirements" label="Referral requirements" optional rows={2} maxLength={600} />
+            <TextareaField control={form.control} name="applicationInstructions" label="How to apply" optional rows={2} maxLength={600} />
+          </form>
+        </Form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button type="submit" form="service-form" disabled={save.isPending}>{save.isPending && <Loader2 className="animate-spin" />} Save</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Capacity
+const capacitySchema = z.object({
+  availableCapacity: z.string().trim().regex(/^\d+$/, 'Enter a whole number'),
+  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE']),
+  operatingHours: z.string().trim().max(200),
+  districtsServed: z.array(z.string()),
+  acceptsPublicEnquiries: z.boolean(),
+  requiresReferral: z.boolean(),
+});
+type CapacityValues = z.infer<typeof capacitySchema>;
+
+export function CapacityPage() {
+  const user = useCurrentUser();
+  const rehab = user.role === 'REHABILITATION_CENTRE';
+  const q = useQuery({ queryKey: ['organization', 'me'], queryFn: organizationService.mine });
+  const form = useForm<CapacityValues>({ resolver: zodResolver(capacitySchema), defaultValues: { availableCapacity: '0', availability: 'AVAILABLE', operatingHours: '', districtsServed: [], acceptsPublicEnquiries: true, requiresReferral: false } });
+  useEffect(() => {
+    if (q.data) form.reset({
+      availableCapacity: String(q.data.availableCapacity), availability: q.data.availability ?? 'AVAILABLE', operatingHours: q.data.operatingHours ?? '',
+      districtsServed: q.data.districtsServed, acceptsPublicEnquiries: q.data.acceptsPublicEnquiries ?? true, requiresReferral: q.data.requiresReferral ?? false,
+    });
+  }, [q.data, form]);
+  const save = useActionMutation({
+    mutationFn: (v: CapacityValues) => organizationService.updateMine({
+      availableCapacity: Number(v.availableCapacity), availability: v.availability, districtsServed: v.districtsServed,
+      acceptsPublicEnquiries: v.acceptsPublicEnquiries, requiresReferral: v.requiresReferral, ...(v.operatingHours && { operatingHours: v.operatingHours }),
+    }),
+    success: 'Capacity saved', invalidate: [['organization'], ['provider']], onError: (err) => applyServerErrors(form, err),
+  });
+  const capacity = Number(form.watch('availableCapacity'));
+  return (
+    <>
+      <PageHeader title={rehab ? 'Capacity' : 'Capacity management'} description={rehab
+        ? 'How many clients you can admit now. CBOs choosing where to refer someone see this, and at 0 you are not offered as available.'
+        : 'How many more cases you can take on now. CBOs choosing whom to refer to see this, and at 0 you are not offered as available.'} />
+      {q.isLoading ? <PageSkeleton /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : (
+        <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+          <SectionCard title="Availability">
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-5">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <TextField control={form.control} name="availableCapacity" label={rehab ? 'Places available now' : 'Cases you can take on now'} inputMode="numeric" />
+                  <SelectField control={form.control} name="availability" label="Overall availability" options={AVAILABILITY.map((a) => ({ value: a.value, label: a.label }))} />
+                  <TextField control={form.control} name="operatingHours" label="Operating hours" optional placeholder="e.g. Mon–Fri, 8am–5pm" />
+                </div>
+                <DistrictsMultiField control={form.control} name="districtsServed" label="Districts served" description="You receive referrals for requests in these districts." />
+                <div className="space-y-3 rounded-xl bg-cream-50 p-4 ring-1 ring-cream-200">
+                  {([
+                    ['acceptsPublicEnquiries', 'Accept enquiries from the public', 'Your public profile tells people they may contact you directly.'],
+                    ['requiresReferral', 'Admission requires a referral', 'Your public profile tells people to come through a CBO or other referrer.'],
+                  ] as const).map(([name, label, hint]) => (
+                    <FormField key={name} control={form.control} name={name} render={({ field }) => (
+                      <FormItem className="flex items-start justify-between gap-4">
+                        <div><Label htmlFor={name}>{label}</Label><p className="text-xs text-ink-subtle">{hint}</p></div>
+                        <FormControl><Switch id={name} checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                      </FormItem>
+                    )} />
+                  ))}
+                </div>
+                <div className="flex justify-end"><Button type="submit" disabled={save.isPending || !form.formState.isDirty}>{save.isPending && <Loader2 className="animate-spin" />} Save capacity</Button></div>
+              </form>
+            </Form>
+          </SectionCard>
+          <SectionCard title="What CBOs see">
+            <div className="flex items-center gap-3">
+              <span className={cn('grid size-12 place-items-center rounded-xl', capacity > 0 ? 'bg-forest-50 text-forest-700' : 'bg-red-50 text-red-700')}><Gauge className="size-6" /></span>
+              <div>
+                <p className="tabular text-2xl font-bold text-forest-900">{Number.isFinite(capacity) ? capacity : '—'}</p>
+                <p className="text-sm text-ink-muted">{capacity > 0 ? 'Shown as available for new referrals' : 'Not offered as available'}</p>
+              </div>
+            </div>
+            <p className="mt-4 text-xs text-ink-subtle">Per-service places are set on each service. This number is the total you can take on across all services.</p>
+          </SectionCard>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Notifications
+export function NotificationsPage() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const q = useQuery({
+    queryKey: [...notificationKeys.all, 'history', page, unreadOnly],
+    queryFn: () => notificationService.list({ page, pageSize: 20, unreadOnly }),
+    placeholderData: (prev) => prev,
+  });
+  const markAll = useActionMutation({ mutationFn: notificationService.markAllRead, success: 'All notifications marked as read', invalidate: [notificationKeys.all] });
+  const markOne = useActionMutation({ mutationFn: (id: string) => notificationService.markRead(id), success: 'Marked as read', invalidate: [notificationKeys.all] });
+  const unread = q.data?.meta.unread ?? 0;
+
+  async function open(n: Notification) {
+    if (!n.readAt) {
+      try {
+        await notificationService.markRead(n.id);
+        void qc.invalidateQueries({ queryKey: notificationKeys.all });
+      } catch { /* opening the link still works; the item stays unread */ }
+    }
+    if (n.link) navigate(n.link);
+  }
+
+  return (
+    <>
+      <PageHeader title="Notifications" description={unread ? `${unread} unread` : 'You are all caught up.'}
+        actions={<Button variant="outline" onClick={() => markAll.mutate()} disabled={!unread || markAll.isPending}>{markAll.isPending ? <Loader2 className="animate-spin" /> : <CheckCheck />} Mark all read</Button>} />
+      <div role="radiogroup" aria-label="Show" className="mb-4 flex gap-2">
+        {([[false, 'All'], [true, 'Unread']] as const).map(([value, label]) => (
+          <button key={label} type="button" role="radio" aria-checked={unreadOnly === value} onClick={() => { setUnreadOnly(value); setPage(1); }}
+            className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors', unreadOnly === value ? 'bg-forest-700 text-white ring-forest-700' : 'bg-white text-ink-muted ring-cream-300 hover:text-forest-800')}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <SectionCard flush>
+        {q.isLoading ? <div className="h-64 animate-pulse" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.data.length ? (
+          <EmptyState icon={unreadOnly ? CheckCheck : BellOff} title={unreadOnly ? 'No unread notifications' : 'No notifications yet'} description="Updates on reports, referrals, verification and support appear here." />
+        ) : (
+          <ul className="divide-y divide-cream-200">
+            {q.data.data.map((n) => (
+              <li key={n.id} className={cn('flex items-start gap-3 px-5 py-4 sm:px-6', !n.readAt && 'bg-forest-50/40')}>
+                <span aria-hidden className={cn('mt-2 size-2 shrink-0 rounded-full', n.readAt ? 'bg-cream-300' : 'bg-ember-400')} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-forest-900">{n.title}{!n.readAt && <span className="sr-only"> (unread)</span>}</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">{n.message}</p>
+                  <p className="mt-1 text-xs text-ink-subtle" title={formatDateTime(n.createdAt)}>{formatRelative(n.createdAt)}</p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  {n.link && <Button variant="outline" size="sm" onClick={() => void open(n)}>Open</Button>}
+                  {!n.readAt && <Button variant="ghost" size="sm" onClick={() => markOne.mutate(n.id)} disabled={markOne.isPending}>Mark read</Button>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+      {q.data && q.data.meta.totalPages > 1 && (
+        <nav aria-label="Pagination" className="mt-4 flex items-center justify-between text-sm text-ink-muted">
+          <span>Page {q.data.meta.page} of {q.data.meta.totalPages}</span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={page >= q.data.meta.totalPages} onClick={() => setPage((p) => p + 1)}>Next</Button>
+          </div>
+        </nav>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Account settings
+const accountSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your full name').max(120),
+  phone: z.string().trim().max(40),
+});
+const passwordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password'),
+  newPassword: z.string().min(8, 'At least 8 characters').max(128).regex(/[A-Za-z]/, 'Include a letter').regex(/\d/, 'Include a number'),
+  confirm: z.string(),
+}).refine((v) => v.newPassword === v.confirm, { message: 'The passwords do not match', path: ['confirm'] });
+
+/** Name, phone and password of the signed-in user. Used on every role's settings page. */
+export function AccountSettingsSections() {
+  const user = useCurrentUser();
+  const { reload } = useAuth();
+  const account = useForm<z.infer<typeof accountSchema>>({ resolver: zodResolver(accountSchema), defaultValues: { fullName: user.fullName, phone: user.phone ?? '' } });
+  const pw = useForm<z.infer<typeof passwordSchema>>({ resolver: zodResolver(passwordSchema), defaultValues: { currentPassword: '', newPassword: '', confirm: '' } });
+  const saveAccount = useActionMutation({
+    mutationFn: (v: z.infer<typeof accountSchema>) => authService.updateMe({ fullName: v.fullName, ...(v.phone !== (user.phone ?? '') && { phone: v.phone }) }),
+    success: 'Account details saved',
+    onSuccess: (u) => { account.reset({ fullName: u.fullName, phone: u.phone ?? '' }); void reload(); },
+    onError: (err) => applyServerErrors(account, err),
+  });
+  const changePassword = useActionMutation({
+    mutationFn: (v: z.infer<typeof passwordSchema>) => authService.changePassword(v.currentPassword, v.newPassword),
+    success: 'Password changed', successDescription: 'You have been signed out on every other device.',
+    onSuccess: () => pw.reset(),
+    onError: (err) => applyServerErrors(pw, err),
+  });
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <SectionCard title="Your account" description="How colleagues and administrators see you.">
+        <Form {...account}>
+          <form onSubmit={account.handleSubmit((v) => saveAccount.mutate(v))} noValidate className="space-y-4">
+            <div className="flex items-center gap-3 rounded-xl bg-cream-50 p-3 text-sm ring-1 ring-cream-200">
+              <UserRound className="size-5 text-forest-600" />
+              <div className="min-w-0"><p className="truncate font-medium text-forest-900">{user.email}</p><p className="text-xs text-ink-subtle">{ROLE_LABEL[user.role]}{user.organization ? ` · ${user.organization.name}` : ''}</p></div>
+            </div>
+            <TextField control={account.control} name="fullName" label="Full name" autoComplete="name" />
+            <TextField control={account.control} name="phone" label="Phone" optional autoComplete="tel" />
+            <p className="text-xs text-ink-subtle">Your email address and role can only be changed by an administrator.</p>
+            <div className="flex justify-end"><Button type="submit" disabled={saveAccount.isPending || !account.formState.isDirty}>{saveAccount.isPending && <Loader2 className="animate-spin" />} Save details</Button></div>
+          </form>
+        </Form>
+      </SectionCard>
+      <SectionCard title="Change password" description="Other devices are signed out when you change it.">
+        <Form {...pw}>
+          <form onSubmit={pw.handleSubmit((v) => changePassword.mutate(v))} noValidate className="space-y-4">
+            <TextField control={pw.control} name="currentPassword" label="Current password" type="password" autoComplete="current-password" />
+            <TextField control={pw.control} name="newPassword" label="New password" type="password" autoComplete="new-password" description="At least 8 characters, with a letter and a number." />
+            <TextField control={pw.control} name="confirm" label="Confirm new password" type="password" autoComplete="new-password" />
+            <div className="flex justify-end"><Button type="submit" disabled={changePassword.isPending}>{changePassword.isPending ? <Loader2 className="animate-spin" /> : <KeyRound />} Change password</Button></div>
+          </form>
+        </Form>
+      </SectionCard>
+    </div>
+  );
+}
+
+export function AccountSettingsPage() {
+  const user = useCurrentUser();
+  return (
+    <>
+      <PageHeader title="Settings" description="Your account and sign-in." />
+      <AccountSettingsSections />
+      {user.role !== 'ADMIN' && (
+        <p className="mt-6 text-sm text-ink-muted">
+          Organisation details are on your <Link className="font-semibold text-forest-700 underline" to={ORG_PATHS[user.role].profile}>organisation profile</Link>.
+        </p>
+      )}
+    </>
+  );
+}
