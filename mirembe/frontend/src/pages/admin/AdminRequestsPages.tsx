@@ -34,7 +34,7 @@ import { adminKeys } from './AdminPlatformPages';
 /** Small dots, one per NGO, coloured by its answer. */
 export function ReferralDots({ referrals }: { referrals: ReferralSummary[] }) {
   if (referrals.length === 0) return <span className="text-xs text-ink-subtle">Not sent</span>;
-  const tone = { PENDING: 'bg-ember-400', ACCEPTED: 'bg-forest-500', DECLINED: 'bg-red-500', MORE_INFORMATION_REQUIRED: 'bg-[#3B7EA8]', CANCELLED: 'bg-cream-300' } as const;
+  const tone = { PENDING: 'bg-amber-400', ACCEPTED: 'bg-emerald-600', DECLINED: 'bg-red-500', MORE_INFORMATION_REQUIRED: 'bg-brand-400', CANCELLED: 'bg-mist-300' } as const;
   return (
     <span className="flex items-center gap-2">
       <span className="flex -space-x-0.5">{referrals.map((r) => <span key={r.id} title={`${r.ngo.name}: ${REFERRAL_STATUS[r.status].label}`} className={cn('size-2.5 rounded-full ring-2 ring-white', tone[r.status])} />)}</span>
@@ -122,7 +122,7 @@ export function AdminUnresolvedPage() {
       {q.isLoading ? <PageSkeleton /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : items.length === 0 ? (
         <SectionCard><EmptyState icon={CheckCircle2} title="Nothing is unresolved" description="Every support request has at least one NGO working on it, or is still within its response window." /></SectionCard>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           <UnresolvedGroup title="Waiting for escalation" items={open} empty="None waiting." />
           <UnresolvedGroup title="Escalated, still looking for help" items={escalated} empty="None escalated." />
         </div>
@@ -134,21 +134,21 @@ export function AdminUnresolvedPage() {
 function UnresolvedGroup({ title, items, empty }: { title: string; items: UnresolvedRequest[]; empty: string }) {
   return (
     <section>
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold tracking-wide text-ink-subtle uppercase">{title} <span className="tabular rounded-full bg-cream-200 px-2 py-0.5 text-xs text-ink-muted">{items.length}</span></h2>
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold tracking-wide text-ink-subtle uppercase">{title} <span className="tabular rounded-full bg-mist-200 px-2 py-0.5 text-xs text-ink-muted">{items.length}</span></h2>
       {items.length === 0 ? <p className="text-sm text-ink-muted">{empty}</p> : (
         <ul className="grid gap-3 lg:grid-cols-2">
           {items.map((r) => (
             <li key={r.id}>
-              <Link to={`/admin/support-requests/${r.id}`} className="group block rounded-2xl border border-red-200 bg-white p-5 shadow-card transition-shadow hover:shadow-raised">
+              <Link to={`/admin/support-requests/${r.id}`} className="group block rounded-xl border border-red-200 bg-white p-5 shadow-card transition-shadow hover:shadow-raised">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="tabular text-xs font-semibold text-ink-subtle">{r.referenceNumber} · {r.cbo.name}</p>
-                    <p className="mt-1 truncate font-semibold text-forest-900">{r.title}</p>
+                    <p className="mt-1 truncate font-semibold text-ink">{r.title}</p>
                   </div>
                   <StatusBadge meta={REQUEST_STATUS[r.status]} size="sm" />
                 </div>
                 <p className="mt-3 flex items-center gap-2 text-sm text-red-800"><AlertTriangle className="size-4 shrink-0" />{r.unresolvedReason ? UNRESOLVED_REASON[r.unresolvedReason] : 'No NGO has accepted'}</p>
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-cream-200 pt-3 text-xs text-ink-muted">
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-mist-200 pt-3 text-xs text-ink-muted">
                   <span className="flex items-center gap-1.5"><MapPin className="size-3" />{r.community}, {r.district} · {categoryLabel(r.category)}</span>
                   <span>{r.unresolvedAt ? `Flagged ${formatRelative(r.unresolvedAt)}` : ''}</span>
                 </div>
@@ -177,7 +177,7 @@ export function AdminSupportRequestPage() {
         {r.status === 'UNRESOLVED' && <Button variant="destructive" onClick={() => setEscalating(true)}><Send /> Escalate</Button>}
       </UnresolvedBanner>
       {r.status === 'ESCALATED' && <AlternativeNgos request={r} />}
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <SectionCard title="NGO responses" description="Each NGO answers independently.">
             <ReferralTally referrals={r.referrals} />
@@ -198,7 +198,7 @@ function useAlternatives(id: string, enabled: boolean) {
 
 function NgoPicker({ id, selected, onToggle }: { id: string; selected: string[]; onToggle: (ngoId: string) => void }) {
   const alt = useAlternatives(id, true);
-  if (alt.isLoading) return <div className="h-32 animate-pulse rounded-xl bg-cream-100" />;
+  if (alt.isLoading) return <div className="h-32 animate-pulse rounded-xl bg-mist-100" />;
   if (alt.error) return <ErrorState error={alt.error} onRetry={() => void alt.refetch()} />;
   const options = (alt.data ?? []).filter((n) => !n.alreadyReferred);
   if (options.length === 0) return <EmptyState compact icon={HandHeart} title="No other eligible NGOs" description="Every verified NGO offering this support has already been asked, or has no capacity." />;
@@ -206,12 +206,12 @@ function NgoPicker({ id, selected, onToggle }: { id: string; selected: string[];
     <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
       {options.map((n) => (
         <li key={n.id}>
-          <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors', selected.includes(n.id) ? 'border-forest-500 bg-forest-50/50' : 'border-cream-300 hover:border-forest-200')}>
+          <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors', selected.includes(n.id) ? 'border-brand-500 bg-brand-50/50' : 'border-mist-300 hover:border-brand-200')}>
             <Checkbox checked={selected.includes(n.id)} onCheckedChange={() => onToggle(n.id)} className="mt-0.5" />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-forest-900">{n.name}</span>
+              <span className="block text-sm font-semibold text-ink">{n.name}</span>
               <span className="block text-xs text-ink-muted">{n.district} · capacity {n.availableCapacity}</span>
-              {n.reasons.length > 0 && <span className="mt-1 block text-xs text-forest-700">{n.reasons.join(' · ')}</span>}
+              {n.reasons.length > 0 && <span className="mt-1 block text-xs text-brand-700">{n.reasons.join(' · ')}</span>}
             </span>
           </label>
         </li>
@@ -258,25 +258,25 @@ function AlternativeNgos({ request }: { request: SupportRequestDetail }) {
   const alt = useAlternatives(request.id, open);
   const options = (alt.data ?? []).filter((n) => !n.alreadyReferred);
   return (
-    <div className="mb-6 rounded-2xl border border-cream-300 bg-white p-5 shadow-card">
+    <div className="mb-6 rounded-xl border border-mist-300 bg-white p-5 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="size-5 text-forest-600" />
-          <p className="text-sm text-forest-900">Eligible NGOs that have not been asked yet. The CBO can send the request to them.</p>
+          <ShieldCheck className="size-5 text-brand-600" />
+          <p className="text-sm text-ink">Eligible NGOs that have not been asked yet. The CBO can send the request to them.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setOpen((o) => !o)}>{open ? 'Hide' : 'Show'} NGOs</Button>
       </div>
       {open && (
         <div className="mt-4">
-          {alt.isLoading ? <div className="h-24 animate-pulse rounded-xl bg-cream-100" /> : alt.error ? <ErrorState error={alt.error} onRetry={() => void alt.refetch()} /> : options.length === 0 ? (
+          {alt.isLoading ? <div className="h-24 animate-pulse rounded-xl bg-mist-100" /> : alt.error ? <ErrorState error={alt.error} onRetry={() => void alt.refetch()} /> : options.length === 0 ? (
             <p className="text-sm text-ink-muted">No other verified NGO with capacity offers this support.</p>
           ) : (
             <ul className="grid gap-2 md:grid-cols-2">
               {options.map((n) => (
-                <li key={n.id} className="rounded-xl border border-cream-300 p-3 text-sm">
-                  <p className="font-semibold text-forest-900">{n.name}</p>
+                <li key={n.id} className="rounded-xl border border-mist-300 p-3 text-sm">
+                  <p className="font-semibold text-ink">{n.name}</p>
                   <p className="text-xs text-ink-muted">{n.district} · capacity {n.availableCapacity}{n.phone && ` · ${n.phone}`}</p>
-                  {n.reasons.length > 0 && <p className="mt-1 text-xs text-forest-700">{n.reasons.join(' · ')}</p>}
+                  {n.reasons.length > 0 && <p className="mt-1 text-xs text-brand-700">{n.reasons.join(' · ')}</p>}
                 </li>
               ))}
             </ul>

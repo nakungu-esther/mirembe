@@ -44,7 +44,7 @@ function useOrgColumns(type: OrganizationType | null): ColumnDef<Organization, u
     const cols: ColumnDef<Organization, unknown>[] = [
       { header: 'Organisation', cell: ({ row }) => (
         <div className="min-w-0">
-          <Link to={`/admin/organisations/${row.original.id}`} className="font-semibold text-forest-900 hover:text-forest-700 hover:underline">{row.original.name}</Link>
+          <Link to={`/admin/organisations/${row.original.id}`} className="font-semibold text-ink hover:text-brand-700 hover:underline">{row.original.name}</Link>
           <p className="truncate text-xs text-ink-subtle">{row.original.email}</p>
         </div>
       ) },
@@ -125,15 +125,15 @@ export function AdminVerificationPage() {
   return (
     <>
       <PageHeader title="Verification monitoring" description="Every organisation that is not currently verified, oldest first. None of them can work on cases until verification is complete." />
-      <div className="mb-4 flex gap-3 rounded-xl bg-cream-50 p-4 text-sm text-ink-muted ring-1 ring-cream-200">
-        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-forest-600" />
-        <p>Uganda’s URSB, NGO Bureau and licensing registries do not offer a public verification API, so verification is a <strong className="text-forest-900">document review</strong>: check the submitted registration numbers and documents with the issuing authority, then decide. Verifications lapse automatically (<em>Expired</em>) when the permit or licence they relied on expires.</p>
+      <div className="mb-4 flex gap-3 rounded-xl bg-mist-50 p-4 text-sm text-ink-muted ring-1 ring-mist-200">
+        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-600" />
+        <p>Uganda’s URSB, NGO Bureau and licensing registries do not offer a public verification API, so verification is a <strong className="text-ink">document review</strong>: check the submitted registration numbers and documents with the issuing authority, then decide. Verifications lapse automatically (<em>Expired</em>) when the permit or licence they relied on expires.</p>
       </div>
-      <div role="tablist" className="mb-4 inline-flex max-w-full flex-wrap rounded-xl border border-cream-300 bg-white p-1 shadow-card">
+      <div role="tablist" className="mb-4 inline-flex max-w-full flex-wrap rounded-xl border border-mist-300 bg-white p-1 shadow-card">
         {tabs.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={status === key} onClick={() => list.setFilter('stage', key === 'PENDING' ? '' : key)}
-            className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${status === key ? 'bg-forest-600 text-white' : 'text-ink-muted hover:text-forest-800'}`}>
-            {label}{counts.data && <span className={`tabular rounded-full px-1.5 text-xs ${status === key ? 'bg-white/20' : 'bg-cream-200'}`}>{counts.data[key]}</span>}
+            className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${status === key ? 'bg-brand-600 text-white' : 'text-ink-muted hover:text-brand-800'}`}>
+            {label}{counts.data && <span className={`tabular rounded-full px-1.5 text-xs ${status === key ? 'bg-white/20' : 'bg-mist-200'}`}>{counts.data[key]}</span>}
           </button>
         ))}
       </div>
@@ -185,10 +185,10 @@ export function AdminOrganizationDetailPage() {
           </>
         } />
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <SectionCard title="Details">
-            {o.description && <p className="mb-6 text-sm whitespace-pre-line text-forest-900">{o.description}</p>}
+            {o.description && <p className="mb-6 text-sm whitespace-pre-line text-ink">{o.description}</p>}
             <DetailList items={[
               { label: 'Email', value: <a href={`mailto:${o.email}`} className="inline-flex items-center gap-1.5 hover:underline"><Mail className="size-3.5 text-ink-subtle" />{o.email}</a> },
               { label: 'Phone', value: o.phone ? <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-ink-subtle" />{o.phone}</span> : null },
@@ -211,12 +211,12 @@ export function AdminOrganizationDetailPage() {
           </SectionCard>
           <SectionCard title="Supporting documents" description="References submitted by the organisation. Check them against the issuing registry." flush>
             {!o.verificationDocuments?.length ? <EmptyState compact icon={FileText} title="No documents submitted" description="The organisation can add them from its Verification page." /> : (
-              <ul className="divide-y divide-cream-200">
+              <ul className="divide-y divide-mist-200">
                 {o.verificationDocuments.map((d) => (
                   <li key={d.id} className="flex items-start gap-3 px-5 py-3.5 sm:px-6">
-                    <FileText className="mt-0.5 size-4 shrink-0 text-forest-600" />
+                    <FileText className="mt-0.5 size-4 shrink-0 text-brand-600" />
                     <div className="min-w-0 text-sm">
-                      <p className="font-medium text-forest-900">{d.title} <span className="font-normal text-ink-subtle">· {DOCUMENT_TYPE[d.type]}</span></p>
+                      <p className="font-medium text-ink">{d.title} <span className="font-normal text-ink-subtle">· {DOCUMENT_TYPE[d.type]}</span></p>
                       <p className="break-all text-ink-muted">{d.reference}</p>
                       {d.note && <p className="text-xs text-ink-subtle">{d.note}</p>}
                       <p className="text-[11px] text-ink-subtle">Added {formatDate(d.createdAt)}{d.submittedBy && ` by ${d.submittedBy.fullName}`}</p>
@@ -229,10 +229,10 @@ export function AdminOrganizationDetailPage() {
           {(
             <SectionCard title="Services" description={`${o.services?.length ?? 0} listed`} flush>
               {!o.services?.length ? <EmptyState compact icon={HandHeart} title="No services listed" /> : (
-                <ul className="divide-y divide-cream-200">
+                <ul className="divide-y divide-mist-200">
                   {o.services.map((s) => (
                     <li key={s.id} className="flex items-start justify-between gap-4 px-5 py-3.5 sm:px-6">
-                      <div><p className="text-sm font-medium text-forest-900">{s.name}</p>{s.description && <p className="text-xs text-ink-muted">{s.description}</p>}</div>
+                      <div><p className="text-sm font-medium text-ink">{s.name}</p>{s.description && <p className="text-xs text-ink-muted">{s.description}</p>}</div>
                       <div className="flex shrink-0 items-center gap-2"><span className="text-xs text-ink-subtle">{categoryLabel(s.category)}</span>{!s.isActive && <StatusBadge size="sm" meta={{ label: 'Paused', tone: 'neutral' }} />}</div>
                     </li>
                   ))}
@@ -262,10 +262,10 @@ export function AdminOrganizationDetailPage() {
           )}
           {o.users && o.users.length > 0 && (
             <SectionCard title="People" flush>
-              <ul className="divide-y divide-cream-200">
+              <ul className="divide-y divide-mist-200">
                 {o.users.map((u) => (
                   <li key={u.id} className="px-5 py-3 text-sm sm:px-6">
-                    <p className="font-medium text-forest-900">{u.fullName}{!u.isActive && <span className="ml-2 text-xs text-ink-subtle">deactivated</span>}</p>
+                    <p className="font-medium text-ink">{u.fullName}{!u.isActive && <span className="ml-2 text-xs text-ink-subtle">deactivated</span>}</p>
                     <p className="text-xs text-ink-subtle">{u.email} · {u.lastLoginAt ? `signed in ${formatRelative(u.lastLoginAt)}` : 'never signed in'}</p>
                   </li>
                 ))}
@@ -317,7 +317,7 @@ export function AdminServiceCategoriesPage() {
       {q.isLoading ? <PageSkeleton /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : (
         <div className="space-y-6">
           {gaps.length > 0 && (
-            <div className="flex gap-3 rounded-2xl bg-ember-50 p-5 text-sm text-ember-800 ring-1 ring-ember-100">
+            <div className="flex gap-3 rounded-xl bg-amber-50 p-5 text-sm text-amber-800 ring-1 ring-amber-100">
               <Shapes className="size-5 shrink-0" />
               <p><strong>Coverage gaps:</strong> {gaps.map((g) => categoryLabel(g.category)).join(', ')} {gaps.length === 1 ? 'has' : 'have'} reported needs but no verified organisation offering the service.</p>
             </div>
@@ -326,7 +326,7 @@ export function AdminServiceCategoriesPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-cream-200 text-left text-xs text-ink-subtle">
+                  <tr className="border-b border-mist-200 text-left text-xs text-ink-subtle">
                     <th scope="col" className="px-5 py-3 font-medium sm:px-6">Category</th>
                     <th scope="col" className="px-3 py-3 text-right font-medium">Active services</th>
                     <th scope="col" className="hidden px-3 py-3 text-right font-medium md:table-cell">Available now</th>
@@ -337,16 +337,16 @@ export function AdminServiceCategoriesPage() {
                     <th scope="col" className="hidden px-3 py-3 text-right font-medium md:table-cell">Requests</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-cream-200">
+                <tbody className="divide-y divide-mist-200">
                   {rows.map((r) => (
                     <tr key={r.category}>
                       <th scope="row" className="px-5 py-3 text-left font-normal sm:px-6">
                         <Link to={`/admin/organisations?category=${r.category}`} className="hover:underline"><CategoryTag category={r.category} /></Link>
                       </th>
-                      <td className="tabular px-3 py-3 text-right font-semibold text-forest-900">{r.activeServices}</td>
+                      <td className="tabular px-3 py-3 text-right font-semibold text-ink">{r.activeServices}</td>
                       <td className="tabular hidden px-3 py-3 text-right text-ink-muted md:table-cell">{r.availableServices}</td>
                       <td className="tabular px-3 py-3 text-right text-ink-muted">{r.organizations}</td>
-                      <td className={`tabular px-3 py-3 text-right ${r.verifiedOrganizations === 0 && r.reports + r.supportRequests > 0 ? 'font-semibold text-ember-700' : 'text-ink-muted'}`}>{r.verifiedOrganizations}</td>
+                      <td className={`tabular px-3 py-3 text-right ${r.verifiedOrganizations === 0 && r.reports + r.supportRequests > 0 ? 'font-semibold text-amber-700' : 'text-ink-muted'}`}>{r.verifiedOrganizations}</td>
                       <td className="tabular hidden px-3 py-3 text-right text-ink-muted lg:table-cell">{r.inactiveServices}</td>
                       <td className="tabular px-3 py-3 text-right text-ink-muted">{r.reports}</td>
                       <td className="tabular hidden px-3 py-3 text-right text-ink-muted md:table-cell">{r.supportRequests}</td>

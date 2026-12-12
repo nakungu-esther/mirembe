@@ -64,14 +64,14 @@ export function ServiceManagementPage() {
         {q.isLoading ? <div className="h-48 animate-pulse" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.length ? (
           <EmptyState icon={Wrench} title="No services listed" description="Add the support you provide so the right cases reach you." action={<Button variant="outline" onClick={() => setEditing('new')}><Plus /> Add service</Button>} />
         ) : (
-          <ul className="divide-y divide-cream-200">
+          <ul className="divide-y divide-mist-200">
             {q.data.map((s) => {
               const a = availabilityInfo(s.availability);
               return (
                 <li key={s.id} className="flex flex-wrap items-start gap-4 px-5 py-4 sm:px-6">
                   <CategoryTag category={s.category} short className="w-36 shrink-0" />
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="flex flex-wrap items-center gap-2 font-medium text-forest-900">
+                    <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
                       {s.name}
                       {s.isActive ? <StatusBadge size="sm" meta={{ label: a.label, tone: availabilityTone[a.tone] }} /> : <StatusBadge size="sm" meta={{ label: 'Paused', tone: 'neutral' }} />}
                     </p>
@@ -139,7 +139,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
   });
   return (
     <Dialog open onOpenChange={(o) => !o && !save.isPending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-2xl sm:max-w-2xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-xl sm:max-w-2xl">
         <DialogHeader><DialogTitle>{service ? 'Edit service' : 'Add a service'}</DialogTitle><DialogDescription>Describe one kind of support you provide.</DialogDescription></DialogHeader>
         <Form {...form}>
           <form id="service-form" onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-4">
@@ -164,7 +164,7 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
                       const on = (field.value as string[]).includes(b);
                       return (
                         <button key={b} type="button" aria-pressed={on} onClick={() => field.onChange(on ? (field.value as string[]).filter((x) => x !== b) : [...(field.value as string[]), b])}
-                          className={cn('rounded-full px-3 py-1 text-xs font-medium ring-1 transition-colors', on ? 'bg-forest-700 text-white ring-forest-700' : 'bg-white text-ink-muted ring-cream-300 hover:text-forest-800')}>
+                          className={cn('rounded-full px-3 py-1 text-xs font-medium ring-1 transition-colors', on ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-ink-muted ring-mist-300 hover:text-brand-800')}>
                           {b}
                         </button>
                       );
@@ -223,7 +223,7 @@ export function CapacityPage() {
         ? 'How many clients you can admit now. CBOs choosing where to refer someone see this, and at 0 you are not offered as available.'
         : 'How many more cases you can take on now. CBOs choosing whom to refer to see this, and at 0 you are not offered as available.'} />
       {q.isLoading ? <PageSkeleton /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : (
-        <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
           <SectionCard title="Availability">
             <Form {...form}>
               <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-5">
@@ -233,7 +233,7 @@ export function CapacityPage() {
                   <TextField control={form.control} name="operatingHours" label="Operating hours" optional placeholder="e.g. Mon–Fri, 8am–5pm" />
                 </div>
                 <DistrictsMultiField control={form.control} name="districtsServed" label="Districts served" description="You receive referrals for requests in these districts." />
-                <div className="space-y-3 rounded-xl bg-cream-50 p-4 ring-1 ring-cream-200">
+                <div className="space-y-3 rounded-xl bg-mist-50 p-4 ring-1 ring-mist-200">
                   {([
                     ['acceptsPublicEnquiries', 'Accept enquiries from the public', 'Your public profile tells people they may contact you directly.'],
                     ['requiresReferral', 'Admission requires a referral', 'Your public profile tells people to come through a CBO or other referrer.'],
@@ -252,9 +252,9 @@ export function CapacityPage() {
           </SectionCard>
           <SectionCard title="What CBOs see">
             <div className="flex items-center gap-3">
-              <span className={cn('grid size-12 place-items-center rounded-xl', capacity > 0 ? 'bg-forest-50 text-forest-700' : 'bg-red-50 text-red-700')}><Gauge className="size-6" /></span>
+              <span className={cn('grid size-12 place-items-center rounded-xl', capacity > 0 ? 'bg-brand-50 text-brand-700' : 'bg-red-50 text-red-700')}><Gauge className="size-6" /></span>
               <div>
-                <p className="tabular text-2xl font-bold text-forest-900">{Number.isFinite(capacity) ? capacity : '—'}</p>
+                <p className="tabular text-2xl font-bold text-ink">{Number.isFinite(capacity) ? capacity : '—'}</p>
                 <p className="text-sm text-ink-muted">{capacity > 0 ? 'Shown as available for new referrals' : 'Not offered as available'}</p>
               </div>
             </div>
@@ -298,7 +298,7 @@ export function NotificationsPage() {
       <div role="radiogroup" aria-label="Show" className="mb-4 flex gap-2">
         {([[false, 'All'], [true, 'Unread']] as const).map(([value, label]) => (
           <button key={label} type="button" role="radio" aria-checked={unreadOnly === value} onClick={() => { setUnreadOnly(value); setPage(1); }}
-            className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors', unreadOnly === value ? 'bg-forest-700 text-white ring-forest-700' : 'bg-white text-ink-muted ring-cream-300 hover:text-forest-800')}>
+            className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors', unreadOnly === value ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-ink-muted ring-mist-300 hover:text-brand-800')}>
             {label}
           </button>
         ))}
@@ -307,12 +307,12 @@ export function NotificationsPage() {
         {q.isLoading ? <div className="h-64 animate-pulse" /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !q.data?.data.length ? (
           <EmptyState icon={unreadOnly ? CheckCheck : BellOff} title={unreadOnly ? 'No unread notifications' : 'No notifications yet'} description="Updates on reports, referrals, verification and support appear here." />
         ) : (
-          <ul className="divide-y divide-cream-200">
+          <ul className="divide-y divide-mist-200">
             {q.data.data.map((n) => (
-              <li key={n.id} className={cn('flex items-start gap-3 px-5 py-4 sm:px-6', !n.readAt && 'bg-forest-50/40')}>
-                <span aria-hidden className={cn('mt-2 size-2 shrink-0 rounded-full', n.readAt ? 'bg-cream-300' : 'bg-ember-400')} />
+              <li key={n.id} className={cn('flex items-start gap-3 px-5 py-4 sm:px-6', !n.readAt && 'bg-brand-50/40')}>
+                <span aria-hidden className={cn('mt-2 size-2 shrink-0 rounded-full', n.readAt ? 'bg-mist-300' : 'bg-brand-500')} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-forest-900">{n.title}{!n.readAt && <span className="sr-only"> (unread)</span>}</p>
+                  <p className="text-sm font-semibold text-ink">{n.title}{!n.readAt && <span className="sr-only"> (unread)</span>}</p>
                   <p className="mt-0.5 text-sm text-ink-muted">{n.message}</p>
                   <p className="mt-1 text-xs text-ink-subtle" title={formatDateTime(n.createdAt)}>{formatRelative(n.createdAt)}</p>
                 </div>
@@ -368,13 +368,13 @@ export function AccountSettingsSections() {
     onError: (err) => applyServerErrors(pw, err),
   });
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid gap-4 *:min-w-0 xl:grid-cols-2">
       <SectionCard title="Your account" description="How colleagues and administrators see you.">
         <Form {...account}>
           <form onSubmit={account.handleSubmit((v) => saveAccount.mutate(v))} noValidate className="space-y-4">
-            <div className="flex items-center gap-3 rounded-xl bg-cream-50 p-3 text-sm ring-1 ring-cream-200">
-              <UserRound className="size-5 text-forest-600" />
-              <div className="min-w-0"><p className="truncate font-medium text-forest-900">{user.email}</p><p className="text-xs text-ink-subtle">{ROLE_LABEL[user.role]}{user.organization ? ` · ${user.organization.name}` : ''}</p></div>
+            <div className="flex items-center gap-3 rounded-xl bg-mist-50 p-3 text-sm ring-1 ring-mist-200">
+              <UserRound className="size-5 text-brand-600" />
+              <div className="min-w-0"><p className="truncate font-medium text-ink">{user.email}</p><p className="text-xs text-ink-subtle">{ROLE_LABEL[user.role]}{user.organization ? ` · ${user.organization.name}` : ''}</p></div>
             </div>
             <TextField control={account.control} name="fullName" label="Full name" autoComplete="name" />
             <TextField control={account.control} name="phone" label="Phone" optional autoComplete="tel" />
@@ -405,7 +405,7 @@ export function AccountSettingsPage() {
       <AccountSettingsSections />
       {user.role !== 'ADMIN' && (
         <p className="mt-6 text-sm text-ink-muted">
-          Organisation details are on your <Link className="font-semibold text-forest-700 underline" to={ORG_PATHS[user.role].profile}>organisation profile</Link>.
+          Organisation details are on your <Link className="font-semibold text-brand-700 underline" to={ORG_PATHS[user.role].profile}>organisation profile</Link>.
         </p>
       )}
     </>

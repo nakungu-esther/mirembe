@@ -6,103 +6,172 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ------------------------------------------------------------------
-   Mirembe design tokens
-   Forest  #145C43  primary actions, brand
-   Pine    #103D30  depth: admin sidebar, footer, headings on cream
-   Cream   #F8F7F2  app canvas
-   Ember   #E99A45  sparing highlight: CTAs on dark, key numbers
-   Ink     #252A27  text
+   Mirembe design tokens: purple, black and white
+   Brand purple  #54258F  primary actions, active navigation, links
+   Deep purple   #3D176D  hover, dark surfaces
+   Ink           #17131D  headings and key text
+   White         #FFFFFF  cards and content surfaces
+   Lavender      #F6F3FA  page background, subtle sections
+   Light purple  #EDE5F7  selected and highlighted states
+   Muted         #6B6472  secondary text
+   Border        #E9E5EE
+   Status colours (green, amber, red) are used only for status.
    ------------------------------------------------------------------ */
 
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-forest-50: #eef6f2;
-  --color-forest-100: #d7eae0;
-  --color-forest-200: #afd4c2;
-  --color-forest-300: #7fb89e;
-  --color-forest-400: #4c9878;
-  --color-forest-500: #2a7a5a;
-  --color-forest-600: #145c43;
-  --color-forest-700: #10503a;
-  --color-forest-800: #103d30;
-  --color-forest-900: #0b2b22;
-  --color-forest-950: #071c16;
+  --color-brand-50: #f6f3fa;
+  --color-brand-100: #ede5f7;
+  --color-brand-200: #dccbef;
+  --color-brand-300: #c2a5e2;
+  --color-brand-400: #9a72cc;
+  --color-brand-500: #7444b0;
+  --color-brand-600: #54258f;
+  --color-brand-700: #48207d;
+  --color-brand-800: #3d176d;
+  --color-brand-900: #2b1050;
+  --color-brand-950: #1d0a37;
 
-  --color-ember-50: #fdf6ec;
-  --color-ember-100: #fbebd7;
-  --color-ember-200: #f6d3aa;
-  --color-ember-300: #f0b877;
-  --color-ember-400: #e99a45;
-  --color-ember-500: #d9822b;
-  --color-ember-600: #b9671f;
-  --color-ember-700: #8f4e1a;
-  --color-ember-800: #6b3b17;
+  /* Neutral surfaces with a faint purple cast */
+  --color-mist-50: #fbfafd;
+  --color-mist-100: #f6f3fa;
+  --color-mist-200: #f0ecf5;
+  --color-mist-300: #e9e5ee;
+  --color-mist-400: #d8d2e0;
 
-  --color-cream-50: #fcfbf8;
-  --color-cream-100: #f8f7f2;
-  --color-cream-200: #f1efe7;
-  --color-cream-300: #e7e5dc;
-  --color-cream-400: #d6d3c6;
+  --color-ink: #17131d;
+  --color-ink-muted: #6b6472;
+  --color-ink-subtle: #6f6876;
 
-  --color-ink: #252a27;
-  --color-ink-muted: #5b6660;
-  --color-ink-subtle: #8a948f;
+  --shadow-card: 0 1px 2px rgb(23 19 29 / 0.04);
+  --shadow-raised: 0 1px 2px rgb(23 19 29 / 0.05), 0 8px 24px -12px rgb(61 23 109 / 0.18);
+  --shadow-overlay: 0 24px 64px -16px rgb(29 10 55 / 0.32);
 
-  --shadow-card: 0 1px 2px rgb(16 61 48 / 0.05), 0 1px 1px rgb(16 61 48 / 0.03);
-  --shadow-raised: 0 1px 2px rgb(16 61 48 / 0.06), 0 12px 32px -12px rgb(16 61 48 / 0.18);
-  --shadow-overlay: 0 24px 64px -16px rgb(16 61 48 / 0.28);
-
-  --text-display: 3.5rem;
+  --text-display: 3.25rem;
   --text-display--line-height: 1.05;
   --text-display--letter-spacing: -0.035em;
   --text-display--font-weight: 750;
 
-  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-up: fade-up 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  --animate-rise: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(22px); }
+    to { opacity: 1; transform: none; }
+  }
+  --animate-float: float 6s ease-in-out infinite;
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  --animate-ken-burns: ken-burns 24s ease-in-out infinite alternate;
+  @keyframes ken-burns {
+    from { transform: scale(1); }
+    to { transform: scale(1.08) translate(-1.5%, -1%); }
+  }
+  --animate-marquee: marquee 48s linear infinite;
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
+  --animate-draw: draw 1.4s 0.5s cubic-bezier(0.65, 0, 0.35, 1) both;
+  @keyframes draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  --animate-flow: flow 1.2s linear infinite;
+  @keyframes flow {
+    to { stroke-dashoffset: -16; }
+  }
+  --animate-grow-x: grow-x 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes grow-x {
+    from { transform: scaleX(0); }
+  }
+  --animate-ring: ring 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes ring {
+    from { stroke-dashoffset: var(--ring); }
+  }
+  --animate-drift: drift 18s ease-in-out infinite alternate;
+  @keyframes drift {
+    0% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(-6%, 8%) scale(1.08); }
+    100% { transform: translate(5%, -4%) scale(0.96); }
+  }
+  --animate-pan: pan 24s linear infinite;
+  @keyframes pan {
+    to { background-position: 132px -132px; }
+  }
+  --animate-heartbeat: heartbeat 2.6s 2s ease-in-out infinite;
+  @keyframes heartbeat {
+    0%, 40%, 100% { transform: scale(1); }
+    12% { transform: scale(1.09); }
+    24% { transform: scale(0.98); }
+    32% { transform: scale(1.06); }
+  }
+  --animate-glow: glow 2.6s 2s ease-out infinite;
+  @keyframes glow {
+    0% { transform: scale(0.7); opacity: 0.55; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
+  --animate-float-up: float-up 7s ease-in infinite;
+  @keyframes float-up {
+    0% { transform: translateY(0) scale(0.5); opacity: 0; }
+    15% { opacity: 0.9; }
+    100% { transform: translateY(-190px) scale(1); opacity: 0; }
+  }
+  --animate-fill-in: fill-in 1s 1.6s ease-out both;
+  @keyframes fill-in {
+    from { fill-opacity: 0; }
+  }
+  --animate-pop: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.85); }
     to { opacity: 1; transform: none; }
   }
 }
 
 /* shadcn/ui semantic variables, mapped onto the brand */
 :root {
-  --radius: 0.75rem;
-  --background: #f8f7f2;
-  --foreground: #252a27;
+  --radius: 0.625rem;
+  --background: #f6f3fa;
+  --foreground: #17131d;
   --card: #ffffff;
-  --card-foreground: #252a27;
+  --card-foreground: #17131d;
   --popover: #ffffff;
-  --popover-foreground: #252a27;
-  --primary: #145c43;
+  --popover-foreground: #17131d;
+  --primary: #54258f;
   --primary-foreground: #ffffff;
-  --secondary: #eef6f2;
-  --secondary-foreground: #103d30;
-  --muted: #f1efe7;
-  --muted-foreground: #5b6660;
-  --accent: #eef6f2;
-  --accent-foreground: #103d30;
+  --secondary: #ede5f7;
+  --secondary-foreground: #3d176d;
+  --muted: #f0ecf5;
+  --muted-foreground: #6b6472;
+  --accent: #f6f3fa;
+  --accent-foreground: #3d176d;
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
-  --border: #e7e5dc;
-  --input: #dcd9ce;
-  --ring: #145c43;
+  --border: #e9e5ee;
+  --input: #d8d2e0;
+  --ring: #54258f;
 
-  --chart-1: #145c43;
-  --chart-2: #e99a45;
-  --chart-3: #4c9878;
-  --chart-4: #103d30;
-  --chart-5: #f0b877;
-  --chart-6: #afd4c2;
+  --chart-1: #54258f;
+  --chart-2: #9a72cc;
+  --chart-3: #17131d;
+  --chart-4: #c2a5e2;
+  --chart-5: #7444b0;
+  --chart-6: #b9b2c2;
 
-  --sidebar: #103d30;
-  --sidebar-foreground: #f8f7f2;
-  --sidebar-primary: #f8f7f2;
-  --sidebar-primary-foreground: #103d30;
+  --sidebar: #17131d;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #3d176d;
   --sidebar-accent: rgb(255 255 255 / 0.08);
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: rgb(255 255 255 / 0.1);
-  --sidebar-ring: #e99a45;
+  --sidebar-ring: #c2a5e2;
 }
 
 @theme inline {
@@ -160,17 +229,17 @@
     text-rendering: optimizeLegibility;
   }
   h1, h2, h3, h4 {
-    @apply text-forest-900 tracking-tight;
+    @apply text-ink tracking-tight;
     text-wrap: balance;
   }
   p {
     text-wrap: pretty;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-forest-600;
+    @apply outline-2 outline-offset-2 outline-brand-600;
   }
   ::selection {
-    @apply bg-forest-100 text-forest-900;
+    @apply bg-brand-100 text-ink;
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -188,11 +257,11 @@
   }
   /* Small uppercase label above a heading */
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.14em] text-forest-500;
+    @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-600;
   }
   /* Faint dotted texture for hero and empty areas */
   .bg-dots {
-    background-image: radial-gradient(rgb(20 92 67 / 0.12) 1px, transparent 1px);
+    background-image: radial-gradient(rgb(84 37 143 / 0.10) 1px, transparent 1px);
     background-size: 18px 18px;
   }
 }
@@ -201,17 +270,70 @@
 .leaflet-container { font-family: inherit; }
 .mirembe-marker { background: none; border: 0; }
 .mirembe-marker:focus-visible { outline: none; }
-.mirembe-marker:focus-visible svg path { stroke: var(--color-ember-400); stroke-width: 3; }
+.mirembe-marker:focus-visible svg path { stroke: var(--color-brand-300); stroke-width: 3; }
 .leaflet-tooltip.mirembe-tooltip {
   border: 0;
   border-radius: 0.5rem;
-  background: var(--color-forest-800);
+  background: var(--color-brand-800);
   color: #fff;
   font-size: 12px;
   font-weight: 600;
   padding: 4px 8px;
-  box-shadow: 0 4px 12px rgb(16 61 48 / 0.25);
+  box-shadow: 0 4px 12px rgb(29 10 55 / 0.25);
 }
 .leaflet-tooltip.mirembe-tooltip::before { display: none; }
-.leaflet-control-zoom.leaflet-bar { border: 0; box-shadow: 0 2px 8px rgb(16 61 48 / 0.18); border-radius: 0.75rem; overflow: hidden; }
-.leaflet-control-zoom.leaflet-bar a { color: var(--color-forest-800); }
+.leaflet-control-zoom.leaflet-bar { border: 0; box-shadow: 0 2px 8px rgb(29 10 55 / 0.18); border-radius: 0.75rem; overflow: hidden; }
+.leaflet-control-zoom.leaflet-bar a { color: var(--color-brand-800); }
+
+/* ---------- Motion ---------- */
+
+/* Scroll reveal (see components/common/Reveal.tsx). */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.is-in { opacity: 1; transform: none; }
+
+/* A timeline line that draws itself when its section is revealed. */
+.reveal .draw-x { transform: scaleX(0); transform-origin: left; transition: transform 1.6s 0.3s cubic-bezier(0.65, 0, 0.35, 1); }
+.reveal .draw-y { transform: scaleY(0); transform-origin: top; transition: transform 1.6s 0.3s cubic-bezier(0.65, 0, 0.35, 1); }
+.reveal.is-in .draw-x, .reveal.is-in .draw-y { transform: none; }
+.reveal .pop-in { opacity: 0; }
+.reveal.is-in .pop-in { opacity: 1; animation: pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+
+/* Dashboard pages: sections settle in one after another. */
+.page-enter > * > * { animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.page-enter > * > *:nth-child(2) { animation-delay: 60ms; }
+.page-enter > * > *:nth-child(3) { animation-delay: 120ms; }
+.page-enter > * > *:nth-child(4) { animation-delay: 180ms; }
+.page-enter > * > *:nth-child(5) { animation-delay: 240ms; }
+.page-enter > * > *:nth-child(n + 6) { animation-delay: 300ms; }
+
+/* Film grain: takes the digital flatness off large colour fields and photos. */
+.grain { position: relative; isolation: isolate; }
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal .draw-x, .reveal .draw-y, .reveal .pop-in { opacity: 1; transform: none; transition: none; }
+  .page-enter > * > * { animation: none; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* Hero backdrop: a faint field of small hearts that drifts slowly, fading out towards the edges. */
+.hero-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132' viewBox='0 0 88 88'%3E%3Cg fill='%237444B0'%3E%3Cpath d='M22 30c-4-3-7-5.5-7-8.6C15 19 16.8 17 19.2 17c1.3 0 2.3.7 2.8 1.7.5-1 1.5-1.7 2.8-1.7 2.4 0 4.2 2 4.2 4.4 0 3.1-3 5.6-7 8.6z' opacity='.5'/%3E%3Cpath d='M66 74c-3-2.3-5.2-4.2-5.2-6.5 0-1.8 1.4-3.3 3.1-3.3 1 0 1.7.5 2.1 1.3.4-.8 1.1-1.3 2.1-1.3 1.7 0 3.1 1.5 3.1 3.3 0 2.3-2.2 4.2-5.2 6.5z' opacity='.35'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 132px 132px;
+  opacity: 0.5;
+  mask-image: radial-gradient(ellipse 90% 85% at 60% 50%, #000 10%, transparent 80%);
+}

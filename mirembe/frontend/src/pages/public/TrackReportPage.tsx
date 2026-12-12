@@ -42,10 +42,10 @@ export function TrackReportPage() {
   const notFound = q.error instanceof ApiError && q.error.isNotFound;
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-14 sm:px-8 md:py-20">
+    <div className="mx-auto max-w-3xl px-5 py-14 sm:px-8 md:py-14">
       <div className="text-center">
         <p className="eyebrow">Track a report</p>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-forest-800 sm:text-4xl">Where is my report?</h1>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink sm:text-[2rem] sm:leading-tight">Where is my report?</h1>
         <p className="mt-3 text-ink-muted">Enter the reference number you received when you submitted the report.</p>
       </div>
 
@@ -61,22 +61,22 @@ export function TrackReportPage() {
 
       <div className="mt-10">
         {q.isFetching && !q.data ? (
-          <div className="h-64 animate-pulse rounded-3xl bg-white/70" />
+          <div className="h-64 animate-pulse rounded-2xl bg-white/70" />
         ) : notFound ? (
-          <div className="rounded-3xl border border-cream-300 bg-white p-10 text-center shadow-card">
+          <div className="rounded-2xl border border-mist-300 bg-white p-8 text-center shadow-card">
             <FileQuestion className="mx-auto size-10 text-ink-subtle" />
             <h2 className="mt-4 font-semibold">No report found for {ref}</h2>
             <p className="mt-1 text-sm text-ink-muted">Check the number and try again. It looks like MIR-2026-00001.</p>
           </div>
         ) : q.error ? (
-          <div className="rounded-3xl border border-cream-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>
+          <div className="rounded-2xl border border-mist-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>
         ) : q.data ? (
           <Result data={q.data} />
         ) : null}
       </div>
 
       {!ref && (
-        <p className="mt-6 text-center text-sm text-ink-muted">Don’t have a reference number? <Link to="/report" className="font-semibold text-forest-700 hover:underline">Report a need</Link></p>
+        <p className="mt-6 text-center text-sm text-ink-muted">Don’t have a reference number? <Link to="/report" className="font-semibold text-brand-700 hover:underline">Report a need</Link></p>
       )}
     </div>
   );
@@ -86,11 +86,11 @@ function Result({ data }: { data: NonNullable<Awaited<ReturnType<typeof reportSe
   const closed = data.stage === 'Closed';
   const current = STAGES.indexOf(data.stage);
   return (
-    <article className="animate-fade-up overflow-hidden rounded-3xl border border-cream-300 bg-white shadow-raised">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-cream-200 bg-cream-50 px-6 py-5 sm:px-8">
+    <article className="animate-fade-up overflow-hidden rounded-2xl border border-mist-300 bg-white shadow-raised">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-mist-200 bg-mist-50 px-6 py-5 sm:px-8">
         <div>
           <p className="text-xs font-medium tracking-wide text-ink-subtle uppercase">Reference</p>
-          <p className="tabular mt-0.5 text-xl font-bold tracking-wide text-forest-800">{data.referenceNumber}</p>
+          <p className="tabular mt-0.5 text-xl font-bold tracking-wide text-brand-800">{data.referenceNumber}</p>
         </div>
         <div className="text-right text-sm text-ink-muted">
           <p>Submitted {formatDate(data.submittedAt)}</p>
@@ -102,14 +102,14 @@ function Result({ data }: { data: NonNullable<Awaited<ReturnType<typeof reportSe
           <CategoryTag category={data.category} />
           <span>{data.district}</span>
         </div>
-        <div className={cn('mt-6 rounded-2xl p-5', closed ? 'bg-cream-100 ring-1 ring-cream-300' : 'bg-forest-50 ring-1 ring-forest-100')}>
+        <div className={cn('mt-6 rounded-2xl p-5', closed ? 'bg-mist-100 ring-1 ring-mist-300' : 'bg-brand-50 ring-1 ring-brand-100')}>
           <p className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">Current stage</p>
-          <p className={cn('mt-1 text-lg font-semibold', closed ? 'text-forest-900' : 'text-forest-800')}>{data.stage}</p>
+          <p className={cn('mt-1 text-lg font-semibold', closed ? 'text-ink' : 'text-brand-800')}>{data.stage}</p>
           <p className="mt-1 text-sm text-ink-muted">{data.description}</p>
         </div>
         {closed ? (
           <div className="mt-6 flex items-center gap-3 text-sm text-ink-muted">
-            <XCircle className="size-5 text-ink-subtle" /> This report was closed. <Link to="/report" className="font-semibold text-forest-700 hover:underline">Submit a new report <ArrowRight className="inline size-3.5" /></Link>
+            <XCircle className="size-5 text-ink-subtle" /> This report was closed. <Link to="/report" className="font-semibold text-brand-700 hover:underline">Submit a new report <ArrowRight className="inline size-3.5" /></Link>
           </div>
         ) : (
           <ol className="mt-8 space-y-0">
@@ -118,13 +118,13 @@ function Result({ data }: { data: NonNullable<Awaited<ReturnType<typeof reportSe
               const active = i === current && !done;
               return (
                 <li key={s} className="relative flex gap-4 pb-6 last:pb-0">
-                  {i < STAGES.length - 1 && <span aria-hidden className={cn('absolute top-7 left-[13px] h-[calc(100%-1.25rem)] w-0.5', i < current ? 'bg-forest-500' : 'bg-cream-300')} />}
+                  {i < STAGES.length - 1 && <span aria-hidden className={cn('absolute top-7 left-[13px] h-[calc(100%-1.25rem)] w-0.5', i < current ? 'bg-brand-500' : 'bg-mist-300')} />}
                   <span className={cn('relative z-10 grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ring-4 ring-white',
-                    done ? 'bg-forest-600 text-white' : active ? 'bg-ember-400 text-forest-950' : 'bg-cream-200 text-ink-subtle')}>
+                    done ? 'bg-brand-600 text-white' : active ? 'bg-white text-brand-700 ring-2 ring-brand-600' : 'bg-mist-200 text-ink-subtle')}>
                     {done ? <Check className="size-3.5" /> : i + 1}
                   </span>
-                  <span className={cn('pt-1 text-sm', done || active ? 'font-semibold text-forest-900' : 'text-ink-subtle')}>
-                    {s}{active && <span className="ml-2 rounded-full bg-ember-50 px-2 py-0.5 text-[11px] font-semibold text-ember-800 ring-1 ring-ember-100">Now</span>}
+                  <span className={cn('pt-1 text-sm', done || active ? 'font-semibold text-ink' : 'text-ink-subtle')}>
+                    {s}{active && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800 ring-1 ring-brand-100">Now</span>}
                   </span>
                 </li>
               );

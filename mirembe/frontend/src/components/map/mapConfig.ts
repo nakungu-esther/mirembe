@@ -19,9 +19,9 @@ export const APPROXIMATE_RADIUS_M = 2500;
 
 /** Colour + letter per type, so markers differ by more than colour alone. */
 export const TYPE_STYLE: Record<DirectoryOrganisationType, { fill: string; text: string; letter: string; label: string }> = {
-  NGO: { fill: '#145C43', text: '#FFFFFF', letter: 'N', label: 'NGO' },
-  CBO: { fill: '#E99A45', text: '#103D30', letter: 'C', label: 'CBO' },
-  REHABILITATION_CENTRE: { fill: '#252A27', text: '#FFFFFF', letter: 'R', label: 'Rehabilitation centre' },
+  NGO: { fill: '#54258F', text: '#FFFFFF', letter: 'N', label: 'NGO' },
+  CBO: { fill: '#C2A5E2', text: '#2B1050', letter: 'C', label: 'CBO' },
+  REHABILITATION_CENTRE: { fill: '#17131D', text: '#FFFFFF', letter: 'R', label: 'Rehabilitation centre' },
 };
 
 const iconCache = new Map<string, L.DivIcon>();
@@ -39,7 +39,7 @@ export function markerIcon(type: DirectoryOrganisationType, selected = false): L
     iconAnchor: [w / 2, h],
     popupAnchor: [0, -h + 6],
     html: `<svg width="${w}" height="${h}" viewBox="0 0 32 42" aria-hidden="true" style="filter: drop-shadow(0 2px 3px rgb(16 61 48 / .35))">
-      <path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 41 16 41s15-14 15-25.2C31 7.6 24.3 1 16 1z" fill="${s.fill}" stroke="${selected ? '#E99A45' : '#FFFFFF'}" stroke-width="${selected ? 3 : 2}"/>
+      <path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 41 16 41s15-14 15-25.2C31 7.6 24.3 1 16 1z" fill="${s.fill}" stroke="${selected ? '#9A72CC' : '#FFFFFF'}" stroke-width="${selected ? 3 : 2}"/>
       <circle cx="16" cy="15.5" r="9" fill="${s.text === '#FFFFFF' ? 'rgb(255 255 255 / .16)' : 'rgb(255 255 255 / .45)'}"/>
       <text x="16" y="20" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="700" fill="${s.text}">${s.letter}</text>
     </svg>`,

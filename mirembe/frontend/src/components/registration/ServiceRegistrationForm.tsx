@@ -35,9 +35,9 @@ export function ServiceRegistrationForm<T extends FieldValues>({ control, prefix
 }) {
   const f = (name: keyof ServiceFormValue) => `${prefix}.${name}` as FieldPath<T>;
   return (
-    <div className="rounded-2xl border border-cream-300 bg-white p-5 shadow-card">
+    <div className="rounded-2xl border border-mist-300 bg-white p-5 shadow-card">
       <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm font-semibold text-forest-900">Service {number}</p>
+        <p className="text-sm font-semibold text-ink">Service {number}</p>
         {onRemove && <Button type="button" variant="ghost" size="xs" onClick={onRemove} className="text-red-700 hover:bg-red-50 hover:text-red-800"><Trash2 /> Remove</Button>}
       </div>
       <div className="space-y-4">
@@ -73,7 +73,7 @@ function TargetBeneficiariesField<T extends FieldValues>({ control, name }: { co
               const on = values.includes(b);
               return (
                 <button key={b} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(b)}
-                  className={cn('inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm ring-1 transition-colors', on ? 'bg-forest-600 text-white ring-forest-600' : 'bg-white text-forest-900 ring-cream-300 hover:ring-forest-300')}>
+                  className={cn('inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm ring-1 transition-colors', on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-ink ring-mist-300 hover:ring-brand-300')}>
                   {on && <Check className="size-3.5" />}{b}
                 </button>
               );

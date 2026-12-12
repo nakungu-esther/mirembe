@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Bell, ClipboardCheck, Clock, Inbox, Layers, ListChecks, Loader2, MapPin, Phone, Plus, Send, User,
+  AlertTriangle, ArrowRight, BadgeCheck, Bell, Inbox, Layers, Loader2, MapPin, Phone, Plus, User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
@@ -18,7 +18,8 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryTag } from '@/components/common/CategoryTag';
 import { DetailList } from '@/components/common/DetailList';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { StatCard } from '@/components/dashboard/StatCard';
+import { Pipeline } from '@/components/dashboard/Metrics';
+import { DashboardTrends } from '@/components/dashboard/Trends';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
 import { TableToolbar } from '@/components/tables/TableToolbar';
@@ -45,59 +46,68 @@ export const cboKeys = {
 };
 
 // ---------------------------------------------------------------- Overview
+/** The coordination hub: where every case is in the journey from report to support. */
 export function CboOverviewPage() {
   const user = useCurrentUser();
   const q = useQuery({ queryKey: cboKeys.dashboard, queryFn: cboService.dashboard });
   return (
     <>
-      <PageHeader eyebrow={user.organization?.name} title="Overview" description="Cases to verify, requests in progress, and NGO answers."
-        actions={<Button asChild><Link to="/cbo/referral-tracking/new"><Layers /> New multi-NGO referral</Link></Button>} />
-      {q.isLoading ? <StatGridSkeleton count={8} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : q.data && (() => {
+      <PageHeader eyebrow={user.organization?.name} title="Dashboard" description="Verify cases from your community, turn them into support requests, and follow NGO answers."
+        actions={<>
+          <Button asChild variant="outline"><Link to="/cbo/create-support-request"><Plus /> Support request</Link></Button>
+          <Button asChild><Link to="/cbo/referral-tracking/new"><Layers /> New referral</Link></Button>
+        </>} />
+      {q.isLoading ? <StatGridSkeleton count={4} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : q.data && (() => {
         const s = q.data.stats;
         return (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {q.data.unresolved.length > 0 && (
-              <section className="rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-white p-5">
-                <h2 className="flex items-center gap-2 font-semibold text-red-900"><AlertTriangle className="size-5" /> {pluralize(q.data.unresolved.length, 'request')} without an NGO</h2>
-                <ul className="mt-3 divide-y divide-red-100">
+              <section className="rounded-xl border border-red-200 bg-red-50/60" aria-labelledby="unresolved-title">
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-red-100 px-4 py-2.5 sm:px-5">
+                  <h2 id="unresolved-title" className="flex items-center gap-2 text-sm font-semibold text-red-900"><AlertTriangle className="size-4" /> {pluralize(q.data.unresolved.length, 'request')} without an NGO</h2>
+                  <Button asChild variant="ghost" size="sm" className="text-red-800 hover:bg-red-100 hover:text-red-900"><Link to="/cbo/escalations">Open escalations <ArrowRight /></Link></Button>
+                </header>
+                <ul className="divide-y divide-red-100">
                   {q.data.unresolved.map((r) => (
                     <li key={r.id}>
-                      <Link to={`/cbo/support-requests/${r.id}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm hover:text-forest-700">
-                        <span><span className="tabular font-semibold">{r.referenceNumber}</span> · {r.title}</span>
-                        <span className="text-xs text-red-800">{r.unresolvedReason ? UNRESOLVED_REASON[r.unresolvedReason] : ''} <ArrowRight className="ml-1 inline size-3.5" /></span>
+                      <Link to={`/cbo/support-requests/${r.id}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm hover:bg-red-50 sm:px-5">
+                        <span className="min-w-0 text-ink"><span className="tabular font-semibold">{r.referenceNumber}</span> · {r.title}</span>
+                        <span className="text-xs text-red-800">{r.unresolvedReason ? UNRESOLVED_REASON[r.unresolvedReason] : ''}</span>
                       </Link>
                     </li>
                   ))}
                 </ul>
               </section>
             )}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-              <StatCard label="Cases to verify" value={s.pendingVerification} icon={ClipboardCheck} tone="ember" to="/cbo/assigned-reports?status=ASSIGNED" hint={`${s.assignedReports} assigned in total`} />
-              <StatCard label="Verified, no request yet" value={s.verifiedCases} icon={BadgeCheck} to="/cbo/verified-cases" />
-              <StatCard label="Active support requests" value={s.activeRequests} icon={ListChecks} to="/cbo/support-requests" />
-              <StatCard label="Unresolved requests" value={s.unresolvedRequests} icon={AlertTriangle} tone="danger" to="/cbo/escalations" />
-              <StatCard label="Referrals sent" value={s.totalReferrals} icon={Send} tone="neutral" to="/cbo/referral-tracking" />
-              <StatCard label="Accepted by NGOs" value={s.acceptedReferrals} icon={BadgeCheck} to="/cbo/interventions" />
-              <StatCard label="Waiting for NGO answers" value={s.pendingResponses} icon={Clock} tone="ember" to="/cbo/referral-tracking" />
-            </div>
-            <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
-              <SectionCard title="Latest updates" flush>
-                {q.data.recentUpdates.length === 0 ? <EmptyState compact icon={Bell} title="No updates yet" description="NGO answers and progress reports appear here." /> : (
-                  <ul className="divide-y divide-cream-200">
+
+            <Pipeline title="Your cases" description="Select a step to see the cases in it." stages={[
+              { label: 'Reports to verify', value: s.pendingVerification, to: '/cbo/assigned-reports?status=ASSIGNED', hint: `${formatNumber(s.assignedReports)} assigned in total`, attention: true },
+              { label: 'Verified, no request yet', value: s.verifiedCases, to: '/cbo/verified-cases', attention: true },
+              { label: 'Active support requests', value: s.activeRequests, to: '/cbo/support-requests' },
+              { label: 'Waiting for NGO answers', value: s.pendingResponses, to: '/cbo/referral-tracking' },
+              { label: 'Accepted by NGOs', value: s.acceptedReferrals, to: '/cbo/interventions', hint: `of ${formatNumber(s.totalReferrals)} referrals sent` },
+            ]} />
+
+            <DashboardTrends queryKey={[...cboKeys.dashboard, 'analytics']} load={cboService.analytics} variant="reports" analyticsPath="/cbo/reports" />
+
+            <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              <SectionCard title="Latest updates" flush action={<Button asChild variant="ghost" size="sm"><Link to="/cbo/notifications">All <ArrowRight /></Link></Button>}>
+                {q.data.recentUpdates.length === 0 ? <EmptyState compact icon={Bell} title="No updates yet" description="NGO answers and progress reports on your referrals appear here." /> : (
+                  <ul className="divide-y divide-mist-200">
                     {q.data.recentUpdates.map((n) => {
                       const body = (
                         <>
-                          <span className={`mt-1.5 size-2 shrink-0 rounded-full ${n.readAt ? 'bg-cream-300' : 'bg-ember-400'}`} />
-                          <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-forest-900">{n.title}</span><span className="block text-sm text-ink-muted">{n.message}</span></span>
+                          <span className={`mt-1.5 size-2 shrink-0 rounded-full ${n.readAt ? 'bg-mist-300' : 'bg-brand-500'}`} />
+                          <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-ink">{n.title}</span><span className="block text-[13px] text-ink-muted">{n.message}</span></span>
                           <span className="shrink-0 text-xs text-ink-subtle">{formatRelative(n.createdAt)}</span>
                         </>
                       );
-                      return <li key={n.id}>{n.link ? <Link to={n.link} className="flex gap-3 px-5 py-3.5 hover:bg-forest-50/50 sm:px-6">{body}</Link> : <div className="flex gap-3 px-5 py-3.5 sm:px-6">{body}</div>}</li>;
+                      return <li key={n.id}>{n.link ? <Link to={n.link} className="flex gap-3 px-4 py-2.5 hover:bg-brand-50/60 sm:px-5">{body}</Link> : <div className="flex gap-3 px-4 py-2.5 sm:px-5">{body}</div>}</li>;
                     })}
                   </ul>
                 )}
               </SectionCard>
-              <SectionCard title="Your support requests">
+              <SectionCard title="Your support requests" action={<Button asChild variant="ghost" size="sm"><Link to="/cbo/support-requests">View <ArrowRight /></Link></Button>}>
                 <DonutChart data={q.data.requestsByStatus.map((r) => ({ label: REQUEST_STATUS[r.key].label, value: r.count, color: TONE_COLOR[REQUEST_STATUS[r.key].tone] }))} centerLabel="requests" emptyMessage="No support requests yet" />
               </SectionCard>
             </div>
@@ -119,7 +129,7 @@ export function CboReportsPage() {
   const columns = useMemo<ColumnDef<ReportListItem, unknown>[]>(() => [
     { header: 'Reference', cell: ({ row }) => <RefLink to={`/cbo/assigned-reports/${row.original.id}`}>{row.original.referenceNumber}</RefLink> },
     { header: 'Need', cell: ({ row }) => <CategoryTag category={row.original.category} short /> },
-    { header: 'Location', cell: ({ row }) => <div><p className="text-forest-900">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
+    { header: 'Location', cell: ({ row }) => <div><p className="text-ink">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
     { header: 'People', meta: { className: 'hidden md:table-cell text-right' }, cell: ({ row }) => <span className="tabular">{formatNumber(row.original.peopleAffected)}</span> },
     { header: 'Assigned', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.assignedAt)}</span> },
     { header: 'Status', cell: ({ row }) => <StatusBadge meta={REPORT_STATUS[row.original.status]} size="sm" /> },
@@ -155,7 +165,7 @@ export function CboReportDetailPage() {
             <span className="tabular text-sm font-semibold text-ink-subtle">{r.referenceNumber}</span>
             <StatusBadge meta={REPORT_STATUS[r.status]} />
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-forest-900 sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" />{r.district} · {pluralize(r.peopleAffected, 'person', 'people')} · assigned {formatRelative(r.assignedAt)}</p>
         </div>
         {r.status === 'VERIFIED' && !r.supportRequest && (
@@ -164,11 +174,11 @@ export function CboReportDetailPage() {
         {r.supportRequest && <Button asChild variant="outline"><Link to={`/cbo/support-requests/${r.supportRequest.id}`}>Open {r.supportRequest.referenceNumber} <ArrowRight /></Link></Button>}
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_26rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_26rem]">
         <div className="space-y-6">
           <SectionCard title="What was reported">
-            <p className="text-[15px] leading-relaxed whitespace-pre-line text-forest-900">{r.description}</p>
-            <DetailList className="mt-6 border-t border-cream-200 pt-5" columns={3} items={[
+            <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{r.description}</p>
+            <DetailList className="mt-6 border-t border-mist-200 pt-5" columns={3} items={[
               { label: 'Received', value: formatDate(r.createdAt) },
               { label: 'Reporter', value: r.reporterName ? <span className="inline-flex items-center gap-1.5"><User className="size-3.5 text-ink-subtle" />{r.reporterName}</span> : 'Anonymous' },
               { label: 'Contact', value: r.reporterContact ? <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-ink-subtle" />{r.reporterContact}</span> : null },
@@ -179,12 +189,12 @@ export function CboReportDetailPage() {
             {r.verifications.length === 0 ? <p className="text-sm text-ink-muted">Visit the household or community, then record what you found.</p> : (
               <ol className="space-y-3">
                 {r.verifications.map((v) => (
-                  <li key={v.id} className="rounded-xl border border-cream-200 p-4">
+                  <li key={v.id} className="rounded-xl border border-mist-200 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <StatusBadge meta={VERIFICATION_STATUS[v.status]} size="sm" />
                       <span className="text-xs text-ink-subtle">Visited {formatDate(v.verificationDate)}{v.verifiedBy && ` · ${v.verifiedBy.fullName}`} · recorded {formatDateTime(v.createdAt)}</span>
                     </div>
-                    <p className="mt-2 text-sm whitespace-pre-line text-forest-900">{v.findings}</p>
+                    <p className="mt-2 text-sm whitespace-pre-line text-ink">{v.findings}</p>
                     {v.followUpNotes && <p className="mt-2 text-sm text-ink-muted">Follow-up: {v.followUpNotes}</p>}
                   </li>
                 ))}

@@ -36,7 +36,7 @@ export function FindSupportSearch({ initial, onSearch, variant = 'hero', classNa
       onSubmit={(e) => { e.preventDefault(); onSearch({ search: search.trim() || undefined, category, district }); }}
       className={cn(
         'grid gap-3',
-        hero ? 'rounded-3xl bg-white p-3 shadow-overlay ring-1 ring-cream-300 sm:p-4 lg:grid-cols-[1.5fr_1fr_1fr_auto] lg:gap-2' : 'lg:grid-cols-[1.6fr_1fr_1fr_auto]',
+        hero ? 'rounded-xl bg-white p-3 shadow-overlay ring-1 ring-mist-300 sm:p-4 lg:grid-cols-[1.5fr_1fr_1fr_auto] lg:gap-2' : 'lg:grid-cols-[1.6fr_1fr_1fr_auto]',
         className,
       )}
     >

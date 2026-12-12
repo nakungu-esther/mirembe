@@ -115,7 +115,7 @@ function DistrictCommand({ value, onSelect, selected = [] }: { value?: string; o
           <CommandGroup key={region} heading={region}>
             {list.map((d) => (
               <CommandItem key={d} value={d} onSelect={() => onSelect(d)}>
-                <Check className={cn('size-4', value === d || selected.includes(d) ? 'opacity-100 text-forest-600' : 'opacity-0')} />
+                <Check className={cn('size-4', value === d || selected.includes(d) ? 'opacity-100 text-brand-600' : 'opacity-0')} />
                 {d}
               </CommandItem>
             ))}
@@ -139,15 +139,15 @@ export function DistrictsMultiField<T extends FieldValues>({ control, name, labe
           <div className="rounded-lg border border-input bg-white p-2 shadow-xs">
             <div className="flex flex-wrap gap-1.5">
               {values.map((d) => (
-                <span key={d} className="inline-flex items-center gap-1 rounded-md bg-forest-50 py-0.5 pr-1 pl-2 text-xs font-medium text-forest-800 ring-1 ring-forest-100">
+                <span key={d} className="inline-flex items-center gap-1 rounded-md bg-brand-50 py-0.5 pr-1 pl-2 text-xs font-medium text-brand-800 ring-1 ring-brand-100">
                   {d}
-                  <button type="button" onClick={() => toggle(d)} className="rounded p-0.5 hover:bg-forest-100" aria-label={`Remove ${d}`}><X className="size-3" /></button>
+                  <button type="button" onClick={() => toggle(d)} className="rounded p-0.5 hover:bg-brand-100" aria-label={`Remove ${d}`}><X className="size-3" /></button>
                 </span>
               ))}
               <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                   <FormControl>
-                    <Button type="button" variant="ghost" size="xs" className="text-forest-700">+ Add district</Button>
+                    <Button type="button" variant="ghost" size="xs" className="text-brand-700">+ Add district</Button>
                   </FormControl>
                 </PopoverTrigger>
                 <PopoverContent className="w-64 p-0" align="start">

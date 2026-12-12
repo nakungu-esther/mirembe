@@ -9,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  Activity, ArrowRight, CheckCircle2, ClipboardCheck, Clock, Gauge, Inbox, Loader2, Mail, MapPin, MessageCircleQuestion, Phone, Plus,
+  Activity, ArrowRight, CheckCircle2, Clock, Gauge, Inbox, Loader2, Mail, MapPin, MessageCircleQuestion, Phone, Plus,
   Stethoscope, TrendingUp, Users, XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,8 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryTag } from '@/components/common/CategoryTag';
 import { DetailList } from '@/components/common/DetailList';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { StatCard } from '@/components/dashboard/StatCard';
+import { StatCard, StatGrid } from '@/components/dashboard/StatCard';
+import { DashboardTrends } from '@/components/dashboard/Trends';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
 import { SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
@@ -53,44 +54,96 @@ export function ProviderDashboardPage() {
   return (
     <>
       <PageHeader eyebrow={user.organization?.name} title="Dashboard"
-        description={rehab ? 'Referrals waiting for your assessment and the recovery programmes you are running.' : 'Referrals waiting for your answer and the support you are delivering.'}
-        actions={<Button asChild><Link to={paths.incoming}><Inbox /> {rehab ? 'Referrals' : 'Incoming referrals'}</Link></Button>} />
-      {q.isLoading ? <StatGridSkeleton count={8} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : q.data && (() => {
+        description={rehab ? 'People referred to you for assessment, and the recovery programmes you are running.' : 'Referrals waiting for your answer, and the support you are delivering.'}
+        actions={rehab ? <>
+          <Button asChild variant="outline"><Link to={paths.progress ?? paths.active}><TrendingUp /> Progress tracking</Link></Button>
+          <Button asChild><Link to={paths.incoming}><Inbox /> Referrals</Link></Button>
+        </> : <>
+          <Button asChild variant="outline"><Link to={paths.capacity}><Gauge /> Update capacity</Link></Button>
+          <Button asChild><Link to={paths.incoming}><Inbox /> Incoming referrals</Link></Button>
+        </>} />
+      {q.isLoading ? <StatGridSkeleton count={4} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : q.data && (() => {
         const s = q.data.stats;
+        const waiting = s.pendingResponses;
         return (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-              <StatCard label="Waiting for your answer" value={s.pendingResponses} icon={Clock} tone="ember" to={paths.incoming} hint={`${s.incomingReferrals} received in total`} />
-              <StatCard label={rehab ? 'In assessment' : 'Information requested'} value={s.moreInformationRequired} icon={rehab ? Stethoscope : MessageCircleQuestion} tone="neutral" to={paths.information} />
-              <StatCard label="Accepted referrals" value={s.acceptedReferrals} icon={CheckCircle2} to={paths.accepted} />
-              <StatCard label="Declined referrals" value={s.declinedReferrals} icon={XCircle} tone="neutral" to={paths.declined} />
-              <StatCard label={`Active ${terms.interventions}`} value={s.activeInterventions} icon={Activity} to={paths.active} />
-              <StatCard label={`Completed ${terms.interventions}`} value={s.completedInterventions} icon={ClipboardCheck} to={paths.completed} />
-              <StatCard label="Available capacity" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'forest'} to={paths.capacity}
-                hint={s.availableCapacity === 0 ? 'CBOs do not see you as available' : rehab ? 'Places you can offer now' : 'More cases you can take on'} />
+          <div className="space-y-5">
+            {waiting > 0 && (
+              <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-amber-700 ring-1 ring-amber-200"><Clock className="size-[18px]" /></span>
+                <p className="flex-1 text-sm text-amber-950">
+                  <span className="font-semibold">{pluralize(waiting, 'referral')} waiting for your answer.</span>{' '}
+                  {rehab ? 'Accept, decline or ask the CBO for assessment details.' : 'CBOs are waiting to hear whether you can help.'}
+                </p>
+                <Button asChild size="sm"><Link to={`${paths.incoming}${rehab ? '?status=PENDING' : ''}`}>Answer now <ArrowRight /></Link></Button>
+              </div>
+            )}
+
+            <StatGrid>
+              {rehab ? <>
+                <StatCard label="New referrals" value={s.pendingResponses} icon={Inbox} tone="attention" to={`${paths.incoming}?status=PENDING`} hint={`${s.incomingReferrals} received`} />
+                <StatCard label="In assessment" value={s.moreInformationRequired} icon={Stethoscope} tone="brand" to={paths.information} />
+                <StatCard label="Active programmes" value={s.activeInterventions} icon={Activity} to={paths.active} />
+                <StatCard label="Places available" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : undefined} />
+              </> : <>
+                <StatCard label="Waiting for your answer" value={s.pendingResponses} icon={Clock} tone="attention" to={paths.incoming} hint={`${s.incomingReferrals} received`} />
+                <StatCard label="Information requested" value={s.moreInformationRequired} icon={MessageCircleQuestion} tone="neutral" to={paths.information} />
+                <StatCard label="Active interventions" value={s.activeInterventions} icon={Activity} to={paths.active} />
+                <StatCard label="Available capacity" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : 'more cases'} />
+              </>}
+            </StatGrid>
+
+            <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <SectionCard title={rehab ? 'Latest referrals' : 'Referral inbox'} flush action={<Button asChild variant="ghost" size="sm"><Link to={paths.incoming}>View all <ArrowRight /></Link></Button>}>
+                {q.data.recentReferrals.length === 0 ? <EmptyState compact icon={Inbox} title="No referrals yet" description={rehab ? 'CBOs refer people whose needs match your programmes and districts.' : 'CBOs send you verified requests that match your services and districts.'} /> : (
+                  <ul className="divide-y divide-mist-200">
+                    {q.data.recentReferrals.map((r) => (
+                      <li key={r.id}>
+                        <Link to={paths.referral(r.id)} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-brand-50/60 sm:px-5">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-ink">{r.supportRequest.title}</p>
+                            <p className="tabular text-xs text-ink-muted">{r.supportRequest.referenceNumber} · {r.supportRequest.district} · {formatRelative(r.createdAt)}</p>
+                          </div>
+                          <StatusBadge meta={URGENCY[r.supportRequest.urgency]} size="sm" className="hidden sm:inline-flex" />
+                          <StatusBadge meta={REFERRAL_STATUS[r.status]} size="sm" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </SectionCard>
+
+              <div>
+                <SectionCard title={terms.Interventions}>
+                  <dl className="grid grid-cols-2 gap-2.5">
+                    <MiniFigure label="Active" value={s.activeInterventions} to={paths.active} />
+                    <MiniFigure label="Completed" value={s.completedInterventions} to={paths.completed} />
+                  </dl>
+                  <h3 className="mt-4 mb-2 text-[13px] font-semibold text-ink">Referrals you answered</h3>
+                  <dl className="grid grid-cols-2 gap-2.5">
+                    <MiniFigure label="Accepted" value={s.acceptedReferrals} to={paths.accepted} />
+                    <MiniFigure label="Declined" value={s.declinedReferrals} to={paths.declined} />
+                  </dl>
+                  {rehab && paths.progress && (
+                    <Button asChild variant="secondary" size="sm" className="mt-4 w-full"><Link to={paths.progress}><TrendingUp /> Check progress updates</Link></Button>
+                  )}
+                </SectionCard>
+              </div>
             </div>
-            <SectionCard title="Latest referrals" flush action={<Button asChild variant="ghost" size="sm"><Link to={paths.incoming}>All <ArrowRight /></Link></Button>}>
-              {q.data.recentReferrals.length === 0 ? <EmptyState compact icon={Inbox} title="No referrals yet" description={`CBOs send you verified requests that match your services and districts.`} /> : (
-                <ul className="divide-y divide-cream-200">
-                  {q.data.recentReferrals.map((r) => (
-                    <li key={r.id}>
-                      <Link to={paths.referral(r.id)} className="flex items-center gap-4 px-5 py-3.5 hover:bg-forest-50/50 sm:px-6">
-                        <div className="min-w-0 flex-1">
-                          <p className="tabular text-xs font-semibold text-ink-subtle">{r.supportRequest.referenceNumber} · {r.supportRequest.district}</p>
-                          <p className="truncate text-sm font-medium text-forest-900">{r.supportRequest.title}</p>
-                        </div>
-                        <StatusBadge meta={URGENCY[r.supportRequest.urgency]} size="sm" className="hidden sm:inline-flex" />
-                        <StatusBadge meta={REFERRAL_STATUS[r.status]} size="sm" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </SectionCard>
+
+            <DashboardTrends queryKey={[...p.keys.dashboard, 'analytics']} load={p.api.analytics} variant="provider" analyticsPath={paths.reports} interventionsLabel={terms.Interventions} />
           </div>
         );
       })()}
     </>
+  );
+}
+
+function MiniFigure({ label, value, to }: { label: string; value: number; to: string }) {
+  return (
+    <Link to={to} className="rounded-lg border border-mist-200 bg-mist-50 px-3 py-2 transition-colors hover:border-brand-300 hover:bg-brand-50">
+      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
+      <dd className="tabular text-lg leading-7 font-bold text-ink">{value}</dd>
+    </Link>
   );
 }
 
@@ -132,7 +185,7 @@ function ReferralList({ title, description, statuses, empty, filterable }: { tit
             return (
               <button key={f.value} type="button" role="radio" aria-checked={on}
                 onClick={() => { list.setPage(1); setParams(f.value === 'PENDING' ? {} : { status: f.value }, { replace: true }); }}
-                className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors', on ? 'bg-forest-700 text-white ring-forest-700' : 'bg-white text-ink-muted ring-cream-300 hover:text-forest-800')}>
+                className={cn('rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors', on ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-ink-muted ring-mist-300 hover:text-brand-800')}>
                 {f.label}
               </button>
             );
@@ -179,7 +232,7 @@ export function ProviderReferralDetailPage() {
             <StatusBadge meta={REFERRAL_STATUS[r.status]} />
             <StatusBadge meta={{ ...URGENCY[sr.urgency], label: `${URGENCY[sr.urgency].label} urgency` }} size="sm" />
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-forest-900 sm:text-[28px]">{sr.title}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{sr.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
             <CategoryTag category={sr.category} />
             <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{sr.community}, {sr.district}</span>
@@ -196,16 +249,16 @@ export function ProviderReferralDetailPage() {
       </header>
 
       {canRespond && sr.responseDeadline && (
-        <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl bg-ember-50 px-4 py-3 text-sm text-ember-800 ring-1 ring-ember-100">
+        <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-100">
           <Clock className="size-4" /> Please answer by <Deadline at={sr.responseDeadline} />. Other organisations may also have been asked; each answers independently.
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <SectionCard title="What is needed">
-            <p className="text-[15px] leading-relaxed whitespace-pre-line text-forest-900">{sr.description}</p>
-            {sr.requiredServices.length > 0 && <ul className="mt-4 flex flex-wrap gap-1.5">{sr.requiredServices.map((s) => <li key={s} className="rounded-full bg-forest-50 px-2.5 py-1 text-xs font-medium text-forest-800 ring-1 ring-forest-100">{s}</li>)}</ul>}
+            <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{sr.description}</p>
+            {sr.requiredServices.length > 0 && <ul className="mt-4 flex flex-wrap gap-1.5">{sr.requiredServices.map((s) => <li key={s} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800 ring-1 ring-brand-100">{s}</li>)}</ul>}
             {r.informationRequest && <Note tone="info" label="Your question" icon={MessageCircleQuestion}>{r.informationRequest}</Note>}
             {r.informationReply && <Note tone="neutral" label="CBO reply">{r.informationReply}</Note>}
             {r.status === 'DECLINED' && r.declineReason && <Note tone="danger" label="You declined">{r.declineReason}</Note>}
@@ -217,13 +270,13 @@ export function ProviderReferralDetailPage() {
         </div>
         <div className="space-y-6">
           <SectionCard title="Referred by">
-            <p className="font-semibold text-forest-900">{sr.cbo.name}</p>
+            <p className="font-semibold text-ink">{sr.cbo.name}</p>
             <p className="text-sm text-ink-muted">{sr.cbo.district}</p>
             <div className="mt-3 space-y-1.5 text-sm">
-              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
-              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
+              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
+              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
             </div>
-            <p className="mt-4 border-t border-cream-200 pt-3 text-xs text-ink-subtle">The CBO verified this case in person. The reporter’s identity is kept private.</p>
+            <p className="mt-4 border-t border-mist-200 pt-3 text-xs text-ink-subtle">The CBO verified this case in person. The reporter’s identity is kept private.</p>
           </SectionCard>
           <SectionCard title="Referral">
             <DetailList columns={1} items={[
@@ -334,14 +387,14 @@ function InterventionProgress({ intervention: i, provider: p }: { intervention: 
   });
   return (
     <SectionCard title={p.terms.Intervention} action={<StatusBadge meta={INTERVENTION_STATUS[i.status]} />}>
-      <p className="font-medium text-forest-900">{i.assistanceProvided}</p>
+      <p className="font-medium text-ink">{i.assistanceProvided}</p>
       {i.description && <p className="mt-1 text-sm text-ink-muted">{i.description}</p>}
       <div className="mt-4 flex items-center gap-3"><Progress value={i.progress} className="h-2" aria-label="Progress" /><span className="tabular w-11 text-right text-sm font-semibold">{i.progress}%</span></div>
       <DetailList className="mt-4" columns={3} items={[{ label: 'Started', value: i.startDate ? formatDate(i.startDate) : null }, { label: 'Completed', value: i.completionDate ? formatDate(i.completionDate) : null }, { label: 'Outcome', value: i.outcome }]} />
       {!closed && (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit((v) => update.mutate(v))} noValidate className="mt-6 space-y-4 border-t border-cream-200 pt-5">
-            <p className="text-sm font-semibold text-forest-900">Post an update</p>
+          <form onSubmit={form.handleSubmit((v) => update.mutate(v))} noValidate className="mt-6 space-y-4 border-t border-mist-200 pt-5">
+            <p className="text-sm font-semibold text-ink">Post an update</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField control={form.control} name="status" label="Status" options={STATUS_OPTIONS} />
               <TextField control={form.control} name="progress" label="Progress (%)" inputMode="numeric" disabled={status === 'COMPLETED'} />
@@ -354,13 +407,13 @@ function InterventionProgress({ intervention: i, provider: p }: { intervention: 
         </Form>
       )}
       {i.updates && i.updates.length > 0 && (
-        <div className="mt-6 border-t border-cream-200 pt-5">
-          <p className="mb-3 text-sm font-semibold text-forest-900">History</p>
+        <div className="mt-6 border-t border-mist-200 pt-5">
+          <p className="mb-3 text-sm font-semibold text-ink">History</p>
           <ol className="space-y-3">
             {i.updates.map((u) => (
               <li key={u.id} className="flex gap-3 text-sm">
-                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-forest-500" />
-                <div><p className="text-forest-900">{u.note}</p><p className="text-xs text-ink-subtle">{formatDateTime(u.createdAt)} · {INTERVENTION_STATUS[u.status].label} · {u.progress}%{u.author && ` · ${u.author.fullName}`}</p></div>
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand-500" />
+                <div><p className="text-ink">{u.note}</p><p className="text-xs text-ink-subtle">{formatDateTime(u.createdAt)} · {INTERVENTION_STATUS[u.status].label} · {u.progress}%{u.author && ` · ${u.author.fullName}`}</p></div>
               </li>
             ))}
           </ol>
@@ -379,7 +432,7 @@ function InterventionList({ title, description, statuses, empty }: { title: stri
     placeholderData: (prev) => prev,
   });
   const columns = useMemo<ColumnDef<NgoInterventionListItem, unknown>[]>(() => [
-    { header: p.role === 'REHABILITATION_CENTRE' ? 'Programme' : 'Support', cell: ({ row }) => <div className="max-w-72 min-w-0"><Link to={p.paths.intervention(row.original.id)} className="font-medium text-forest-900 hover:underline">{row.original.assistanceProvided}</Link><p className="tabular text-xs text-ink-subtle">{row.original.referral.supportRequest.referenceNumber}</p></div> },
+    { header: p.role === 'REHABILITATION_CENTRE' ? 'Programme' : 'Support', cell: ({ row }) => <div className="max-w-72 min-w-0"><Link to={p.paths.intervention(row.original.id)} className="font-medium text-ink hover:underline">{row.original.assistanceProvided}</Link><p className="tabular text-xs text-ink-subtle">{row.original.referral.supportRequest.referenceNumber}</p></div> },
     { header: 'Where', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.referral.supportRequest.community}, {row.original.referral.supportRequest.district}</span> },
     { header: 'CBO', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.referral.supportRequest.cbo.name}</span> },
     { header: 'Progress', meta: { className: 'hidden md:table-cell w-48' }, cell: ({ row }) => <div className="flex items-center gap-2"><Progress value={row.original.progress} className="h-1.5" /><span className="tabular w-9 text-right text-xs font-semibold">{row.original.progress}%</span></div> },
@@ -416,26 +469,26 @@ export function ProviderInterventionDetailPage() {
           <span className="tabular text-sm font-semibold text-ink-subtle">{sr.referenceNumber}</span>
           <StatusBadge meta={INTERVENTION_STATUS[i.status]} />
         </div>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-forest-900 sm:text-[28px]">{i.assistanceProvided}</h1>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{i.assistanceProvided}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
           <CategoryTag category={sr.category} />
           <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" />{sr.community}, {sr.district}</span>
           <span className="inline-flex items-center gap-1"><Users className="size-3.5" />{pluralize(sr.peopleAffected, 'person', 'people')}</span>
         </div>
       </header>
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <InterventionProgress intervention={i} provider={p} />
         <div className="space-y-6">
           <SectionCard title="Support request">
-            <p className="font-medium text-forest-900">{sr.title}</p>
+            <p className="font-medium text-ink">{sr.title}</p>
             <p className="mt-1 line-clamp-6 text-sm whitespace-pre-line text-ink-muted">{sr.description}</p>
             <Button asChild variant="outline" size="sm" className="mt-4 w-full"><Link to={p.paths.referral(i.referral.id)}>Open referral <ArrowRight /></Link></Button>
           </SectionCard>
           <SectionCard title="Referring CBO">
-            <p className="font-semibold text-forest-900">{sr.cbo.name}</p>
+            <p className="font-semibold text-ink">{sr.cbo.name}</p>
             <div className="mt-3 space-y-1.5 text-sm">
-              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
-              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-forest-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
+              <a href={`mailto:${sr.cbo.email}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Mail className="size-4" />{sr.cbo.email}</a>
+              {sr.cbo.phone && <a href={`tel:${sr.cbo.phone.replace(/\s/g, '')}`} className="flex items-center gap-2 text-brand-700 hover:underline"><Phone className="size-4" />{sr.cbo.phone}</a>}
             </div>
           </SectionCard>
         </div>
@@ -464,16 +517,16 @@ export function RehabProgressTrackingPage() {
           <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {items.map((i) => (
               <li key={i.id}>
-                <Link to={p.paths.intervention(i.id)} className="block h-full rounded-2xl border border-cream-200 bg-white p-5 shadow-card transition-shadow hover:shadow-raised">
+                <Link to={p.paths.intervention(i.id)} className="block h-full rounded-xl border border-mist-200 bg-white p-5 shadow-card transition-shadow hover:shadow-raised">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="tabular text-xs font-semibold text-ink-subtle">{i.referral.supportRequest.referenceNumber}</p>
-                      <p className="truncate font-semibold text-forest-900">{i.assistanceProvided}</p>
+                      <p className="truncate font-semibold text-ink">{i.assistanceProvided}</p>
                     </div>
                     <StatusBadge meta={INTERVENTION_STATUS[i.status]} size="sm" />
                   </div>
                   <div className="mt-4 flex items-center gap-3"><Progress value={i.progress} className="h-2" aria-label={`${i.assistanceProvided} progress`} /><span className="tabular w-11 text-right text-sm font-semibold">{i.progress}%</span></div>
-                  <p className={cn('mt-3 text-xs', stale(i.updatedAt) ? 'font-semibold text-ember-700' : 'text-ink-subtle')}>
+                  <p className={cn('mt-3 text-xs', stale(i.updatedAt) ? 'font-semibold text-amber-700' : 'text-ink-subtle')}>
                     {stale(i.updatedAt) ? 'No update for over two weeks · ' : 'Updated '}{formatRelative(i.updatedAt)}
                   </p>
                   <p className="mt-1 text-xs text-ink-subtle">Referred by {i.referral.supportRequest.cbo.name}</p>

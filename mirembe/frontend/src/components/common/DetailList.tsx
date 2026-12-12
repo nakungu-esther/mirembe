@@ -10,7 +10,7 @@ export function DetailList({ items, className, columns = 2 }: { items: DetailIte
       {items.map((it) => (
         <div key={it.label} className={cn('min-w-0', it.wide && 'sm:col-span-full')}>
           <dt className="text-xs font-medium tracking-wide text-ink-subtle uppercase">{it.label}</dt>
-          <dd className="mt-1 text-sm break-words text-forest-900">{it.value === null || it.value === undefined || it.value === '' ? <span className="text-ink-subtle">—</span> : it.value}</dd>
+          <dd className="mt-1 text-sm break-words text-ink">{it.value === null || it.value === undefined || it.value === '' ? <span className="text-ink-subtle">—</span> : it.value}</dd>
         </div>
       ))}
     </dl>

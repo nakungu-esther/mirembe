@@ -125,7 +125,7 @@ export function CboNewSupportRequestPage() {
         <SectionCard><EmptyState icon={ClipboardCheck} title="No verified cases waiting" description="Verify an assigned report first. Each verified case can become one support request."
           action={<Button asChild variant="outline"><Link to="/cbo/assigned-reports?status=ASSIGNED">Cases to verify</Link></Button>} /></SectionCard>
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
           <SectionCard>
             <Form {...form}>
               <form onSubmit={form.handleSubmit((v) => create.mutate(v))} noValidate className="space-y-5">
@@ -141,7 +141,7 @@ export function CboNewSupportRequestPage() {
                         <RadioGroup value={field.value ?? ''} onValueChange={field.onChange} className="grid grid-cols-4 gap-1.5">
                           {(Object.keys(URGENCY) as Urgency[]).map((u) => (
                             <label key={u} className={cn('flex cursor-pointer items-center justify-center rounded-lg border px-2 py-2 text-xs font-semibold transition-colors',
-                              field.value === u ? (u === 'CRITICAL' ? 'border-red-400 bg-red-50 text-red-800' : 'border-forest-500 bg-forest-50 text-forest-800') : 'border-cream-300 text-ink-muted hover:border-forest-200')}>
+                              field.value === u ? (u === 'CRITICAL' ? 'border-red-400 bg-red-50 text-red-800' : 'border-brand-500 bg-brand-50 text-brand-800') : 'border-mist-300 text-ink-muted hover:border-brand-200')}>
                               <RadioGroupItem value={u} className="sr-only" />{URGENCY[u].label}
                             </label>
                           ))}
@@ -160,7 +160,7 @@ export function CboNewSupportRequestPage() {
                   </FormItem>
                 )} />
                 <TextField control={form.control} name="responseWindowHours" label="Response window (hours)" optional inputMode="numeric" className="sm:w-64" description="Leave empty to use the platform default." />
-                <div className="flex justify-end gap-2 border-t border-cream-200 pt-5">
+                <div className="flex justify-end gap-2 border-t border-mist-200 pt-5">
                   <Button type="button" variant="outline" onClick={() => navigate(-1)}>Cancel</Button>
                   <Button type="submit" disabled={create.isPending}>{create.isPending ? <Loader2 className="animate-spin" /> : null} Create and choose NGOs <ArrowRight /></Button>
                 </div>
@@ -168,12 +168,12 @@ export function CboNewSupportRequestPage() {
             </Form>
           </SectionCard>
           <SectionCard title="The case">
-            {!reportId ? <p className="text-sm text-ink-muted">Choose a verified case to see its details.</p> : report.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-cream-100" /> : report.data ? (
+            {!reportId ? <p className="text-sm text-ink-muted">Choose a verified case to see its details.</p> : report.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-mist-100" /> : report.data ? (
               <div className="space-y-3 text-sm">
                 <CategoryTag category={report.data.category} />
                 <p className="text-ink-muted">{report.data.community}, {report.data.district} · {report.data.peopleAffected} affected</p>
-                <p className="whitespace-pre-line text-forest-900">{report.data.description}</p>
-                {report.data.verifications[0] && <p className="rounded-lg bg-forest-50 p-3 text-forest-900 ring-1 ring-forest-100"><span className="block text-[11px] font-semibold tracking-wide text-forest-700 uppercase">Your verification</span>{report.data.verifications[0].findings}</p>}
+                <p className="whitespace-pre-line text-ink">{report.data.description}</p>
+                {report.data.verifications[0] && <p className="rounded-lg bg-brand-50 p-3 text-ink ring-1 ring-brand-100"><span className="block text-[11px] font-semibold tracking-wide text-brand-700 uppercase">Your verification</span>{report.data.verifications[0].findings}</p>}
               </div>
             ) : <ErrorState error={report.error} />}
           </SectionCard>
@@ -195,10 +195,10 @@ export function TagsInput({ value, onChange, placeholder }: { value: string[]; o
     if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1));
   };
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-input bg-white p-1.5 shadow-xs focus-within:border-forest-400 focus-within:ring-4 focus-within:ring-forest-500/10">
+    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-input bg-white p-1.5 shadow-xs focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10">
       {value.map((v) => (
-        <span key={v} className="inline-flex items-center gap-1 rounded-md bg-forest-50 py-1 pr-1 pl-2 text-xs font-medium text-forest-800 ring-1 ring-forest-100">
-          {v}<button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="rounded p-0.5 hover:bg-forest-100" aria-label={`Remove ${v}`}><X className="size-3" /></button>
+        <span key={v} className="inline-flex items-center gap-1 rounded-md bg-brand-50 py-1 pr-1 pl-2 text-xs font-medium text-brand-800 ring-1 ring-brand-100">
+          {v}<button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="rounded p-0.5 hover:bg-brand-100" aria-label={`Remove ${v}`}><X className="size-3" /></button>
         </span>
       ))}
       <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={add} placeholder={value.length ? 'Add another' : placeholder}
@@ -226,12 +226,12 @@ export function CboSupportRequestPage() {
       <RequestHeader request={r} actions={<>{addNgos}{!closed && r.referrals.some((x) => x.intervention) && <Button onClick={() => setOutcome(true)}><CheckCircle2 /> Confirm outcome</Button>}</>} />
       <UnresolvedBanner request={r}>{!closed && <Button asChild variant="destructive"><Link to={`/cbo/referral-tracking/new?request=${r.id}`}>Find other NGOs</Link></Button>}</UnresolvedBanner>
       {r.status === 'OPEN' && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ember-50 p-5 text-sm text-ember-800 ring-1 ring-ember-100">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-5 text-sm text-amber-800 ring-1 ring-amber-100">
           <span>This request has not been sent to any NGO yet.</span>
           <Button asChild variant="accent" size="sm"><Link to={`/cbo/referral-tracking/new?request=${r.id}`}>Choose NGOs <ArrowRight /></Link></Button>
         </div>
       )}
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <SectionCard title="NGO responses" description="Each NGO answers on its own. Reply when an NGO asks for more information.">
             <ReferralTally referrals={r.referrals} />
@@ -261,7 +261,7 @@ function ReplyDialog({ requestId, referral, onClose }: { requestId: string; refe
   });
   return (
     <ConfirmDialog open onOpenChange={(o) => !o && onClose()} pending={reply.isPending} confirmDisabled={message.trim().length < 5} confirmLabel="Send reply" onConfirm={() => reply.mutate()}
-      title={`Reply to ${referral.ngo.name}`} description={<span className="block rounded-lg bg-cream-100 p-3 text-forest-900">“{referral.informationRequest}”</span>}>
+      title={`Reply to ${referral.ngo.name}`} description={<span className="block rounded-lg bg-mist-100 p-3 text-ink">“{referral.informationRequest}”</span>}>
       <div className="space-y-2">
         <Label htmlFor="reply">Your answer</Label>
         <Textarea id="reply" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={4000} />
@@ -287,13 +287,13 @@ function OutcomeDialog({ request, canResolve, onClose }: { request: SupportReque
       confirmLabel={met === 'yes' ? 'Mark resolved' : 'Record and keep open'} onConfirm={() => save.mutate()}>
       <div className="space-y-4">
         <RadioGroup value={met} onValueChange={(v) => setMet(v as 'yes' | 'no')} className="grid gap-2">
-          <label className={cn('flex items-start gap-3 rounded-xl border p-3 text-sm', !canResolve && 'opacity-50', met === 'yes' ? 'border-forest-500 bg-forest-50/50' : 'border-cream-300')}>
+          <label className={cn('flex items-start gap-3 rounded-xl border p-3 text-sm', !canResolve && 'opacity-50', met === 'yes' ? 'border-brand-500 bg-brand-50/50' : 'border-mist-300')}>
             <RadioGroupItem value="yes" disabled={!canResolve} className="mt-0.5" />
-            <span><span className="font-semibold text-forest-900">The need was addressed</span><span className="block text-ink-muted">{canResolve ? 'The request will be marked resolved.' : 'Available once an NGO has completed its intervention.'}</span></span>
+            <span><span className="font-semibold text-ink">The need was addressed</span><span className="block text-ink-muted">{canResolve ? 'The request will be marked resolved.' : 'Available once an NGO has completed its intervention.'}</span></span>
           </label>
-          <label className={cn('flex items-start gap-3 rounded-xl border p-3 text-sm', met === 'no' ? 'border-red-300 bg-red-50/50' : 'border-cream-300')}>
+          <label className={cn('flex items-start gap-3 rounded-xl border p-3 text-sm', met === 'no' ? 'border-red-300 bg-red-50/50' : 'border-mist-300')}>
             <RadioGroupItem value="no" className="mt-0.5" />
-            <span><span className="font-semibold text-forest-900">The need was not met</span><span className="block text-ink-muted">The request stays open and the administrator is alerted.</span></span>
+            <span><span className="font-semibold text-ink">The need was not met</span><span className="block text-ink-muted">The request stays open and the administrator is alerted.</span></span>
           </label>
         </RadioGroup>
         <div className="space-y-2">

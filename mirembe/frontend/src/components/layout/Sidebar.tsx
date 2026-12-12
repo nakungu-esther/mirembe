@@ -7,54 +7,54 @@ import { ORG_STATUS } from '@/constants/status';
 import type { CurrentUser, OrgRole, Role } from '@/types/api';
 
 /**
- * One brand, four operating environments:
- *  Admin           deep pine "command centre"
- *  CBO             forest green, the coordination hub
- *  NGO             light cream, a calm service workspace
- *  Rehabilitation  warm ember sand, a care setting
+ * One brand, four workspaces, so people always know where they are:
+ *  Admin           black: the platform control room
+ *  CBO             deep purple: the coordination hub
+ *  NGO             white: a calm service workspace
+ *  Rehabilitation  soft lavender: a care setting
  */
 export const SIDEBAR_THEME: Record<Role, {
-  shell: string; inverted: boolean; section: string; item: string; active: string; activeBar: string; badge: string; meta: string;
+  shell: string; inverted: boolean; section: string; item: string; active: string; marker: string; chip: string; org: string;
 }> = {
   ADMIN: {
-    shell: 'bg-forest-900 text-cream-100 border-r border-white/5',
+    shell: 'bg-ink text-white',
     inverted: true,
-    section: 'text-cream-100/40',
-    item: 'text-cream-100/70 hover:bg-white/[0.06] hover:text-white',
-    active: 'bg-white/[0.09] text-white',
-    activeBar: 'bg-ember-400',
-    badge: 'bg-ember-400/15 text-ember-300 ring-ember-400/25',
-    meta: 'text-cream-100/50',
+    section: 'text-white/40',
+    item: 'text-white/70 hover:bg-white/[0.07] hover:text-white',
+    active: 'bg-white/[0.1] text-white',
+    marker: 'bg-brand-300',
+    chip: 'bg-brand-300/15 text-brand-200 ring-brand-300/25',
+    org: 'text-white/55',
   },
   CBO: {
-    shell: 'bg-forest-600 text-white border-r border-forest-700',
+    shell: 'bg-brand-800 text-white',
     inverted: true,
     section: 'text-white/45',
     item: 'text-white/75 hover:bg-white/10 hover:text-white',
-    active: 'bg-white text-forest-800 shadow-sm',
-    activeBar: 'bg-ember-400',
-    badge: 'bg-white/12 text-white ring-white/20',
-    meta: 'text-white/55',
+    active: 'bg-white text-brand-800 shadow-sm',
+    marker: '',
+    chip: 'bg-white/12 text-white ring-white/20',
+    org: 'text-white/60',
   },
   NGO: {
-    shell: 'bg-cream-50 text-ink border-r border-cream-300',
+    shell: 'bg-white text-ink border-r border-mist-300',
     inverted: false,
     section: 'text-ink-subtle',
-    item: 'text-ink-muted hover:bg-forest-50 hover:text-forest-800',
-    active: 'bg-forest-600 text-white shadow-sm',
-    activeBar: 'bg-ember-400',
-    badge: 'bg-forest-50 text-forest-700 ring-forest-100',
-    meta: 'text-ink-subtle',
+    item: 'text-ink-muted hover:bg-brand-50 hover:text-brand-800',
+    active: 'bg-brand-600 text-white shadow-sm',
+    marker: '',
+    chip: 'bg-brand-50 text-brand-700 ring-brand-100',
+    org: 'text-ink-muted',
   },
   REHABILITATION_CENTRE: {
-    shell: 'bg-ember-50 text-ink border-r border-ember-100',
+    shell: 'bg-brand-100 text-ink border-r border-brand-200/70',
     inverted: false,
-    section: 'text-ember-700/70',
-    item: 'text-ink-muted hover:bg-ember-100/70 hover:text-ember-800',
-    active: 'bg-forest-800 text-white shadow-sm',
-    activeBar: 'bg-ember-400',
-    badge: 'bg-ember-100 text-ember-800 ring-ember-200',
-    meta: 'text-ink-subtle',
+    section: 'text-brand-800/60',
+    item: 'text-ink-muted hover:bg-white/70 hover:text-brand-800',
+    active: 'bg-white text-brand-800 shadow-sm ring-1 ring-brand-200',
+    marker: 'bg-brand-600',
+    chip: 'bg-white text-brand-800 ring-brand-200',
+    org: 'text-ink-muted',
   },
 };
 
@@ -65,22 +65,22 @@ export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: 
   const sections = pending ? PENDING_NAVIGATION[user.role as OrgRole] : NAVIGATION[user.role];
   return (
     <div className={cn('flex h-full flex-col', theme.shell)}>
-      <div className="px-5 pt-5 pb-4">
+      <div className="px-4 pt-4 pb-3">
         <Logo to={ROLE_HOME[user.role]} inverted={theme.inverted} />
-        <div className="mt-5 flex items-center gap-2">
-          <span className={cn('rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ring-inset', theme.badge)}>{ROLE_SHORT[user.role]} workspace</span>
+        <div className="mt-4">
+          <span className={cn('inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset', theme.chip)}>{ROLE_SHORT[user.role]} workspace</span>
+          <p className={cn('mt-1 truncate text-[13px] font-medium', theme.org)} title={org?.name ?? 'Mirembe platform'}>
+            {org?.name ?? 'Mirembe platform'}
+          </p>
+          {pending && org && <StatusBadge meta={ORG_STATUS[org.verificationStatus]} size="sm" className="mt-2" />}
         </div>
-        <p className={cn('mt-1.5 truncate text-[13px] font-medium', theme.meta)} title={user.organization?.name ?? 'Mirembe platform'}>
-          {user.organization?.name ?? 'Mirembe platform'}
-        </p>
-        {pending && org && <StatusBadge meta={ORG_STATUS[org.verificationStatus]} size="sm" className="mt-2" />}
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-6" aria-label="Workspace">
+      <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 pt-1 pb-5" aria-label="Workspace">
         {sections.map((section, i) => (
           <div key={section.title ?? i}>
-            {section.title && <p className={cn('mb-1.5 px-3 text-[10.5px] font-semibold tracking-[0.12em] uppercase', theme.section)}>{section.title}</p>}
-            <ul className="space-y-0.5">
+            {section.title && <p className={cn('mb-1 px-2.5 text-[10.5px] font-semibold tracking-[0.1em] uppercase', theme.section)}>{section.title}</p>}
+            <ul className="space-y-px">
               {section.items.map(({ to, label, icon: Icon, end }) => (
                 <li key={to}>
                   <NavLink
@@ -88,13 +88,13 @@ export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: 
                     end={end}
                     onClick={onNavigate}
                     className={({ isActive }) =>
-                      cn('group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors', isActive ? theme.active : theme.item)
+                      cn('relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors', isActive ? theme.active : theme.item)
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        {isActive && user.role === 'ADMIN' && <span aria-hidden className={cn('absolute top-2 bottom-2 left-0 w-[3px] rounded-r', theme.activeBar)} />}
-                        <Icon className="size-[17px] shrink-0" strokeWidth={isActive ? 2.25 : 1.9} />
+                        {isActive && theme.marker && <span aria-hidden className={cn('absolute top-1.5 bottom-1.5 -left-2.5 w-[3px] rounded-r', theme.marker)} />}
+                        <Icon className="size-4 shrink-0" strokeWidth={isActive ? 2.25 : 1.9} />
                         <span className="truncate">{label}</span>
                       </>
                     )}

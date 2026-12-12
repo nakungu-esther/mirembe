@@ -25,22 +25,22 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
 
   return (
     <>
-      <header className="relative overflow-hidden bg-forest-800 text-cream-100">
-        <div aria-hidden className="absolute -top-40 -right-32 size-[30rem] rounded-full bg-forest-600/50 blur-3xl" />
+      <header className="relative overflow-hidden bg-brand-800 text-mist-100">
+        <div aria-hidden className="absolute -top-40 -right-32 size-[30rem] rounded-full bg-brand-600/50 blur-3xl" />
         <div className="relative mx-auto max-w-7xl px-5 pt-8 pb-12 sm:px-8 lg:pb-16">
-          <nav aria-label="Breadcrumb" className="text-sm text-cream-100/60">
-            <Link to="/find-support" className="hover:text-white">Find support</Link><span className="mx-2">/</span><span className="text-cream-100/90">{org.name}</span>
+          <nav aria-label="Breadcrumb" className="text-sm text-mist-100/60">
+            <Link to="/find-support" className="hover:text-white">Find support</Link><span className="mx-2">/</span><span className="text-mist-100/90">{org.name}</span>
           </nav>
           <div className="mt-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div className="flex gap-5">
-              <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-white text-forest-700 shadow-raised"><type.icon className="size-7" /></span>
+              <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-white text-brand-700 shadow-raised"><type.icon className="size-7" /></span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold tracking-[0.12em] text-ember-300 uppercase">{type.label}</span>
+                  <span className="text-xs font-semibold tracking-[0.12em] text-brand-200 uppercase">{type.label}</span>
                   <VerificationBadge status={org.verificationStatus} verifiedAt={org.verifiedAt} />
                 </div>
                 <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">{org.name}</h1>
-                <p className="mt-2 flex items-center gap-1.5 text-cream-100/75"><MapPin className="size-4" />{org.district}{org.address ? ` · ${org.address}` : ''}</p>
+                <p className="mt-2 flex items-center gap-1.5 text-mist-100/75"><MapPin className="size-4" />{org.district}{org.address ? ` · ${org.address}` : ''}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -65,7 +65,7 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
               <div className="space-y-8">
                 {byCategory.map((g) => (
                   <div key={g.category.value}>
-                    <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-forest-900"><g.category.icon className="size-4 text-forest-500" />{g.category.label}</h3>
+                    <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink"><g.category.icon className="size-4 text-brand-500" />{g.category.label}</h3>
                     <div className="grid gap-4">{g.services.map((s) => <ServiceCard key={s.id} service={s} />)}</div>
                   </div>
                 ))}
@@ -75,15 +75,15 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
 
           <Section title="Eligibility requirements">
             {eligibility.length === 0 ? <p className="text-sm text-ink-muted">No eligibility requirements are listed. Contact the organisation to ask.</p> : (
-              <ul className="space-y-2">{eligibility.map((e) => <li key={e} className="flex gap-2.5 text-[15px] text-ink-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-forest-500" />{e}</li>)}</ul>
+              <ul className="space-y-2">{eligibility.map((e) => <li key={e} className="flex gap-2.5 text-[15px] text-ink-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-500" />{e}</li>)}</ul>
             )}
           </Section>
 
           <Section title="Districts served">
             <div className="flex flex-wrap gap-1.5">
-              {[...new Set([org.district, ...org.districtsServed])].map((d) => <span key={d} className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-sm text-forest-900 ring-1 ring-cream-300"><MapPin className="size-3.5 text-forest-500" />{d}</span>)}
+              {[...new Set([org.district, ...org.districtsServed])].map((d) => <span key={d} className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-sm text-ink ring-1 ring-mist-300"><MapPin className="size-3.5 text-brand-500" />{d}</span>)}
             </div>
-            {org.communitiesServed && <p className="mt-3 text-sm text-ink-muted"><span className="font-semibold text-forest-900">Communities: </span>{org.communitiesServed}</p>}
+            {org.communitiesServed && <p className="mt-3 text-sm text-ink-muted"><span className="font-semibold text-ink">Communities: </span>{org.communitiesServed}</p>}
           </Section>
         </div>
 
@@ -96,8 +96,8 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
               {org.requiresReferral && <Step n={2}>A referral from another organisation (for example a CBO, health centre or local leader) is required.</Step>}
               {org.howToRequestSupport && <Step n={org.requiresReferral ? 3 : 2}>{org.howToRequestSupport}</Step>}
             </ol>
-            <div className="mt-4 rounded-xl bg-cream-100 p-3.5 text-sm text-ink-muted">
-              Not sure? <Link to="/report" className="font-semibold text-forest-700 hover:underline">Report the need through Mirembe</Link> and a local organisation will follow up.
+            <div className="mt-4 rounded-xl bg-mist-100 p-3.5 text-sm text-ink-muted">
+              Not sure? <Link to="/report" className="font-semibold text-brand-700 hover:underline">Report the need through Mirembe</Link> and a local organisation will follow up.
             </div>
           </Panel>
 
@@ -113,12 +113,12 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
 
           {org.location && (
             <Panel title="Location" icon={MapPin}>
-              <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-cream-200" />}>
+              <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-mist-200" />}>
                 <LocationMiniMap location={org.location} type={org.type} name={org.name} />
               </Suspense>
               {org.location.precision === 'APPROXIMATE'
                 ? <p className="mt-3 text-xs text-ink-muted">Only the general area is shown, to keep the people this organisation supports safe. Contact the organisation for directions.</p>
-                : <a className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-forest-700 hover:underline" target="_blank" rel="noopener noreferrer"
+                : <a className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline" target="_blank" rel="noopener noreferrer"
                     href={`https://www.openstreetmap.org/?mlat=${org.location.latitude}&mlon=${org.location.longitude}#map=17/${org.location.latitude}/${org.location.longitude}`}>Open in OpenStreetMap <ExternalLink className="size-3.5" /></a>}
             </Panel>
           )}
@@ -147,8 +147,8 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <section>
-      <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-cream-300 pb-3">
-        <h2 className="text-xl font-semibold tracking-tight text-forest-900">{title}</h2>
+      <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-mist-300 pb-3">
+        <h2 className="text-xl font-semibold tracking-tight text-ink">{title}</h2>
         {subtitle && <p className="text-sm text-ink-subtle">{subtitle}</p>}
       </div>
       {children}
@@ -158,24 +158,24 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 
 function Panel({ title, icon: Icon, children }: { title: string; icon: typeof Clock; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-cream-300 bg-white p-5 shadow-card">
-      <h2 className="mb-4 flex items-center gap-2 font-semibold text-forest-900"><Icon className="size-4 text-forest-500" />{title}</h2>
+    <section className="rounded-xl border border-mist-300 bg-white p-5 shadow-card">
+      <h2 className="mb-4 flex items-center gap-2 font-semibold text-ink"><Icon className="size-4 text-brand-500" />{title}</h2>
       {children}
     </section>
   );
 }
 
 const Step = ({ n, children }: { n: number; children: ReactNode }) => (
-  <li className="flex gap-3"><span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-forest-600 text-xs font-semibold text-white">{n}</span><span className="text-ink-muted">{children}</span></li>
+  <li className="flex gap-3"><span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-brand-600 text-xs font-semibold text-white">{n}</span><span className="text-ink-muted">{children}</span></li>
 );
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex justify-between gap-4"><dt className="text-ink-subtle">{label}</dt><dd className="text-right font-medium text-forest-900">{children}</dd></div>
+  <div className="flex justify-between gap-4"><dt className="text-ink-subtle">{label}</dt><dd className="text-right font-medium text-ink">{children}</dd></div>
 );
 function Contact({ icon: Icon, href, external, children }: { icon: typeof Mail; href?: string; external?: boolean; children: ReactNode }) {
-  const body = <><Icon className="mt-0.5 size-4 shrink-0 text-forest-500" /><span className="min-w-0 break-words">{children}</span>{external && <ExternalLink className="mt-0.5 size-3.5 shrink-0 text-ink-subtle" />}</>;
+  const body = <><Icon className="mt-0.5 size-4 shrink-0 text-brand-500" /><span className="min-w-0 break-words">{children}</span>{external && <ExternalLink className="mt-0.5 size-3.5 shrink-0 text-ink-subtle" />}</>;
   return (
     <li>
-      {href ? <a href={href} {...(external && { target: '_blank', rel: 'noopener noreferrer' })} className="flex gap-2.5 text-forest-800 hover:text-forest-600 hover:underline">{body}</a> : <span className="flex gap-2.5 text-forest-900">{body}</span>}
+      {href ? <a href={href} {...(external && { target: '_blank', rel: 'noopener noreferrer' })} className="flex gap-2.5 text-brand-800 hover:text-brand-600 hover:underline">{body}</a> : <span className="flex gap-2.5 text-ink">{body}</span>}
     </li>
   );
 }

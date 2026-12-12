@@ -40,8 +40,8 @@ export function FindSupportPage() {
       <FilterGroup label="District"><DistrictFilter value={query.district} onChange={(district) => update({ district })} /></FilterGroup>
       <FilterGroup label="Organisation type"><OrganisationTypeFilter value={query.type} onChange={(type) => update({ type })} /></FilterGroup>
       <FilterGroup label="Availability"><AvailabilityFilter value={query.availability} onChange={(availability) => update({ availability })} /></FilterGroup>
-      <p className="flex gap-2 rounded-xl bg-forest-50 p-3.5 text-xs leading-relaxed text-forest-900 ring-1 ring-forest-100">
-        <BadgeCheck className="size-4 shrink-0 text-forest-600" />
+      <p className="flex gap-2 rounded-xl bg-brand-50 p-3.5 text-xs leading-relaxed text-ink ring-1 ring-brand-100">
+        <BadgeCheck className="size-4 shrink-0 text-brand-600" />
         Only organisations verified by Mirembe are listed. Organisations waiting for verification never appear here.
       </p>
     </div>
@@ -49,11 +49,11 @@ export function FindSupportPage() {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-cream-300">
+      <section className="relative overflow-hidden border-b border-mist-300">
         <div aria-hidden className="bg-dots absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_85%)] opacity-60" />
         <div className="relative mx-auto max-w-7xl px-5 pt-12 pb-10 sm:px-8 lg:pt-16">
           <p className="eyebrow">Find support</p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-bold tracking-[-0.03em] text-forest-800 sm:text-5xl">Find organisations that can help you.</h1>
+          <h1 className="mt-3 max-w-3xl text-3xl font-bold tracking-[-0.03em] text-ink sm:text-[2.5rem] sm:leading-tight">Find organisations that can help you.</h1>
           <p className="mt-4 max-w-2xl text-lg text-ink-muted">Search verified NGOs, community-based organisations and rehabilitation centres by the support they provide and the districts they serve. No account needed.</p>
           <FindSupportSearch className="mt-8" initial={query} onSearch={onSearch} />
           <div className="mt-4 flex justify-end">
@@ -74,13 +74,13 @@ export function FindSupportPage() {
               <div className="flex items-center gap-2">
                 {q.isFetching && !q.isLoading && <Loader2 className="size-4 animate-spin text-ink-subtle" aria-label="Updating" />}
                 <Button variant="outline" size="sm" className="lg:hidden" onClick={() => setFiltersOpen(true)}>
-                  <SlidersHorizontal /> Filters{activeCount > 0 && <span className="tabular ml-0.5 grid size-5 place-items-center rounded-full bg-forest-600 text-[11px] text-white">{activeCount}</span>}
+                  <SlidersHorizontal /> Filters{activeCount > 0 && <span className="tabular ml-0.5 grid size-5 place-items-center rounded-full bg-brand-600 text-[11px] text-white">{activeCount}</span>}
                 </Button>
               </div>
             </div>
             <ActiveFilters query={query} update={update} clear={clear} />
 
-            {q.isError ? (isEndpointMissing(q.error) ? <DirectoryUnavailableState /> : <div className="rounded-3xl border border-cream-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} title="Organisations could not be loaded" /></div>)
+            {q.isError ? (isEndpointMissing(q.error) ? <DirectoryUnavailableState /> : <div className="rounded-2xl border border-mist-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} title="Organisations could not be loaded" /></div>)
               : !q.data ? <DirectoryLoadingState />
               : q.data.data.length === 0 ? <EmptySearchState filtered={filtered} onClear={clear} />
               : (
@@ -92,10 +92,10 @@ export function FindSupportPage() {
                 </>
               )}
 
-            <div className="mt-12 flex flex-col items-start justify-between gap-4 rounded-2xl bg-forest-800 p-6 text-cream-100 sm:flex-row sm:items-center sm:p-8">
+            <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl bg-brand-800 p-6 text-mist-100 sm:flex-row sm:items-center sm:p-8">
               <div>
                 <p className="font-semibold text-white">Can’t find the right organisation?</p>
-                <p className="mt-1 text-sm text-cream-100/75">Report the need instead. Mirembe will verify it and look for organisations that can help.</p>
+                <p className="mt-1 text-sm text-mist-100/75">Report the need instead. Mirembe will verify it and look for organisations that can help.</p>
               </div>
               <Button asChild variant="accent"><Link to="/report"><FileText /> Report a need</Link></Button>
             </div>
@@ -104,7 +104,7 @@ export function FindSupportPage() {
       </div>
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <SheetContent side="left" className="w-[88vw] max-w-sm overflow-y-auto bg-cream-50">
+        <SheetContent side="left" className="w-[88vw] max-w-sm overflow-y-auto bg-mist-50">
           <SheetHeader><SheetTitle>Filters</SheetTitle><SheetDescription>Narrow the list of organisations.</SheetDescription></SheetHeader>
           <div className="px-4 pb-6">{filterPanel}</div>
         </SheetContent>
@@ -127,7 +127,7 @@ function ResultSummary({ loading, total, query }: { loading: boolean; total?: nu
   if (total === undefined) return <span />;
   const where = query.district ? ` in ${query.district}` : '';
   const what = query.category ? ` for ${serviceCategory(query.category).label.toLowerCase()}` : '';
-  return <p className="text-sm text-ink-muted" aria-live="polite"><strong className="tabular text-forest-900">{formatNumber(total)}</strong> {total === 1 ? 'organisation' : 'organisations'}{what}{where}</p>;
+  return <p className="text-sm text-ink-muted" aria-live="polite"><strong className="tabular text-ink">{formatNumber(total)}</strong> {total === 1 ? 'organisation' : 'organisations'}{what}{where}</p>;
 }
 
 function ActiveFilters({ query, update, clear }: { query: DirectoryQuery; update: (p: Partial<DirectoryQuery>) => void; clear: () => void }) {
@@ -142,9 +142,9 @@ function ActiveFilters({ query, update, clear }: { query: DirectoryQuery; update
   return (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       {chips.map((c) => (
-        <span key={c.label} className="inline-flex items-center gap-1 rounded-full bg-white py-1 pr-1 pl-3 text-sm text-forest-900 ring-1 ring-cream-300">
+        <span key={c.label} className="inline-flex items-center gap-1 rounded-full bg-white py-1 pr-1 pl-3 text-sm text-ink ring-1 ring-mist-300">
           {c.label}
-          <button type="button" onClick={c.remove} className="grid size-6 place-items-center rounded-full hover:bg-forest-50" aria-label={`Remove ${c.label}`}><X className="size-3.5" /></button>
+          <button type="button" onClick={c.remove} className="grid size-6 place-items-center rounded-full hover:bg-brand-50" aria-label={`Remove ${c.label}`}><X className="size-3.5" /></button>
         </span>
       ))}
       <Button variant="link" size="sm" onClick={clear}>Clear all</Button>
@@ -175,7 +175,7 @@ export function PublicOrganisationPage() {
   if (q.isLoading) {
     return (
       <div aria-busy="true">
-        <div className="bg-forest-800 px-5 py-16 sm:px-8"><div className="mx-auto max-w-7xl"><Skeleton className="h-4 w-40 bg-white/10" /><div className="mt-10 flex gap-5"><Skeleton className="size-16 rounded-2xl bg-white/10" /><div className="space-y-3"><Skeleton className="h-4 w-48 bg-white/10" /><Skeleton className="h-9 w-80 bg-white/10" /></div></div></div></div>
+        <div className="bg-brand-800 px-5 py-12 sm:px-8"><div className="mx-auto max-w-7xl"><Skeleton className="h-4 w-40 bg-white/10" /><div className="mt-10 flex gap-5"><Skeleton className="size-16 rounded-2xl bg-white/10" /><div className="space-y-3"><Skeleton className="h-4 w-48 bg-white/10" /><Skeleton className="h-9 w-80 bg-white/10" /></div></div></div></div>
         <div className="mx-auto grid max-w-7xl gap-8 px-5 py-12 sm:px-8 lg:grid-cols-[1fr_22rem]"><div className="space-y-4"><Skeleton className="h-6 w-40" /><Skeleton className="h-24 w-full" /><Skeleton className="h-48 w-full rounded-2xl" /></div><Skeleton className="h-72 rounded-2xl" /></div>
       </div>
     );
@@ -183,15 +183,15 @@ export function PublicOrganisationPage() {
   if (q.isError) {
     const err = q.error;
     return (
-      <div className="mx-auto max-w-3xl px-5 py-16 sm:px-8">
+      <div className="mx-auto max-w-3xl px-5 py-12 sm:px-8">
         {isEndpointMissing(err) ? <DirectoryUnavailableState what="Organisation profiles" />
           : err instanceof ApiError && err.status === 404 ? (
-            <div className="rounded-3xl border border-cream-300 bg-white px-6 py-14 text-center shadow-card">
-              <h1 className="text-xl font-semibold text-forest-900">Organisation not found</h1>
+            <div className="rounded-2xl border border-mist-300 bg-white px-6 py-14 text-center shadow-card">
+              <h1 className="text-xl font-semibold text-ink">Organisation not found</h1>
               <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">This organisation is not listed in the public directory. It may not be verified yet, or its listing may have been removed.</p>
               <Button asChild className="mt-6"><Link to="/find-support"><ArrowLeft /> Back to Find support</Link></Button>
             </div>
-          ) : <div className="rounded-3xl border border-cream-300 bg-white shadow-card"><ErrorState error={err} onRetry={() => void q.refetch()} /></div>}
+          ) : <div className="rounded-2xl border border-mist-300 bg-white shadow-card"><ErrorState error={err} onRetry={() => void q.refetch()} /></div>}
       </div>
     );
   }

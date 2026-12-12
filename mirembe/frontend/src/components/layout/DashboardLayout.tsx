@@ -26,19 +26,19 @@ export function DashboardLayout() {
   const blocked = pending && !ALLOWED_WHILE_PENDING.includes(pathname);
 
   return (
-    <div className="min-h-screen bg-cream-100 lg:pl-[17rem]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17rem] lg:block">
+    <div className="min-h-screen bg-mist-100 lg:pl-60">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">
         <Sidebar user={user} />
       </aside>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[17rem] border-0 p-0 [&>button]:hidden">
+        <SheetContent side="left" className="w-64 max-w-[85vw] border-0 p-0 [&>button]:hidden">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <Sidebar user={user} onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
 
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-cream-300/80 bg-cream-100/85 px-4 backdrop-blur-md sm:px-8">
-        <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-mist-300 bg-white/95 px-3 backdrop-blur sm:px-6 lg:px-8">
+        <Button variant="ghost" size="icon-sm" className="-ml-1 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
           <Menu className="size-5" />
         </Button>
         <Breadcrumbs />
@@ -48,9 +48,9 @@ export function DashboardLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[90rem] px-4 py-6 sm:px-8 sm:py-8">
+      <main className="mx-auto w-full max-w-[88rem] px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
         <RouteErrorBoundary key={pathname}>
-          <Suspense fallback={<PageSkeleton />}>{blocked && user.role !== 'ADMIN' ? <Navigate to={ORG_PATHS[user.role].verification} replace /> : <Outlet />}</Suspense>
+          <div className="page-enter"><Suspense fallback={<PageSkeleton />}>{blocked && user.role !== 'ADMIN' ? <Navigate to={ORG_PATHS[user.role].verification} replace /> : <Outlet />}</Suspense></div>
         </RouteErrorBoundary>
       </main>
     </div>
@@ -72,9 +72,9 @@ function Breadcrumbs() {
             <li key={c.path} className={`flex min-w-0 items-center gap-1.5 ${!last ? 'hidden sm:flex' : ''}`}>
               {i > 0 && <ChevronRight className="hidden size-3.5 shrink-0 text-ink-subtle sm:block" />}
               {last ? (
-                <span className="truncate font-semibold text-forest-900" aria-current="page">{c.crumb}</span>
+                <span className="truncate font-semibold text-ink" aria-current="page">{c.crumb}</span>
               ) : (
-                <Link to={c.path} className="truncate text-ink-muted hover:text-forest-700">{c.crumb}</Link>
+                <Link to={c.path} className="truncate text-ink-muted hover:text-brand-700">{c.crumb}</Link>
               )}
             </li>
           );
@@ -111,10 +111,10 @@ function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="flex items-center gap-2 rounded-xl py-1 pr-2 pl-1 transition-colors hover:bg-forest-50">
-          <span className="grid size-8 place-items-center rounded-full bg-forest-600 text-xs font-semibold text-white ring-2 ring-white">{initials(user.fullName)}</span>
+        <button type="button" className="flex items-center gap-2 rounded-lg py-1 pr-1.5 pl-1 transition-colors hover:bg-brand-50" aria-label="Account menu">
+          <span className="grid size-8 place-items-center rounded-full bg-brand-600 text-xs font-semibold text-white">{initials(user.fullName)}</span>
           <span className="hidden text-left leading-tight md:block">
-            <span className="block max-w-40 truncate text-[13px] font-semibold text-forest-900">{user.fullName}</span>
+            <span className="block max-w-40 truncate text-[13px] font-semibold text-ink">{user.fullName}</span>
             <span className="block text-[11px] text-ink-subtle">{user.role === 'ADMIN' ? 'Administrator' : ROLE_SHORT[user.role]}</span>
           </span>
           <ChevronDown className="hidden size-3.5 text-ink-subtle md:block" />
@@ -122,7 +122,7 @@ function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 rounded-xl">
         <DropdownMenuLabel className="font-normal">
-          <p className="text-sm font-semibold text-forest-900">{user.fullName}</p>
+          <p className="text-sm font-semibold text-ink">{user.fullName}</p>
           <p className="truncate text-xs text-ink-muted">{user.email}</p>
           <p className="mt-1.5 text-xs text-ink-subtle">{ROLE_LABEL[user.role]}{user.organization ? ` · ${user.organization.name}` : ''}</p>
         </DropdownMenuLabel>

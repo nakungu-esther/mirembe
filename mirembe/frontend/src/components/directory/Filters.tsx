@@ -23,8 +23,8 @@ export function ServiceCategorySelector({ value, onChange, variant = 'select', c
           return (
             <li key={c.value ?? ALL}>
               <button type="button" role="radio" aria-checked={on} onClick={() => onChange(c.value)}
-                className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors', on ? 'bg-forest-600 font-semibold text-white' : 'text-forest-900 hover:bg-forest-50')}>
-                <c.icon className={cn('size-4 shrink-0', on ? 'text-ember-300' : 'text-forest-500')} />
+                className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors', on ? 'bg-brand-600 font-semibold text-white' : 'text-ink hover:bg-brand-50')}>
+                <c.icon className={cn('size-4 shrink-0', on ? 'text-white' : 'text-brand-500')} />
                 <span className="truncate">{c.label}</span>
               </button>
             </li>
@@ -39,7 +39,7 @@ export function ServiceCategorySelector({ value, onChange, variant = 'select', c
       <SelectContent className="max-h-80">
         <SelectItem value={ALL}>All categories</SelectItem>
         {SERVICE_CATEGORIES.map((c) => (
-          <SelectItem key={c.value} value={c.value}><c.icon className="text-forest-500" />{c.label}</SelectItem>
+          <SelectItem key={c.value} value={c.value}><c.icon className="text-brand-500" />{c.label}</SelectItem>
         ))}
       </SelectContent>
     </Select>
@@ -55,7 +55,7 @@ export function DistrictFilter({ value, onChange, className, id }: { value?: str
       <PopoverTrigger asChild>
         <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label="District"
           className={cn('h-10 w-full justify-between rounded-lg px-3.5 font-normal shadow-xs', !value && 'text-muted-foreground', className)}>
-          <span className="flex min-w-0 items-center gap-2"><MapPin className="size-4 shrink-0 text-forest-500" /><span className="truncate">{value ?? 'All districts'}</span></span>
+          <span className="flex min-w-0 items-center gap-2"><MapPin className="size-4 shrink-0 text-brand-500" /><span className="truncate">{value ?? 'All districts'}</span></span>
           <ChevronsUpDown className="opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -66,14 +66,14 @@ export function DistrictFilter({ value, onChange, className, id }: { value?: str
             <CommandEmpty>No district found.</CommandEmpty>
             <CommandGroup>
               <CommandItem value="All districts" onSelect={() => pick(undefined)}>
-                <Check className={cn('size-4', !value ? 'text-forest-600 opacity-100' : 'opacity-0')} /> All districts
+                <Check className={cn('size-4', !value ? 'text-brand-600 opacity-100' : 'opacity-0')} /> All districts
               </CommandItem>
             </CommandGroup>
             {Object.entries(DISTRICTS_BY_REGION).map(([region, list]) => (
               <CommandGroup key={region} heading={region}>
                 {list.map((d) => (
                   <CommandItem key={d} value={d} onSelect={() => pick(d)}>
-                    <Check className={cn('size-4', value === d ? 'text-forest-600 opacity-100' : 'opacity-0')} />{d}
+                    <Check className={cn('size-4', value === d ? 'text-brand-600 opacity-100' : 'opacity-0')} />{d}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -94,7 +94,7 @@ export function OrganisationTypeFilter({ value, onChange, className }: { value?:
         const on = o.value === value;
         return (
           <button key={o.value ?? ALL} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-            className={cn('rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition-colors', on ? 'bg-forest-600 text-white ring-forest-600' : 'bg-white text-forest-900 ring-cream-300 hover:ring-forest-300')}>
+            className={cn('rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition-colors', on ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-ink ring-mist-300 hover:ring-brand-300')}>
             {o.label}
           </button>
         );

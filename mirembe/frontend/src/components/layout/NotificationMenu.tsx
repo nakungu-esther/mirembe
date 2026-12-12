@@ -53,16 +53,16 @@ export function NotificationMenu() {
         <Button variant="ghost" size="icon-sm" className="relative" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
           <Bell className="size-[18px]" />
           {unread > 0 && (
-            <span className="tabular absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember-400 px-1 text-[10px] font-bold text-forest-950 ring-2 ring-cream-100">
+            <span className="tabular absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">
               {unread > 99 ? '99+' : unread}
             </span>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-overlay">
-        <div className="flex items-center justify-between border-b border-cream-200 px-4 py-3">
+      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-overlay">
+        <div className="flex items-center justify-between border-b border-mist-200 px-4 py-3">
           <div>
-            <p className="text-sm font-semibold text-forest-900">Notifications</p>
+            <p className="text-sm font-semibold text-ink">Notifications</p>
             <p className="text-xs text-ink-subtle">{unread ? `${unread} unread` : 'You are all caught up'}</p>
           </div>
           <Button variant="ghost" size="xs" onClick={() => markAll.mutate()} disabled={!unread || markAll.isPending}>
@@ -75,17 +75,17 @@ export function NotificationMenu() {
           {query.data && query.data.data.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
               <BellOff className="size-6 text-ink-subtle" />
-              <p className="text-sm font-medium text-forest-900">No notifications yet</p>
+              <p className="text-sm font-medium text-ink">No notifications yet</p>
               <p className="text-xs text-ink-muted">Updates on reports, referrals and interventions appear here.</p>
             </div>
           )}
-          <ul className="divide-y divide-cream-200">
+          <ul className="divide-y divide-mist-200">
             {query.data?.data.map((n) => (
               <li key={n.id}>
-                <button type="button" onClick={() => void openItem(n)} className={cn('flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-cream-50', !n.readAt && 'bg-forest-50/40')}>
-                  <span aria-hidden className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-ember-400')} />
+                <button type="button" onClick={() => void openItem(n)} className={cn('flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-mist-50', !n.readAt && 'bg-brand-50/40')}>
+                  <span aria-hidden className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-brand-500')} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold text-forest-900">{n.title}</span>
+                    <span className="block text-[13px] font-semibold text-ink">{n.title}</span>
                     <span className="mt-0.5 line-clamp-2 block text-[13px] text-ink-muted">{n.message}</span>
                     <span className="mt-1 block text-[11px] text-ink-subtle">{formatRelative(n.createdAt)}</span>
                   </span>
@@ -94,8 +94,8 @@ export function NotificationMenu() {
             ))}
           </ul>
         </div>
-        <div className="border-t border-cream-200 px-4 py-2.5 text-center">
-          <Link to={`${ROLE_BASE[user.role]}/notifications`} onClick={() => setOpen(false)} className="text-sm font-semibold text-forest-700 hover:underline">View all notifications</Link>
+        <div className="border-t border-mist-200 px-4 py-2.5 text-center">
+          <Link to={`${ROLE_BASE[user.role]}/notifications`} onClick={() => setOpen(false)} className="text-sm font-semibold text-brand-700 hover:underline">View all notifications</Link>
         </div>
       </PopoverContent>
     </Popover>

@@ -58,7 +58,7 @@ export function VerificationPage() {
 
       <StatusPanel info={v} base={base} />
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="mt-6 grid gap-4 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <Documents info={v} editable={editable} />
           <SectionCard title="Registration details" action={editable && <Button asChild variant="ghost" size="sm"><Link to={paths.profile}>Edit profile <ArrowRight /></Link></Button>}>
@@ -83,12 +83,12 @@ export function VerificationPage() {
               <ul className="space-y-3">
                 {v.checklist.map((c) => (
                   <li key={c.key} className="flex items-start gap-3 text-sm">
-                    {c.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-forest-600" /> : <Circle className="mt-0.5 size-4 shrink-0 text-ink-subtle" />}
-                    <span className={c.done ? 'text-forest-900' : 'text-ink-muted'}>{c.label}</span>
+                    {c.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand-600" /> : <Circle className="mt-0.5 size-4 shrink-0 text-ink-subtle" />}
+                    <span className={c.done ? 'text-ink' : 'text-ink-muted'}>{c.label}</span>
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-cream-200 pt-4">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-mist-200 pt-4">
                 <Button asChild variant="outline" size="sm"><Link to={paths.profile}>Profile</Link></Button>
                 <Button asChild variant="outline" size="sm"><Link to={paths.services}>Services</Link></Button>
               </div>
@@ -112,12 +112,12 @@ function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
   const s = info.verificationStatus;
   if (s === 'VERIFIED') {
     return (
-      <div className="flex flex-col gap-4 rounded-2xl border border-forest-200 bg-gradient-to-r from-forest-50 to-white p-6 sm:flex-row sm:items-center">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-forest-600 text-white"><ShieldCheck className="size-6" /></span>
+      <div className="flex flex-col gap-4 rounded-xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white p-5 sm:flex-row sm:items-center">
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-600 text-white"><ShieldCheck className="size-6" /></span>
         <div className="flex-1">
-          <p className="font-semibold text-forest-900">Your organisation is verified</p>
+          <p className="font-semibold text-ink">Your organisation is verified</p>
           <p className="text-sm text-ink-muted">Verified {formatDate(info.verifiedAt)}{info.verificationMethod === 'DOCUMENT_REVIEW' ? ' after an administrator reviewed your documents' : ''}. Your full workspace is open.</p>
-          {info.verificationExpiresAt && <p className="mt-1 text-sm text-ink-muted">Valid until <strong className="text-forest-900">{formatDate(info.verificationExpiresAt)}</strong>, when your permit or licence expires. Add the renewed document before then.</p>}
+          {info.verificationExpiresAt && <p className="mt-1 text-sm text-ink-muted">Valid until <strong className="text-ink">{formatDate(info.verificationExpiresAt)}</strong>, when your permit or licence expires. Add the renewed document before then.</p>}
         </div>
         <Button asChild><Link to={`${base}/dashboard`}>Go to dashboard <ArrowRight /></Link></Button>
       </div>
@@ -126,14 +126,14 @@ function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
   if (s === 'EXPIRED' || s === 'UNAVAILABLE') {
     const expired = s === 'EXPIRED';
     return (
-      <div className={cn('rounded-2xl border p-6', expired ? 'border-red-200 bg-gradient-to-r from-red-50 to-white' : 'border-cream-300 bg-gradient-to-r from-cream-200/60 to-white')}>
+      <div className={cn('rounded-xl border p-5', expired ? 'border-red-200 bg-gradient-to-r from-red-50 to-white' : 'border-mist-300 bg-gradient-to-r from-mist-200/60 to-white')}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', expired ? 'bg-red-100 text-red-700' : 'bg-white text-ink-muted')}>{expired ? <CalendarX className="size-6" /> : <Ban className="size-6" />}</span>
+          <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', expired ? 'bg-red-100 text-red-700' : 'bg-white text-ink-muted')}>{expired ? <CalendarX className="size-6" /> : <Ban className="size-6" />}</span>
           <div className="flex-1">
-            <p className={cn('font-semibold', expired ? 'text-red-900' : 'text-forest-900')}>{expired ? 'Your verification has expired' : 'Verification could not be completed'}</p>
+            <p className={cn('font-semibold', expired ? 'text-red-900' : 'text-ink')}>{expired ? 'Your verification has expired' : 'Verification could not be completed'}</p>
             {expired
               ? <p className="mt-1 text-sm text-ink-muted">It relied on a permit or licence that expired{info.verificationExpiresAt ? ` on ${formatDate(info.verificationExpiresAt)}` : ''}. Case work is paused until you are verified again.</p>
-              : info.unavailableReason && <p className="mt-2 rounded-lg bg-white/80 p-3 text-sm whitespace-pre-line text-forest-900 ring-1 ring-cream-300"><span className="mb-1 block text-[11px] font-semibold tracking-wide text-ink-muted uppercase">Explanation from the administrator</span>{info.unavailableReason}</p>}
+              : info.unavailableReason && <p className="mt-2 rounded-lg bg-white/80 p-3 text-sm whitespace-pre-line text-ink ring-1 ring-mist-300"><span className="mb-1 block text-[11px] font-semibold tracking-wide text-ink-muted uppercase">Explanation from the administrator</span>{info.unavailableReason}</p>}
             <p className="mt-3 text-sm text-ink-muted">{expired ? 'Add your renewed permit or licence below, then send your registration for review.' : 'When the issue is resolved, or if you can provide other evidence, send your registration for review again.'}</p>
           </div>
           <Button onClick={() => setConfirm(true)}><RefreshCw /> Resubmit for review</Button>
@@ -145,12 +145,12 @@ function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
   }
   if (s === 'REJECTED') {
     return (
-      <div className="rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-white p-6">
+      <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-white p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-red-100 text-red-700"><ShieldAlert className="size-6" /></span>
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-red-100 text-red-700"><ShieldAlert className="size-6" /></span>
           <div className="flex-1">
             <p className="font-semibold text-red-900">Verification was not approved</p>
-            {info.rejectionReason && <p className="mt-2 rounded-lg bg-white/80 p-3 text-sm whitespace-pre-line text-forest-900 ring-1 ring-red-100"><span className="mb-1 block text-[11px] font-semibold tracking-wide text-red-700 uppercase">Reason from the administrator</span>{info.rejectionReason}</p>}
+            {info.rejectionReason && <p className="mt-2 rounded-lg bg-white/80 p-3 text-sm whitespace-pre-line text-ink ring-1 ring-red-100"><span className="mb-1 block text-[11px] font-semibold tracking-wide text-red-700 uppercase">Reason from the administrator</span>{info.rejectionReason}</p>}
             <p className="mt-3 text-sm text-ink-muted">Correct your details or add the missing documents below, then send your registration for review again.</p>
           </div>
           <Button onClick={() => setConfirm(true)}><RefreshCw /> Resubmit for review</Button>
@@ -162,10 +162,10 @@ function StatusPanel({ info, base }: { info: VerificationInfo; base: string }) {
   }
   const review = s === 'UNDER_REVIEW';
   return (
-    <div className={cn('flex flex-col gap-4 rounded-2xl border p-6 sm:flex-row sm:items-center', review ? 'border-[#D3E4EF] bg-gradient-to-r from-[#EAF2F7] to-white' : 'border-ember-100 bg-gradient-to-r from-ember-50 to-white')}>
-      <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', review ? 'bg-white text-[#1F4E6E]' : 'bg-white text-ember-600')}>{review ? <Search className="size-6" /> : <Clock className="size-6" />}</span>
+    <div className={cn('flex flex-col gap-4 rounded-xl border p-5 sm:flex-row sm:items-center', review ? 'border-brand-100 bg-gradient-to-r from-brand-50 to-white' : 'border-amber-100 bg-gradient-to-r from-amber-50 to-white')}>
+      <span className={cn('grid size-12 shrink-0 place-items-center rounded-xl', review ? 'bg-white text-brand-700' : 'bg-white text-amber-600')}>{review ? <Search className="size-6" /> : <Clock className="size-6" />}</span>
       <div className="flex-1">
-        <p className="font-semibold text-forest-900">{review ? 'An administrator is reviewing your registration' : 'Waiting for an administrator'}</p>
+        <p className="font-semibold text-ink">{review ? 'An administrator is reviewing your registration' : 'Waiting for an administrator'}</p>
         <p className="text-sm text-ink-muted">{review ? `Review started ${formatDate(info.reviewStartedAt)}. You will be notified of the decision.` : 'Add your supporting documents below so the review can start. Until you are verified, case work stays closed.'}</p>
       </div>
     </div>
@@ -188,11 +188,11 @@ function Timeline({ info }: { info: VerificationInfo }) {
       <ol>
         {steps.map((st, i) => (
           <li key={st.label} className="relative flex gap-3 pb-5 last:pb-0">
-            {i < steps.length - 1 && <span aria-hidden className={cn('absolute top-6 left-[11px] h-[calc(100%-1rem)] w-0.5', steps[i + 1]!.done ? 'bg-forest-500' : 'bg-cream-300')} />}
-            <span className={cn('relative z-10 grid size-6 shrink-0 place-items-center rounded-full ring-4 ring-white', st.danger ? 'bg-red-500 text-white' : st.done ? 'bg-forest-600 text-white' : 'bg-cream-200 text-ink-subtle')}>
+            {i < steps.length - 1 && <span aria-hidden className={cn('absolute top-6 left-[11px] h-[calc(100%-1rem)] w-0.5', steps[i + 1]!.done ? 'bg-brand-500' : 'bg-mist-300')} />}
+            <span className={cn('relative z-10 grid size-6 shrink-0 place-items-center rounded-full ring-4 ring-white', st.danger ? 'bg-red-500 text-white' : st.done ? 'bg-brand-600 text-white' : 'bg-mist-200 text-ink-subtle')}>
               {st.done ? <Check className="size-3" /> : <span className="text-[10px] font-bold">{i + 1}</span>}
             </span>
-            <div className="text-sm"><p className={st.done ? 'font-semibold text-forest-900' : 'text-ink-subtle'}>{st.label}</p>{st.at && <p className="text-xs text-ink-subtle">{formatDateTime(st.at)}</p>}</div>
+            <div className="text-sm"><p className={st.done ? 'font-semibold text-ink' : 'text-ink-subtle'}>{st.label}</p>{st.at && <p className="text-xs text-ink-subtle">{formatDateTime(st.at)}</p>}</div>
           </li>
         ))}
       </ol>
@@ -231,7 +231,7 @@ function Documents({ info, editable }: { info: VerificationInfo; editable: boole
       action={editable && !adding && <Button size="sm" onClick={() => setAdding(true)}><Plus /> Add document</Button>}>
       {adding && (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit((x) => add.mutate(x))} noValidate className="mb-5 space-y-4 rounded-xl border border-forest-200 bg-forest-50/40 p-4">
+          <form onSubmit={form.handleSubmit((x) => add.mutate(x))} noValidate className="mb-5 space-y-4 rounded-xl border border-brand-200 bg-brand-50/40 p-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField control={form.control} name="type" label="Document type" options={Object.entries(DOCUMENT_TYPE).map(([value, label]) => ({ value, label }))} />
               <TextField control={form.control} name="title" label="Title" placeholder="e.g. NGO Bureau certificate" />
@@ -249,12 +249,12 @@ function Documents({ info, editable }: { info: VerificationInfo; editable: boole
       {info.verificationDocuments.length === 0 ? (
         !adding && <p className="flex items-center gap-2 text-sm text-ink-muted"><FileText className="size-4 text-ink-subtle" /> No documents yet. Add at least your registration certificate.</p>
       ) : (
-        <ul className="divide-y divide-cream-200 rounded-xl border border-cream-200">
+        <ul className="divide-y divide-mist-200 rounded-xl border border-mist-200">
           {info.verificationDocuments.map((d) => (
             <li key={d.id} className="flex items-start gap-3 px-4 py-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-forest-50 text-forest-600"><FileText className="size-4" /></span>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600"><FileText className="size-4" /></span>
               <div className="min-w-0 flex-1 text-sm">
-                <p className="font-medium text-forest-900">{d.title}</p>
+                <p className="font-medium text-ink">{d.title}</p>
                 <p className="text-xs text-ink-muted">{DOCUMENT_TYPE[d.type]} · <span className="break-all">{d.reference}</span></p>
                 {d.note && <p className="mt-1 text-xs text-ink-subtle">{d.note}</p>}
                 <p className="mt-1 text-[11px] text-ink-subtle">Added {formatDate(d.createdAt)}{d.submittedBy && ` by ${d.submittedBy.fullName}`}</p>

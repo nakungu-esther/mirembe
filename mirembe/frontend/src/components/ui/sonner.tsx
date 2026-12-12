@@ -8,16 +8,16 @@ const Toaster = (props: ToasterProps) => (
     position="bottom-right"
     className="toaster group"
     icons={{
-      success: <CircleCheckIcon className="size-[18px] text-forest-600" />,
-      info: <InfoIcon className="size-[18px] text-forest-500" />,
-      warning: <TriangleAlertIcon className="size-[18px] text-ember-500" />,
+      success: <CircleCheckIcon className="size-[18px] text-brand-600" />,
+      info: <InfoIcon className="size-[18px] text-brand-500" />,
+      warning: <TriangleAlertIcon className="size-[18px] text-amber-500" />,
       error: <OctagonXIcon className="size-[18px] text-red-600" />,
-      loading: <Loader2Icon className="size-[18px] animate-spin text-forest-600" />,
+      loading: <Loader2Icon className="size-[18px] animate-spin text-brand-600" />,
     }}
     toastOptions={{
       classNames: {
-        toast: "!rounded-xl !border-cream-300 !shadow-raised !font-sans !gap-3",
-        title: "!font-semibold !text-forest-900",
+        toast: "!rounded-xl !border-mist-300 !shadow-raised !font-sans !gap-3",
+        title: "!font-semibold !text-ink",
         description: "!text-ink-muted",
       },
     }}

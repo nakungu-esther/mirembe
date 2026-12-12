@@ -67,18 +67,18 @@ export function CboReferralWizardPage() {
 function Stepper({ current }: { current: number }) {
   const steps = ['Support request', 'Choose NGOs', 'Review and send'];
   return (
-    <ol className="mb-6 flex items-center gap-2 overflow-x-auto rounded-2xl border border-cream-300 bg-white p-2 shadow-card">
+    <ol className="mb-6 flex items-center gap-2 overflow-x-auto rounded-xl border border-mist-300 bg-white p-2 shadow-card">
       {steps.map((s, i) => {
         const n = i + 1;
         const done = current > n;
         const active = current === n;
         return (
           <li key={s} className="flex flex-1 items-center gap-2">
-            <span className={cn('flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-sm whitespace-nowrap', active && 'bg-forest-50')}>
-              <span className={cn('tabular grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold', done ? 'bg-forest-600 text-white' : active ? 'bg-ember-400 text-forest-950' : 'bg-cream-200 text-ink-subtle')}>{done ? <Check className="size-3.5" /> : n}</span>
-              <span className={cn('font-medium', active || done ? 'text-forest-900' : 'text-ink-subtle')}>{s}</span>
+            <span className={cn('flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-sm whitespace-nowrap', active && 'bg-brand-50')}>
+              <span className={cn('tabular grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold', done ? 'bg-brand-600 text-white' : active ? 'bg-white text-brand-700 ring-2 ring-brand-600' : 'bg-mist-200 text-ink-subtle')}>{done ? <Check className="size-3.5" /> : n}</span>
+              <span className={cn('font-medium', active || done ? 'text-ink' : 'text-ink-subtle')}>{s}</span>
             </span>
-            {n < steps.length && <span className="hidden h-px w-6 shrink-0 bg-cream-300 sm:block" />}
+            {n < steps.length && <span className="hidden h-px w-6 shrink-0 bg-mist-300 sm:block" />}
           </li>
         );
       })}
@@ -100,14 +100,14 @@ function ChooseRequest({ onChoose }: { onChoose: (id: string) => void }) {
   }
   return (
     <SectionCard title="Which request do you want to send?" flush>
-      <ul className="divide-y divide-cream-200">
+      <ul className="divide-y divide-mist-200">
         {items.map((r) => (
           <li key={r.id}>
-            <button type="button" onClick={() => onChoose(r.id)} className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-forest-50/50 sm:px-6">
+            <button type="button" onClick={() => onChoose(r.id)} className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-brand-50/50 sm:px-6">
               <CategoryTag category={r.category} short className="hidden w-32 shrink-0 sm:inline-flex" />
               <span className="min-w-0 flex-1">
                 <span className="tabular block text-xs font-semibold text-ink-subtle">{r.referenceNumber}</span>
-                <span className="block truncate font-medium text-forest-900">{r.title}</span>
+                <span className="block truncate font-medium text-ink">{r.title}</span>
                 <span className="block text-xs text-ink-muted">{r.referrals.length ? `Already sent to ${pluralize(r.referrals.length, 'NGO')}` : 'Not sent yet'}</span>
               </span>
               <StatusBadge meta={REQUEST_STATUS[r.status]} size="sm" />
@@ -124,7 +124,7 @@ function RequestSummary({ request }: { request: SupportRequestDetail }) {
   return (
     <SectionCard title="Request" className="xl:sticky xl:top-24">
       <p className="tabular text-xs font-semibold text-ink-subtle">{request.referenceNumber}</p>
-      <p className="mt-1 font-semibold text-forest-900">{request.title}</p>
+      <p className="mt-1 font-semibold text-ink">{request.title}</p>
       <div className="mt-3 space-y-2 text-sm text-ink-muted">
         <CategoryTag category={request.category} />
         <p className="flex items-center gap-1.5"><MapPin className="size-3.5" />{request.community}, {request.district}</p>
@@ -132,9 +132,9 @@ function RequestSummary({ request }: { request: SupportRequestDetail }) {
         <StatusBadge meta={{ ...URGENCY[request.urgency], label: `${URGENCY[request.urgency].label} urgency` }} size="sm" />
       </div>
       {request.requiredServices.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-1.5">{request.requiredServices.map((s) => <li key={s} className="rounded-full bg-forest-50 px-2 py-0.5 text-xs font-medium text-forest-800 ring-1 ring-forest-100">{s}</li>)}</ul>
+        <ul className="mt-4 flex flex-wrap gap-1.5">{request.requiredServices.map((s) => <li key={s} className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-800 ring-1 ring-brand-100">{s}</li>)}</ul>
       )}
-      {request.referrals.length > 0 && <p className="mt-4 border-t border-cream-200 pt-3 text-xs text-ink-muted">Already sent to {request.referrals.map((r) => r.ngo.name).join(', ')}.</p>}
+      {request.referrals.length > 0 && <p className="mt-4 border-t border-mist-200 pt-3 text-xs text-ink-muted">Already sent to {request.referrals.map((r) => r.ngo.name).join(', ')}.</p>}
     </SectionCard>
   );
 }
@@ -153,9 +153,9 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
   const asked = (q.data ?? []).filter((n) => n.alreadyReferred);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
+    <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_20rem]">
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 rounded-2xl border border-cream-300 bg-white p-4 shadow-card md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-mist-300 bg-white p-4 shadow-card md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-muted">Matching on</span>
             <select value={category} onChange={(e) => setCategory(e.target.value as SupportCategory | '')} className="h-9 rounded-lg border border-input bg-white px-2.5 text-sm" aria-label="Category">
@@ -167,7 +167,7 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
           <label className="flex items-center gap-2 text-sm text-ink-muted"><Switch checked={includeFull} onCheckedChange={setIncludeFull} /> Include NGOs with no capacity</label>
         </div>
 
-        {q.isLoading ? <div className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-white" />)}</div> : q.error ? (
+        {q.isLoading ? <div className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-xl bg-white" />)}</div> : q.error ? (
           <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard>
         ) : available.length === 0 ? (
           <SectionCard><EmptyState icon={HandHeart} title="No eligible NGOs found" description="No verified NGO offering this support is available. Try another category, include NGOs with no capacity, or check the NGO directory." /></SectionCard>
@@ -182,7 +182,7 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
       </div>
       <div className="space-y-4">
         <RequestSummary request={request} />
-        <div className="sticky bottom-4 rounded-2xl bg-forest-800 p-4 text-cream-100 shadow-overlay xl:static">
+        <div className="sticky bottom-4 rounded-xl bg-brand-800 p-4 text-mist-100 shadow-overlay xl:static">
           <p className="text-sm"><span className="tabular text-2xl font-bold text-white">{selected.length}</span> {selected.length === 1 ? 'NGO' : 'NGOs'} selected</p>
           <div className="mt-3 flex gap-2">
             <Button variant="on-dark" size="sm" onClick={onBack}><ArrowLeft /> Back</Button>
@@ -197,23 +197,23 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
 function NgoCard({ ngo, selected, onToggle }: { ngo: EligibleNgo; selected: boolean; onToggle: () => void }) {
   return (
     <li>
-      <label className={cn('flex h-full cursor-pointer flex-col rounded-2xl border bg-white p-4 shadow-card transition-all', selected ? 'border-forest-500 ring-4 ring-forest-500/10' : 'border-cream-300 hover:border-forest-200')}>
+      <label className={cn('flex h-full cursor-pointer flex-col rounded-xl border bg-white p-4 shadow-card transition-all', selected ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-mist-300 hover:border-brand-200')}>
         <span className="flex items-start gap-3">
           <Checkbox checked={selected} onCheckedChange={onToggle} className="mt-1" aria-label={`Select ${ngo.name}`} />
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-forest-900">{ngo.name}{ngo.type === 'REHABILITATION_CENTRE' && <span className="ml-2 rounded bg-ember-50 px-1.5 py-0.5 align-middle text-[10.5px] font-semibold text-ember-800 ring-1 ring-ember-100">Rehabilitation centre</span>}</span>
+            <span className="block font-semibold text-ink">{ngo.name}{ngo.type === 'REHABILITATION_CENTRE' && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 align-middle text-[10.5px] font-semibold text-amber-800 ring-1 ring-amber-100">Rehabilitation centre</span>}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-ink-muted">
               <span className="inline-flex items-center gap-1"><MapPin className="size-3" />{ngo.district}</span>
               <span className={cn(ngo.availableCapacity === 0 && 'text-red-700')}>Capacity {formatNumber(ngo.availableCapacity)}</span>
             </span>
           </span>
-          {ngo.servesDistrict && <span className="shrink-0 rounded-full bg-forest-50 px-2 py-0.5 text-[10.5px] font-semibold text-forest-700 ring-1 ring-forest-100">Serves area</span>}
+          {ngo.servesDistrict && <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-[10.5px] font-semibold text-brand-700 ring-1 ring-brand-100">Serves area</span>}
         </span>
         {ngo.reasons.length > 0 && (
-          <span className="mt-3 flex items-start gap-1.5 text-xs text-forest-700"><Sparkles className="mt-0.5 size-3 shrink-0" />{ngo.reasons.join(' · ')}</span>
+          <span className="mt-3 flex items-start gap-1.5 text-xs text-brand-700"><Sparkles className="mt-0.5 size-3 shrink-0" />{ngo.reasons.join(' · ')}</span>
         )}
         <span className="mt-3 flex flex-wrap gap-1">
-          {ngo.services.slice(0, 4).map((s) => <span key={s.id} className="rounded-md bg-cream-100 px-1.5 py-0.5 text-[11px] text-ink-muted ring-1 ring-cream-300">{s.name}</span>)}
+          {ngo.services.slice(0, 4).map((s) => <span key={s.id} className="rounded-md bg-mist-100 px-1.5 py-0.5 text-[11px] text-ink-muted ring-1 ring-mist-300">{s.name}</span>)}
           {ngo.services.length > 4 && <span className="text-[11px] text-ink-subtle">+{ngo.services.length - 4} more</span>}
         </span>
         {ngo.eligibilityCriteria && <span className="mt-2 line-clamp-2 text-xs text-ink-subtle">Eligibility: {ngo.eligibilityCriteria}</span>}
@@ -237,19 +237,19 @@ function Review({ request, selected, onBack, onDone }: { request: SupportRequest
     onError: () => { setConfirming(false); },
   });
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
+    <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_20rem]">
       <SectionCard title="Review and send" description="Each NGO receives its own referral and answers independently.">
-        <ul className="divide-y divide-cream-200 rounded-xl border border-cream-200">
+        <ul className="divide-y divide-mist-200 rounded-xl border border-mist-200">
           {names.map((n, i) => (
             <li key={selected[i]} className="flex items-center gap-3 px-4 py-3 text-sm">
-              <span className="grid size-8 place-items-center rounded-lg bg-forest-50 text-forest-600"><HandHeart className="size-4" /></span>
-              <span className="flex-1 font-medium text-forest-900">{n}</span>
+              <span className="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-600"><HandHeart className="size-4" /></span>
+              <span className="flex-1 font-medium text-ink">{n}</span>
               <StatusBadge meta={{ label: 'Will be sent', tone: 'neutral' }} size="sm" />
             </li>
           ))}
         </ul>
-        <div className="mt-5 rounded-xl bg-cream-50 p-4 text-sm text-ink-muted ring-1 ring-cream-200">
-          They have <strong className="text-forest-900">{request.responseWindowHours} hours</strong> to answer. If none accepts in that time, the request is flagged as unresolved and the administrator is alerted.
+        <div className="mt-5 rounded-xl bg-mist-50 p-4 text-sm text-ink-muted ring-1 ring-mist-200">
+          They have <strong className="text-ink">{request.responseWindowHours} hours</strong> to answer. If none accepts in that time, the request is flagged as unresolved and the administrator is alerted.
           NGOs see the request details and your contact details, but not the reporter’s identity.
         </div>
         <div className="mt-6 flex justify-between gap-2">
@@ -266,9 +266,9 @@ function Review({ request, selected, onBack, onDone }: { request: SupportRequest
 
 function Dispatched({ request, result }: { request: SupportRequestDetail; result: { dispatched: number; names: string[] } }) {
   return (
-    <div className="mx-auto max-w-xl rounded-3xl border border-cream-300 bg-white p-8 text-center shadow-raised sm:p-10">
-      <span className="mx-auto grid size-14 place-items-center rounded-full bg-forest-50 text-forest-600 ring-8 ring-forest-50/50"><CheckCircle2 className="size-7" /></span>
-      <h2 className="mt-5 text-xl font-bold text-forest-900">Referrals sent</h2>
+    <div className="mx-auto max-w-xl rounded-2xl border border-mist-300 bg-white p-8 text-center shadow-raised sm:p-10">
+      <span className="mx-auto grid size-14 place-items-center rounded-full bg-brand-50 text-brand-600 ring-8 ring-brand-50/50"><CheckCircle2 className="size-7" /></span>
+      <h2 className="mt-5 text-xl font-bold text-ink">Referrals sent</h2>
       <p className="mt-2 text-ink-muted">{request.referenceNumber} was sent to {pluralize(result.dispatched, 'NGO')}: {result.names.join(', ')}. You will be notified as each one answers.</p>
       <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
         <Button asChild><Link to={`/cbo/support-requests/${request.id}`}>Track responses <ArrowRight /></Link></Button>
@@ -298,19 +298,19 @@ export function CboReferralTrackingPage() {
       ) : (
         <div className="space-y-3">
           {q.data.data.map((r) => (
-            <article key={r.id} className={cn('rounded-2xl border bg-white p-5 shadow-card', r.status === 'UNRESOLVED' ? 'border-red-200' : 'border-cream-300')}>
+            <article key={r.id} className={cn('rounded-xl border bg-white p-5 shadow-card', r.status === 'UNRESOLVED' ? 'border-red-200' : 'border-mist-300')}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <RefLink to={`/cbo/support-requests/${r.id}`}>{r.referenceNumber}</RefLink>
-                  <p className="truncate font-medium text-forest-900">{r.title}</p>
+                  <p className="truncate font-medium text-ink">{r.title}</p>
                   <p className="text-xs text-ink-subtle">{categoryLabel(r.category)} · {r.community} · updated {formatRelative(r.updatedAt)}</p>
                 </div>
                 <StatusBadge meta={REQUEST_STATUS[r.status]} />
               </div>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {r.referrals.map((ref) => (
-                  <li key={ref.id} className="flex items-center gap-2 rounded-lg bg-cream-50 py-1.5 pr-2 pl-3 text-sm ring-1 ring-cream-200">
-                    <span className="text-forest-900">{ref.ngo.name}</span>
+                  <li key={ref.id} className="flex items-center gap-2 rounded-lg bg-mist-50 py-1.5 pr-2 pl-3 text-sm ring-1 ring-mist-200">
+                    <span className="text-ink">{ref.ngo.name}</span>
                     <StatusBadge meta={REFERRAL_STATUS[ref.status]} size="sm" />
                     {ref.intervention && <span className="tabular text-xs text-ink-muted">{ref.intervention.progress}%</span>}
                   </li>
@@ -318,7 +318,7 @@ export function CboReferralTrackingPage() {
               </ul>
             </article>
           ))}
-          {q.data.meta.totalPages > 1 && <div className="overflow-hidden rounded-2xl border border-cream-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
+          {q.data.meta.totalPages > 1 && <div className="overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
         </div>
       )}
     </>
@@ -334,7 +334,7 @@ export function CboInterventionsPage() {
     placeholderData: (prev) => prev,
   });
   const columns = useMemo<ColumnDef<CboInterventionListItem, unknown>[]>(() => [
-    { header: 'Support', cell: ({ row }) => <div className="max-w-72 min-w-0"><p className="truncate font-medium text-forest-900">{row.original.assistanceProvided}</p><p className="text-xs text-ink-subtle">{row.original.ngo.name}</p></div> },
+    { header: 'Support', cell: ({ row }) => <div className="max-w-72 min-w-0"><p className="truncate font-medium text-ink">{row.original.assistanceProvided}</p><p className="text-xs text-ink-subtle">{row.original.ngo.name}</p></div> },
     { header: 'Request', cell: ({ row }) => <div className="min-w-0"><RefLink to={`/cbo/support-requests/${row.original.referral.supportRequest.id}`}>{row.original.referral.supportRequest.referenceNumber}</RefLink><p className="hidden max-w-56 truncate text-xs text-ink-subtle lg:block">{row.original.referral.supportRequest.title}</p></div> },
     { header: 'Progress', meta: { className: 'hidden md:table-cell w-48' }, cell: ({ row }) => <div className="flex items-center gap-2"><Progress value={row.original.progress} className="h-1.5" /><span className="tabular w-9 text-right text-xs font-semibold">{row.original.progress}%</span></div> },
     { header: 'Latest update', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => <span className="line-clamp-1 max-w-72 text-xs text-ink-muted">{row.original.updates[0]?.note ?? '—'}</span> },
@@ -373,28 +373,28 @@ export function CboNgoDirectoryPage() {
           { key: 'district', label: 'Districts', value: list.filters.district, options: districtOptions, onChange: (v) => list.setFilter('district', v) },
           { key: 'available', label: 'Capacity', value: list.filters.available, options: [{ value: 'true', label: 'Has capacity now' }], onChange: (v) => list.setFilter('available', v) },
         ]} />
-      {q.isLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-52 animate-pulse rounded-2xl bg-white" />)}</div>
+      {q.isLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-52 animate-pulse rounded-xl bg-white" />)}</div>
         : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard>
         : !q.data?.data.length ? <SectionCard><EmptyState icon={Search} title="No providers found" description={list.hasFilters ? 'Try a different filter.' : 'No NGOs or rehabilitation centres have been verified yet.'} /></SectionCard>
         : (
           <>
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {q.data.data.map((n) => (
-                <li key={n.id} className="flex flex-col rounded-2xl border border-cream-300 bg-white p-5 shadow-card">
+                <li key={n.id} className="flex flex-col rounded-xl border border-mist-300 bg-white p-5 shadow-card">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="font-semibold text-forest-900">{n.name}</p><p className="text-[11px] font-semibold tracking-wide text-ink-subtle uppercase">{n.type === 'REHABILITATION_CENTRE' ? 'Rehabilitation centre' : 'NGO'}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3" />{n.district}{n.districtsServed.length > 0 && ` · serves ${n.districtsServed.length} districts`}</p></div>
-                    <span className={cn('tabular shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', n.availableCapacity > 0 ? 'bg-forest-50 text-forest-700 ring-forest-100' : 'bg-cream-100 text-ink-subtle ring-cream-300')}>{n.availableCapacity > 0 ? `${formatNumber(n.availableCapacity)} capacity` : 'Full'}</span>
+                    <div className="min-w-0"><p className="font-semibold text-ink">{n.name}</p><p className="text-[11px] font-semibold tracking-wide text-ink-subtle uppercase">{n.type === 'REHABILITATION_CENTRE' ? 'Rehabilitation centre' : 'NGO'}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3" />{n.district}{n.districtsServed.length > 0 && ` · serves ${n.districtsServed.length} districts`}</p></div>
+                    <span className={cn('tabular shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', n.availableCapacity > 0 ? 'bg-brand-50 text-brand-700 ring-brand-100' : 'bg-mist-100 text-ink-subtle ring-mist-300')}>{n.availableCapacity > 0 ? `${formatNumber(n.availableCapacity)} capacity` : 'Full'}</span>
                   </div>
                   {n.description && <p className="mt-3 line-clamp-2 text-sm text-ink-muted">{n.description}</p>}
-                  <ul className="mt-3 flex flex-wrap gap-1.5">{n.services.map((s) => <li key={s.id} className="rounded-md bg-cream-100 px-2 py-0.5 text-xs text-forest-900 ring-1 ring-cream-300" title={categoryLabel(s.category)}>{s.name}</li>)}</ul>
-                  <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-cream-200 pt-3 text-xs text-ink-muted [&:not(:first-child)]:mt-4">
-                    <a href={`mailto:${n.email}`} className="inline-flex items-center gap-1 hover:text-forest-700"><Mail className="size-3" />{n.email}</a>
+                  <ul className="mt-3 flex flex-wrap gap-1.5">{n.services.map((s) => <li key={s.id} className="rounded-md bg-mist-100 px-2 py-0.5 text-xs text-ink ring-1 ring-mist-300" title={categoryLabel(s.category)}>{s.name}</li>)}</ul>
+                  <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-mist-200 pt-3 text-xs text-ink-muted [&:not(:first-child)]:mt-4">
+                    <a href={`mailto:${n.email}`} className="inline-flex items-center gap-1 hover:text-brand-700"><Mail className="size-3" />{n.email}</a>
                     {n.phone && <span className="inline-flex items-center gap-1"><Phone className="size-3" />{n.phone}</span>}
                   </div>
                 </li>
               ))}
             </ul>
-            {q.data.meta.totalPages > 1 && <div className="mt-4 overflow-hidden rounded-2xl border border-cream-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
+            {q.data.meta.totalPages > 1 && <div className="mt-4 overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
           </>
         )}
       <p className="mt-6 text-xs text-ink-subtle">Capacity is set by each organisation and shows how many more cases it can take on. Rehabilitation centres’ exact locations are never shown.</p>

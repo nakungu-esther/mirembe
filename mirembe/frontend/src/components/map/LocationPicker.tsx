@@ -68,19 +68,19 @@ export function LocationPicker({ value, onChange, address, district, type }: {
         </Button>
       </div>
       {results.length > 0 && (
-        <ul className="divide-y divide-cream-200 overflow-hidden rounded-xl border border-cream-300 bg-white text-sm" aria-label="Matching places">
+        <ul className="divide-y divide-mist-200 overflow-hidden rounded-xl border border-mist-300 bg-white text-sm" aria-label="Matching places">
           {results.map((r) => (
             <li key={`${r.latitude},${r.longitude}`}>
               <button type="button" onClick={() => { set(r.latitude, r.longitude); setResults([]); setMessage('Location set. Drag the pin if it is not exactly right.'); }}
-                className="flex w-full gap-2 px-3 py-2.5 text-left hover:bg-forest-50"><MapPin className="mt-0.5 size-4 shrink-0 text-forest-500" />{r.label}</button>
+                className="flex w-full gap-2 px-3 py-2.5 text-left hover:bg-brand-50"><MapPin className="mt-0.5 size-4 shrink-0 text-brand-500" />{r.label}</button>
             </li>
           ))}
         </ul>
       )}
       {message && <p role="status" className="text-sm text-ink-muted">{message}</p>}
-      <div role="region" aria-label="Choose your location on the map" className="isolate h-72 overflow-hidden rounded-2xl border border-cream-300 sm:h-80">
+      <div role="region" aria-label="Choose your location on the map" className="isolate h-72 overflow-hidden rounded-2xl border border-mist-300 sm:h-80">
         <MapContainer center={value ? [value.latitude, value.longitude] : UGANDA_CENTER} zoom={value ? 15 : 7} minZoom={6}
-          maxBounds={UGANDA_BOUNDS.pad(0.25)} className="size-full bg-cream-200">
+          maxBounds={UGANDA_BOUNDS.pad(0.25)} className="size-full bg-mist-200">
           <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={19} />
           <ClickToPlace onPlace={set} />
           <FollowValue value={value} />

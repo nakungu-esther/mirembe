@@ -26,9 +26,9 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(o) => !pending && onOpenChange(o)}>
-      <AlertDialogContent className="rounded-2xl sm:max-w-md">
+      <AlertDialogContent className="rounded-xl sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-lg text-forest-900">{title}</AlertDialogTitle>
+          <AlertDialogTitle className="text-lg text-ink">{title}</AlertDialogTitle>
           {description && <AlertDialogDescription className="text-ink-muted">{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         {children}

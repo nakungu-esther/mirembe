@@ -22,14 +22,14 @@ export function MultiServiceSelector({ selected, counts, onToggle, invalid }: {
           <button key={c.value} type="button" role="checkbox" aria-checked={on} onClick={() => onToggle(c.value)}
             className={cn(
               'flex items-center gap-3 rounded-xl border bg-white p-3 text-left transition-all',
-              on ? 'border-forest-500 ring-4 ring-forest-500/10' : invalid ? 'border-red-300 hover:border-red-400' : 'border-cream-300 hover:border-forest-200',
+              on ? 'border-brand-500 ring-4 ring-brand-500/10' : invalid ? 'border-red-300 hover:border-red-400' : 'border-mist-300 hover:border-brand-200',
             )}>
-            <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg transition-colors', on ? 'bg-forest-600 text-white' : 'bg-forest-50 text-forest-600')}><c.icon className="size-4.5" /></span>
+            <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg transition-colors', on ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600')}><c.icon className="size-4.5" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm leading-snug font-semibold text-forest-900">{c.label}</span>
+              <span className="block text-sm leading-snug font-semibold text-ink">{c.label}</span>
               {on && n > 0 && <span className="text-xs text-ink-subtle">{n} {n === 1 ? 'service' : 'services'}</span>}
             </span>
-            <span className={cn('grid size-5 shrink-0 place-items-center rounded-md border transition-colors', on ? 'border-forest-600 bg-forest-600 text-white' : 'border-cream-400 bg-white')}>{on && <Check className="size-3.5" />}</span>
+            <span className={cn('grid size-5 shrink-0 place-items-center rounded-md border transition-colors', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-mist-400 bg-white')}>{on && <Check className="size-3.5" />}</span>
           </button>
         );
       })}

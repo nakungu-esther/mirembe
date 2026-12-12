@@ -13,7 +13,7 @@ export function PhaseStub({ title, phase }: { title: string; phase: number }) {
         <p className="eyebrow">Build phase {phase}</p>
         <h1 className="mt-2 text-2xl font-bold">{title}</h1>
         <p className="mt-3 text-sm text-ink-muted">
-          <code className="rounded bg-cream-200 px-1.5 py-0.5 text-xs">{pathname}</code> is routed. Its screen is built in phase {phase}.
+          <code className="rounded bg-mist-200 px-1.5 py-0.5 text-xs">{pathname}</code> is routed. Its screen is built in phase {phase}.
         </p>
         <div className="mt-6 flex justify-center gap-2">
           <Button asChild variant="outline"><Link to="/">Home</Link></Button>

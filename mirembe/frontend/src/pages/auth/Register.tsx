@@ -192,8 +192,8 @@ const ASIDE = (
       ['Be found', 'Once verified, your services appear in Find Support and you can start working.'],
     ].map(([t, d], i) => (
       <li key={t} className="flex gap-4">
-        <span className="tabular grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-semibold text-ember-300 ring-1 ring-white/15">{i + 1}</span>
-        <span><span className="block font-semibold text-white">{t}</span><span className="text-sm text-cream-100/70">{d}</span></span>
+        <span className="tabular grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-sm font-semibold text-brand-200 ring-1 ring-white/15">{i + 1}</span>
+        <span><span className="block font-semibold text-white">{t}</span><span className="text-sm text-mist-100/70">{d}</span></span>
       </li>
     ))}
   </ol>
@@ -293,18 +293,18 @@ export function RegisterPage() {
 
   const type = v.type ? organisationType(v.type) : null;
   return (
-    <AuthShell wide title="Register your organisation" subtitle={<>NGOs, community-based organisations and rehabilitation centres. Already registered? <Link to="/login" className="font-semibold text-forest-700 hover:underline">Sign in</Link></>} aside={ASIDE}>
+    <AuthShell wide title="Register your organisation" subtitle={<>NGOs, community-based organisations and rehabilitation centres. Already registered? <Link to="/login" className="font-semibold text-brand-700 hover:underline">Sign in</Link></>} aside={ASIDE}>
       <ol className="mb-8 grid grid-cols-6 gap-1.5" aria-label="Registration steps">
         {STEPS.map((s, i) => (
           <li key={s.title} aria-current={i === step ? 'step' : undefined}>
-            <span className={cn('block h-1.5 rounded-full transition-colors', i < step ? 'bg-forest-600' : i === step ? 'bg-ember-400' : 'bg-cream-300')} />
-            <span className={cn('mt-2 hidden text-[11px] font-semibold sm:block', i === step ? 'text-forest-900' : 'text-ink-subtle')}>{s.short}</span>
+            <span className={cn('block h-1.5 rounded-full transition-colors', i < step ? 'bg-brand-600' : i === step ? 'bg-brand-300' : 'bg-mist-300')} />
+            <span className={cn('mt-2 hidden text-[11px] font-semibold sm:block', i === step ? 'text-ink' : 'text-ink-subtle')}>{s.short}</span>
           </li>
         ))}
       </ol>
       <div className="mb-6">
         <p className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">Step {step + 1} of {STEPS.length}</p>
-        <h2 className="mt-1 text-xl font-semibold text-forest-900">{STEPS[step]!.title}</h2>
+        <h2 className="mt-1 text-xl font-semibold text-ink">{STEPS[step]!.title}</h2>
       </div>
 
       <Form {...form}>
@@ -319,10 +319,10 @@ export function RegisterPage() {
                       const on = field.value === t.value;
                       return (
                         <button key={t.value} type="button" role="radio" aria-checked={on} onClick={() => field.onChange(t.value)}
-                          className={cn('relative rounded-2xl border bg-white p-4 text-left transition-all', on ? 'border-forest-500 ring-4 ring-forest-500/10' : 'border-cream-300 hover:border-forest-200')}>
-                          {on && <Check className="absolute top-3.5 right-3.5 size-4 text-forest-600" />}
-                          <span className={cn('grid size-10 place-items-center rounded-xl', on ? 'bg-forest-600 text-white' : 'bg-forest-50 text-forest-600')}><t.icon className="size-5" /></span>
-                          <span className="mt-3 block font-semibold text-forest-900">{t.short === 'Rehabilitation centre' ? 'Rehabilitation centre' : t.short}</span>
+                          className={cn('relative rounded-2xl border bg-white p-4 text-left transition-all', on ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-mist-300 hover:border-brand-200')}>
+                          {on && <Check className="absolute top-3.5 right-3.5 size-4 text-brand-600" />}
+                          <span className={cn('grid size-10 place-items-center rounded-xl', on ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600')}><t.icon className="size-5" /></span>
+                          <span className="mt-3 block font-semibold text-ink">{t.short === 'Rehabilitation centre' ? 'Rehabilitation centre' : t.short}</span>
                           <span className="mt-1 block text-xs leading-relaxed text-ink-muted">{t.description}</span>
                         </button>
                       );
@@ -343,10 +343,10 @@ export function RegisterPage() {
                 <TextField control={form.control} name="website" label="Website" optional placeholder="www.example.org" />
               </div>
               <TextField control={form.control} name="address" label="Physical address" autoComplete="street-address" />
-              <fieldset className="space-y-4 rounded-2xl border border-cream-300 bg-white p-4 sm:p-5">
-                <legend className="px-1 text-sm font-semibold text-forest-900"><MapPin className="mr-1 inline size-4 text-forest-500" />Location on the map</legend>
+              <fieldset className="space-y-4 rounded-2xl border border-mist-300 bg-white p-4 sm:p-5">
+                <legend className="px-1 text-sm font-semibold text-ink"><MapPin className="mr-1 inline size-4 text-brand-500" />Location on the map</legend>
                 <p className="text-sm text-ink-muted">Place your office or facility on the map so people can find you. In step 4 you can choose to show only the general area.</p>
-                <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-cream-200" />}>
+                <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-mist-200" />}>
                   <LocationPicker
                     address={v.address}
                     district={v.district}
@@ -423,10 +423,10 @@ export function RegisterPage() {
                 const c = serviceCategory(category);
                 const items = services.fields.map((f, index) => ({ f, index })).filter(({ f }) => f.category === category);
                 return (
-                  <section key={category} className="rounded-3xl bg-cream-200/60 p-4 ring-1 ring-cream-300 sm:p-5">
+                  <section key={category} className="rounded-2xl bg-mist-200/60 p-4 ring-1 ring-mist-300 sm:p-5">
                     <div className="mb-4 flex items-center gap-3">
-                      <span className="grid size-9 place-items-center rounded-lg bg-forest-600 text-white"><c.icon className="size-4.5" /></span>
-                      <div className="min-w-0 flex-1"><h3 className="font-semibold text-forest-900">{c.label}</h3><p className="text-xs text-ink-subtle">Describe each service you offer in this category.</p></div>
+                      <span className="grid size-9 place-items-center rounded-lg bg-brand-600 text-white"><c.icon className="size-4.5" /></span>
+                      <div className="min-w-0 flex-1"><h3 className="font-semibold text-ink">{c.label}</h3><p className="text-xs text-ink-subtle">Describe each service you offer in this category.</p></div>
                     </div>
                     <div className="space-y-4">
                       {items.map(({ f, index }, n) => (
@@ -458,13 +458,13 @@ export function RegisterPage() {
                       ['APPROXIMATE', 'General area only', 'A shaded area around your location. Your address is not shown on the map.'],
                     ] as const).map(([value, label, hint]) => (
                       <button key={value} type="button" role="radio" aria-checked={field.value === value} onClick={() => field.onChange(value)}
-                        className={cn('rounded-xl border bg-white p-4 text-left transition-all', field.value === value ? 'border-forest-500 ring-4 ring-forest-500/10' : 'border-cream-300 hover:border-forest-200')}>
-                        <span className="flex items-center justify-between font-semibold text-forest-900">{label}{field.value === value && <Check className="size-4 text-forest-600" />}</span>
+                        className={cn('rounded-xl border bg-white p-4 text-left transition-all', field.value === value ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-mist-300 hover:border-brand-200')}>
+                        <span className="flex items-center justify-between font-semibold text-ink">{label}{field.value === value && <Check className="size-4 text-brand-600" />}</span>
                         <span className="mt-1 block text-sm text-ink-muted">{hint}</span>
                       </button>
                     ))}
                   </div>
-                  {sensitive && <FormDescription className="text-ember-800">Recommended: general area only. Shelters, rehabilitation centres and child or family protection services should not reveal where the people they support stay.</FormDescription>}
+                  {sensitive && <FormDescription className="text-amber-800">Recommended: general area only. Shelters, rehabilitation centres and child or family protection services should not reveal where the people they support stay.</FormDescription>}
                   <FormMessage />
                 </FormItem>
               )} />
@@ -525,7 +525,7 @@ function coords(lat: string, lng: string) {
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="flex gap-2.5 rounded-xl bg-forest-50 p-4 text-sm text-forest-900 ring-1 ring-forest-100"><Info className="mt-0.5 size-4 shrink-0 text-forest-600" /><span>{children}</span></p>;
+  return <p className="flex gap-2.5 rounded-xl bg-brand-50 p-4 text-sm text-ink ring-1 ring-brand-100"><Info className="mt-0.5 size-4 shrink-0 text-brand-600" /><span>{children}</span></p>;
 }
 
 function YesNoField({ control, name, label, hint }: { control: ReturnType<typeof useForm<Values>>['control']; name: 'acceptsPublicEnquiries' | 'requiresReferral'; label: string; hint: string }) {
@@ -536,7 +536,7 @@ function YesNoField({ control, name, label, hint }: { control: ReturnType<typeof
         <div role="radiogroup" aria-label={label} className="flex gap-2">
           {(['yes', 'no'] as const).map((o) => (
             <button key={o} type="button" role="radio" aria-checked={field.value === o} onClick={() => field.onChange(o)} onBlur={field.onBlur}
-              className={cn('h-10 min-w-24 rounded-lg px-4 text-sm font-medium ring-1 transition-colors', field.value === o ? 'bg-forest-600 text-white ring-forest-600' : 'bg-white text-forest-900 ring-cream-400 hover:ring-forest-300')}>
+              className={cn('h-10 min-w-24 rounded-lg px-4 text-sm font-medium ring-1 transition-colors', field.value === o ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-ink ring-mist-400 hover:ring-brand-300')}>
               {o === 'yes' ? 'Yes' : 'No'}
             </button>
           ))}
@@ -557,7 +557,7 @@ function PasswordField({ form, name, label, show, onToggle, description }: {
         <FormLabel>{label}</FormLabel>
         <div className="relative">
           <FormControl><Input type={show ? 'text' : 'password'} autoComplete="new-password" className="pr-11" {...field} /></FormControl>
-          <button type="button" onClick={onToggle} className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-ink-subtle hover:text-forest-700" aria-label={show ? 'Hide passwords' : 'Show passwords'}>
+          <button type="button" onClick={onToggle} className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-ink-subtle hover:text-brand-700" aria-label={show ? 'Hide passwords' : 'Show passwords'}>
             {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
         </div>
@@ -573,8 +573,8 @@ function PasswordStrength({ value }: { value: string }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Password requirements">
       {checks.map(([label, ok]) => (
-        <li key={label} className={cn('flex items-center gap-1.5', ok ? 'text-forest-700' : 'text-ink-subtle')}>
-          <span className={cn('grid size-4 place-items-center rounded-full', ok ? 'bg-forest-600 text-white' : 'bg-cream-200')}>{ok && <Check className="size-2.5" />}</span>{label}
+        <li key={label} className={cn('flex items-center gap-1.5', ok ? 'text-brand-700' : 'text-ink-subtle')}>
+          <span className={cn('grid size-4 place-items-center rounded-full', ok ? 'bg-brand-600 text-white' : 'bg-mist-200')}>{ok && <Check className="size-2.5" />}</span>{label}
         </li>
       ))}
     </ul>
@@ -592,13 +592,13 @@ function ReviewStep({ v, type, goTo }: { v: Values; type: string; goTo: (step: n
     <div className="space-y-4">
       <Review title="Organisation information" onEdit={() => goTo(0)} rows={[['Type', type], ['Name', v.name], ['District', v.district], ['Address', v.address], ['Map location', `${v.latitude}, ${v.longitude}`], ['Website', dash(v.website)]]} />
       <Review title="Registration information" onEdit={() => goTo(1)} rows={registrationRows} />
-      <section className="rounded-2xl border border-cream-300 bg-white p-5">
+      <section className="rounded-2xl border border-mist-300 bg-white p-5">
         <ReviewHeader title={`Selected services (${services.length})`} onEdit={() => goTo(2)} />
         <ul className="mt-3 space-y-2.5">
           {services.map((s, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2 text-sm">
               <CategoryChip category={s.category as ServiceCategoryKey} />
-              <span className="font-medium text-forest-900">{s.name}</span>
+              <span className="font-medium text-ink">{s.name}</span>
               <span className="text-ink-subtle">· {availabilityInfo(s.availability).label}</span>
             </li>
           ))}
@@ -609,8 +609,8 @@ function ReviewStep({ v, type, goTo }: { v: Values; type: string; goTo: (step: n
         ['Capacity', dash(v.capacity)], ['On the public map', v.locationVisibility === 'APPROXIMATE' ? 'General area only' : 'Exact location'], ['Public enquiries', v.acceptsPublicEnquiries === 'yes' ? 'Accepted' : 'Not accepted'], ['Referral needed', v.requiresReferral === 'yes' ? 'Yes' : 'No'],
       ]} />
       <Review title="Contact information" onEdit={() => goTo(4)} rows={[['Organisation email', v.email], ['Organisation phone', v.phone], ['Administrator', v.fullName], ['Sign-in email', v.adminEmail], ['Administrator phone', v.adminPhone]]} />
-      <p className="flex gap-2.5 rounded-xl bg-ember-50 p-4 text-sm text-ember-800 ring-1 ring-ember-100">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ember-600" />
+      <p className="flex gap-2.5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-100">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600" />
         <span>Your organisation will be <strong>pending verification</strong> until a Mirembe administrator approves it. It will not appear in Find Support, or receive referrals, until then.</span>
       </p>
     </div>
@@ -618,15 +618,15 @@ function ReviewStep({ v, type, goTo }: { v: Values; type: string; goTo: (step: n
 }
 
 function ReviewHeader({ title, onEdit }: { title: string; onEdit: () => void }) {
-  return <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-forest-900">{title}</h3><Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onEdit}>Edit</Button></div>;
+  return <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-ink">{title}</h3><Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onEdit}>Edit</Button></div>;
 }
 
 function Review({ title, rows, onEdit }: { title: string; rows: [string, ReactNode][]; onEdit: () => void }) {
   return (
-    <section className="rounded-2xl border border-cream-300 bg-white p-5">
+    <section className="rounded-2xl border border-mist-300 bg-white p-5">
       <ReviewHeader title={title} onEdit={onEdit} />
       <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[11rem_1fr]">
-        {rows.map(([k, val]) => <div key={k} className="contents"><dt className="text-ink-subtle">{k}</dt><dd className="break-words text-forest-900">{val}</dd></div>)}
+        {rows.map(([k, val]) => <div key={k} className="contents"><dt className="text-ink-subtle">{k}</dt><dd className="break-words text-ink">{val}</dd></div>)}
       </dl>
     </section>
   );
@@ -638,31 +638,31 @@ function Registered({ done }: { done: { response: OrganisationRegistrationRespon
   const saved = org.services;
   const type: DirectoryOrganisationType = org.type;
   return (
-    <AuthShell title="Registration received" subtitle={<>Thank you. <strong className="text-forest-900">{org.name}</strong> is registered and waiting for verification.</>} aside={ASIDE}>
-      <div className="rounded-2xl border border-cream-300 bg-white p-6 shadow-card">
+    <AuthShell title="Registration received" subtitle={<>Thank you. <strong className="text-ink">{org.name}</strong> is registered and waiting for verification.</>} aside={ASIDE}>
+      <div className="rounded-2xl border border-mist-300 bg-white p-6 shadow-card">
         <div className="flex gap-4">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-ember-50 text-ember-600 ring-1 ring-ember-100"><Clock className="size-5" /></span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"><Clock className="size-5" /></span>
           <div className="text-sm text-ink-muted">
-            <p className="font-semibold text-forest-900">Status: pending verification</p>
+            <p className="font-semibold text-ink">Status: pending verification</p>
             <p className="mt-1">A Mirembe administrator reviews every {organisationType(type).label.toLowerCase()} before it is listed in Find Support or can work on cases.</p>
           </div>
         </div>
         {saved ? (
-          <p className="mt-5 flex gap-2.5 rounded-xl bg-forest-50 p-3.5 text-sm text-forest-900 ring-1 ring-forest-100">
-            <Check className="mt-0.5 size-4 shrink-0 text-forest-600" />{saved.length} {saved.length === 1 ? 'service was' : 'services were'} saved to your profile. They become public once you are verified.
+          <p className="mt-5 flex gap-2.5 rounded-xl bg-brand-50 p-3.5 text-sm text-ink ring-1 ring-brand-100">
+            <Check className="mt-0.5 size-4 shrink-0 text-brand-600" />{saved.length} {saved.length === 1 ? 'service was' : 'services were'} saved to your profile. They become public once you are verified.
           </p>
         ) : done.sent > 0 && (
-          <p className="mt-5 flex gap-2.5 rounded-xl bg-ember-50 p-3.5 text-sm text-ember-800 ring-1 ring-ember-100">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-ember-600" />The server did not confirm that your services were saved. After signing in, check your services and add any that are missing.
+          <p className="mt-5 flex gap-2.5 rounded-xl bg-amber-50 p-3.5 text-sm text-amber-800 ring-1 ring-amber-100">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />The server did not confirm that your services were saved. After signing in, check your services and add any that are missing.
           </p>
         )}
-        <ol className="mt-6 space-y-3 border-t border-cream-200 pt-5 text-sm">
+        <ol className="mt-6 space-y-3 border-t border-mist-200 pt-5 text-sm">
           {[
-            <>Sign in with <strong className="text-forest-900">{done.email}</strong>.</>,
-            <>Open <strong className="text-forest-900">Verification</strong> and add your registration certificate{type === 'REHABILITATION_CENTRE' ? ', operating licence' : type === 'NGO' ? ', permit of operation' : ''} and other supporting documents.</>,
+            <>Sign in with <strong className="text-ink">{done.email}</strong>.</>,
+            <>Open <strong className="text-ink">Verification</strong> and add your registration certificate{type === 'REHABILITATION_CENTRE' ? ', operating licence' : type === 'NGO' ? ', permit of operation' : ''} and other supporting documents.</>,
             <>You will be notified when the administrator decides.</>,
           ].map((t, i) => (
-            <li key={i} className="flex gap-3"><span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-forest-50 text-xs font-semibold text-forest-700">{i + 1}</span><span className="text-ink-muted">{t}</span></li>
+            <li key={i} className="flex gap-3"><span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{i + 1}</span><span className="text-ink-muted">{t}</span></li>
           ))}
         </ol>
       </div>

@@ -53,7 +53,7 @@ export function LoginPage() {
       aside={
         <div>
           <p className="text-2xl leading-snug font-semibold text-white">“One request. Many NGOs. No request left behind.”</p>
-          <p className="mt-4 text-cream-100/70">Coordinate verified community needs, keep your services up to date, and be found by the people who need you.</p>
+          <p className="mt-4 text-mist-100/70">Coordinate verified community needs, keep your services up to date, and be found by the people who need you.</p>
         </div>
       }
     >
@@ -70,7 +70,7 @@ export function LoginPage() {
               <FormLabel>Password</FormLabel>
               <div className="relative">
                 <FormControl><Input type={show ? 'text' : 'password'} autoComplete="current-password" className="pr-11" {...field} /></FormControl>
-                <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-ink-subtle hover:text-forest-700" aria-label={show ? 'Hide password' : 'Show password'}>
+                <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-ink-subtle hover:text-brand-700" aria-label={show ? 'Hide password' : 'Show password'}>
                   {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
@@ -82,12 +82,12 @@ export function LoginPage() {
           </Button>
         </form>
       </Form>
-      <div className="mt-8 rounded-2xl border border-cream-300 bg-white p-5 text-sm">
-        <p className="font-semibold text-forest-900">New organisation?</p>
+      <div className="mt-8 rounded-2xl border border-mist-300 bg-white p-5 text-sm">
+        <p className="font-semibold text-ink">New organisation?</p>
         <p className="mt-1 text-ink-muted">NGOs, CBOs and rehabilitation centres register here, list their services, and are verified by an administrator before going live.</p>
-        <Link to="/register" className="mt-3 inline-flex items-center gap-1 font-semibold text-forest-700 hover:underline">Register your organisation <ArrowRight className="size-3.5" /></Link>
+        <Link to="/register" className="mt-3 inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">Register your organisation <ArrowRight className="size-3.5" /></Link>
       </div>
-      <div className="mt-6 border-t border-cream-300 pt-6">
+      <div className="mt-6 border-t border-mist-300 pt-6">
         <p className="text-center text-xs font-semibold tracking-wide text-ink-subtle uppercase">Looking for help? No account needed</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Button asChild variant="outline"><Link to="/find-support"><Search /> Find support</Link></Button>

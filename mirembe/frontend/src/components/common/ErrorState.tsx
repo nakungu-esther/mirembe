@@ -15,10 +15,10 @@ export function ErrorState({ error, onRetry, className, title }: ErrorStateProps
   const Icon = network ? WifiOff : AlertTriangle;
   return (
     <div role="alert" className={cn('flex flex-col items-center gap-3 px-6 py-14 text-center', className)}>
-      <div className="grid size-12 place-items-center rounded-2xl bg-red-50 text-red-600 ring-1 ring-red-100">
+      <div className="grid size-12 place-items-center rounded-xl bg-red-50 text-red-600 ring-1 ring-red-100">
         <Icon className="size-5" />
       </div>
-      <h3 className="font-semibold text-forest-900">{title ?? (network ? 'You appear to be offline' : 'This could not be loaded')}</h3>
+      <h3 className="font-semibold text-ink">{title ?? (network ? 'You appear to be offline' : 'This could not be loaded')}</h3>
       <p className="max-w-sm text-sm text-ink-muted">{errorMessage(error)}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>

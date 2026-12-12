@@ -2,12 +2,12 @@ import { cn } from '@/lib/utils';
 import type { StatusMeta, Tone } from '@/constants/status';
 
 const TONES: Record<Tone, { badge: string; dot: string }> = {
-  neutral: { badge: 'bg-cream-200 text-ink-muted ring-cream-300', dot: 'bg-ink-subtle' },
-  info: { badge: 'bg-[#EAF2F7] text-[#1F4E6E] ring-[#D3E4EF]', dot: 'bg-[#3B7EA8]' },
-  waiting: { badge: 'bg-ember-50 text-ember-800 ring-ember-100', dot: 'bg-ember-400' },
-  success: { badge: 'bg-forest-50 text-forest-700 ring-forest-100', dot: 'bg-forest-500' },
+  neutral: { badge: 'bg-mist-200 text-ink-muted ring-mist-300', dot: 'bg-ink-subtle' },
+  info: { badge: 'bg-brand-50 text-brand-800 ring-brand-100', dot: 'bg-brand-500' },
+  waiting: { badge: 'bg-amber-50 text-amber-800 ring-amber-200/70', dot: 'bg-amber-500' },
+  success: { badge: 'bg-emerald-50 text-emerald-800 ring-emerald-100', dot: 'bg-emerald-600' },
   danger: { badge: 'bg-red-50 text-red-800 ring-red-100', dot: 'bg-red-500' },
-  brand: { badge: 'bg-forest-600 text-white ring-forest-700', dot: 'bg-ember-300' },
+  brand: { badge: 'bg-brand-600 text-white ring-brand-700', dot: 'bg-brand-200' },
 };
 
 interface StatusBadgeProps {
@@ -25,7 +25,7 @@ export function StatusBadge({ meta, size = 'md', className }: StatusBadgeProps) 
       title={meta.hint}
       className={cn(
         'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full font-medium whitespace-nowrap ring-1 ring-inset',
-        size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs',
+        size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs',
         tone.badge,
         className,
       )}

@@ -15,7 +15,7 @@ export function VerificationBadge({ status, verifiedAt, size = 'md', className }
       className={cn(
         'inline-flex w-fit shrink-0 items-center gap-1 rounded-full font-semibold whitespace-nowrap ring-1 ring-inset',
         size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs',
-        verified ? 'bg-forest-50 text-forest-700 ring-forest-100' : 'bg-cream-200 text-ink-muted ring-cream-300',
+        verified ? 'bg-brand-50 text-brand-700 ring-brand-100' : 'bg-mist-200 text-ink-muted ring-mist-300',
         className,
       )}
     >

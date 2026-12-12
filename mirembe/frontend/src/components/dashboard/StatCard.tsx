@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/utils/format';
 
-type StatTone = 'forest' | 'ember' | 'danger' | 'neutral';
+/** brand: normal figure · attention: something is waiting · danger: something has gone wrong · neutral: context only. */
+export type StatTone = 'brand' | 'attention' | 'danger' | 'neutral';
 
-const TONE: Record<StatTone, { icon: string; card: string }> = {
-  forest: { icon: 'bg-forest-50 text-forest-600 ring-forest-100', card: '' },
-  ember: { icon: 'bg-ember-50 text-ember-600 ring-ember-100', card: '' },
-  neutral: { icon: 'bg-cream-200 text-ink-muted ring-cream-300', card: '' },
-  // Alert cards draw the eye only when there is something to act on.
-  danger: { icon: 'bg-red-50 text-red-600 ring-red-100', card: 'border-red-200 bg-gradient-to-b from-red-50/60 to-white' },
+const ICON: Record<StatTone, string> = {
+  brand: 'bg-brand-50 text-brand-600',
+  attention: 'bg-amber-50 text-amber-700',
+  danger: 'bg-red-50 text-red-600',
+  neutral: 'bg-mist-200 text-ink-muted',
 };
 
 interface StatCardProps {
@@ -24,29 +24,38 @@ interface StatCardProps {
   className?: string;
 }
 
-export function StatCard({ label, value, icon: Icon, tone = 'forest', hint, to, className }: StatCardProps) {
-  const isAlert = tone === 'danger' && value !== 0 && value !== '0';
-  const t = TONE[isAlert ? 'danger' : tone === 'danger' ? 'neutral' : tone];
+/** A compact figure: icon, label and value on one card about 80px tall. */
+export function StatCard({ label, value, icon: Icon, tone = 'brand', hint, to, className }: StatCardProps) {
+  const zero = value === 0 || value === '0';
+  // Warning tones only colour the card when there is something to act on.
+  const effective: StatTone = (tone === 'danger' || tone === 'attention') && zero ? 'neutral' : tone;
   const body = (
     <>
-      <div className="flex items-start justify-between">
-        <div className={cn('grid size-10 place-items-center rounded-xl ring-1 ring-inset', t.icon)}>
-          <Icon className="size-[18px]" strokeWidth={2} />
-        </div>
-        {to && <ArrowUpRight className="size-4 text-ink-subtle opacity-0 transition-opacity group-hover:opacity-100" />}
-      </div>
-      <p className="tabular mt-4 text-2xl sm:mt-5 sm:text-[28px] leading-none font-bold tracking-tight text-forest-900">
-        {typeof value === 'number' ? formatNumber(value) : value}
-      </p>
-      <p className="mt-2 text-sm font-medium text-ink-muted">{label}</p>
-      {hint && <p className="mt-1 text-xs text-ink-subtle">{hint}</p>}
+      <span className={cn('hidden size-9 shrink-0 place-items-center rounded-lg min-[420px]:grid', ICON[effective])}>
+        <Icon className="size-[18px]" strokeWidth={2} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] leading-snug font-medium text-ink-muted sm:truncate">{label}</span>
+        <span className="mt-0.5 flex items-baseline gap-2">
+          <span className={cn('tabular text-[22px] leading-7 font-bold tracking-tight', effective === 'danger' ? 'text-red-700' : 'text-ink')}>
+            {typeof value === 'number' ? formatNumber(value) : value}
+          </span>
+          {hint && <span className="truncate text-xs text-ink-subtle">{hint}</span>}
+        </span>
+      </span>
+      {to && <ChevronRight className="hidden size-4 shrink-0 self-center sm:block text-ink-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden />}
     </>
   );
   const classes = cn(
-    'group relative block rounded-2xl border border-cream-300 bg-white p-4 shadow-card sm:p-5 transition-[box-shadow,border-color,transform]',
-    to && 'hover:-translate-y-0.5 hover:border-forest-200 hover:shadow-raised',
-    t.card,
+    'group flex items-start gap-3 rounded-xl border bg-white p-3 shadow-card transition-[border-color,box-shadow] sm:p-4',
+    effective === 'danger' ? 'border-red-200' : 'border-mist-300',
+    to && 'hover:border-brand-300 hover:shadow-raised focus-visible:border-brand-400',
     className,
   );
   return to ? <Link to={to} className={classes}>{body}</Link> : <div className={classes}>{body}</div>;
+}
+
+/** Responsive grid for StatCards. */
+export function StatGrid({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4', className)}>{children}</div>;
 }

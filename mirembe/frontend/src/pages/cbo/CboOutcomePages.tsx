@@ -35,7 +35,7 @@ export function CboVerifiedCasesPage() {
   const columns = useMemo<ColumnDef<ReportListItem, unknown>[]>(() => [
     { header: 'Reference', cell: ({ row }) => <RefLink to={`/cbo/assigned-reports/${row.original.id}`}>{row.original.referenceNumber}</RefLink> },
     { header: 'Need', cell: ({ row }) => <CategoryTag category={row.original.category} short /> },
-    { header: 'Location', cell: ({ row }) => <div><p className="text-forest-900">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
+    { header: 'Location', cell: ({ row }) => <div><p className="text-ink">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
     { header: 'People', meta: { className: 'hidden md:table-cell text-right' }, cell: ({ row }) => <span className="tabular">{formatNumber(row.original.peopleAffected)}</span> },
     { header: 'Updated', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.updatedAt)}</span> },
     { header: 'Next step', cell: ({ row }) => row.original.status === 'VERIFIED'
@@ -77,7 +77,7 @@ export function CboCaseOutcomesPage() {
   const columns = useMemo<ColumnDef<SupportRequestListItem, unknown>[]>(() => [
     refColumn,
     { header: 'Need', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <CategoryTag category={row.original.category} short /> },
-    { header: 'Outcome', cell: ({ row }) => <p className="line-clamp-2 max-w-96 text-sm text-forest-900">{row.original.outcomeSummary ?? '—'}</p> },
+    { header: 'Outcome', cell: ({ row }) => <p className="line-clamp-2 max-w-96 text-sm text-ink">{row.original.outcomeSummary ?? '—'}</p> },
     { header: 'Confirmed', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.outcomeConfirmedAt ? formatDate(row.original.outcomeConfirmedAt) : '—'}</span> },
     { header: 'Status', cell: ({ row }) => <StatusBadge meta={REQUEST_STATUS[row.original.status]} size="sm" /> },
   ], []);

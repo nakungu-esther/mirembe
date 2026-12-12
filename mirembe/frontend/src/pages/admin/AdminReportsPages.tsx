@@ -34,7 +34,7 @@ function useReportColumns(): ColumnDef<ReportListItem, unknown>[] {
   return useMemo(() => [
     { header: 'Reference', cell: ({ row }) => <RefLink to={`/admin/reports/${row.original.id}`}>{row.original.referenceNumber}</RefLink> },
     { header: 'Need', cell: ({ row }) => <CategoryTag category={row.original.category} short /> },
-    { header: 'Location', cell: ({ row }) => <div className="min-w-0"><p className="truncate text-forest-900">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
+    { header: 'Location', cell: ({ row }) => <div className="min-w-0"><p className="truncate text-ink">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
     { header: 'People', meta: { className: 'hidden md:table-cell text-right' }, cell: ({ row }) => <span className="tabular">{formatNumber(row.original.peopleAffected)}</span> },
     { header: 'CBO', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => row.original.assignedCbo?.name ?? <span className="text-ink-subtle">—</span> },
     { header: 'Received', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="whitespace-nowrap text-ink-muted" title={formatDateTime(row.original.createdAt)}>{formatRelative(row.original.createdAt)}</span> },
@@ -84,7 +84,7 @@ export function AdminAssignQueuePage() {
     <>
       <PageHeader title="Assign reports" description="Reviewed reports waiting for a CBO. Oldest first." />
       {!!waiting.data?.meta.total && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ember-50 px-4 py-3 text-sm text-ember-800 ring-1 ring-ember-100">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-100">
           <span>{pluralize(waiting.data.meta.total, 'new report')} still need a first review before they can be assigned.</span>
           <Button asChild size="xs" variant="outline"><Link to="/admin/reports?status=SUBMITTED">Review them</Link></Button>
         </div>
@@ -124,7 +124,7 @@ export function AdminReportDetailPage() {
             <span className="tabular text-sm font-semibold text-ink-subtle">{r.referenceNumber}</span>
             <StatusBadge meta={REPORT_STATUS[r.status]} />
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-forest-900 sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" /> {r.district} district · {pluralize(r.peopleAffected, 'person', 'people')} affected · received {formatDateTime(r.createdAt)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -133,11 +133,11 @@ export function AdminReportDetailPage() {
         </div>
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_24rem]">
         <div className="space-y-6">
           <SectionCard title="What was reported">
-            <p className="text-[15px] leading-relaxed whitespace-pre-line text-forest-900">{r.description}</p>
-            <DetailList className="mt-6 border-t border-cream-200 pt-5" columns={3} items={[
+            <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{r.description}</p>
+            <DetailList className="mt-6 border-t border-mist-200 pt-5" columns={3} items={[
               { label: 'People affected', value: formatNumber(r.peopleAffected) },
               { label: 'Reporter', value: r.reporterName ? <span className="inline-flex items-center gap-1.5"><User className="size-3.5 text-ink-subtle" />{r.reporterName}</span> : 'Anonymous' },
               { label: 'Contact', value: r.reporterContact ? <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-ink-subtle" />{r.reporterContact}</span> : null },
@@ -152,12 +152,12 @@ export function AdminReportDetailPage() {
             <SectionCard title="Case verification" description="Recorded by the CBO after visiting">
               <ol className="space-y-4">
                 {r.verifications.map((v) => (
-                  <li key={v.id} className="rounded-xl border border-cream-200 p-4">
+                  <li key={v.id} className="rounded-xl border border-mist-200 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <StatusBadge meta={VERIFICATION_STATUS[v.status]} size="sm" />
                       <span className="text-xs text-ink-subtle">{formatDate(v.verificationDate)}{v.verifiedBy && ` · ${v.verifiedBy.fullName}`}</span>
                     </div>
-                    <p className="mt-2 text-sm whitespace-pre-line text-forest-900">{v.findings}</p>
+                    <p className="mt-2 text-sm whitespace-pre-line text-ink">{v.findings}</p>
                     {v.followUpNotes && <p className="mt-2 text-sm text-ink-muted">Follow-up: {v.followUpNotes}</p>}
                   </li>
                 ))}
@@ -167,8 +167,8 @@ export function AdminReportDetailPage() {
 
           {r.supportRequest && (
             <SectionCard title="Support request">
-              <Link to={`/admin/support-requests/${r.supportRequest.id}`} className="flex items-center justify-between gap-4 rounded-xl border border-cream-200 p-4 transition-colors hover:border-forest-200 hover:bg-forest-50/40">
-                <div><p className="tabular text-sm font-semibold text-forest-700">{r.supportRequest.referenceNumber}</p><p className="text-sm text-forest-900">{r.supportRequest.title}</p></div>
+              <Link to={`/admin/support-requests/${r.supportRequest.id}`} className="flex items-center justify-between gap-4 rounded-xl border border-mist-200 p-4 transition-colors hover:border-brand-200 hover:bg-brand-50/40">
+                <div><p className="tabular text-sm font-semibold text-brand-700">{r.supportRequest.referenceNumber}</p><p className="text-sm text-ink">{r.supportRequest.title}</p></div>
                 <StatusBadge meta={REQUEST_STATUS[r.supportRequest.status]} size="sm" />
               </Link>
             </SectionCard>
@@ -178,7 +178,7 @@ export function AdminReportDetailPage() {
         <div className="space-y-6">
           {(r.status === 'UNDER_REVIEW' || r.status === 'ASSIGNED') && <AssignPanel report={r} />}
           {r.status === 'SUBMITTED' && (
-            <div className="rounded-2xl bg-ember-50 p-5 text-sm text-ember-800 ring-1 ring-ember-100">
+            <div className="rounded-xl bg-amber-50 p-5 text-sm text-amber-800 ring-1 ring-amber-100">
               <p className="font-semibold">Next step: review</p>
               <p className="mt-1">Start the review to confirm the report is genuine. You can then assign it to a CBO, or reject it with a reason.</p>
             </div>
@@ -232,8 +232,8 @@ function AssignPanel({ report }: { report: ReportDetail }) {
 
   return (
     <SectionCard title={reassign ? 'Reassign to another CBO' : 'Assign to a CBO'} description={reassign ? `Currently with ${report.assignedCbo?.name}` : 'Only verified CBOs are listed. Local ones first.'}>
-      {cbos.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-cream-100" /> : cbos.error ? <ErrorState error={cbos.error} onRetry={() => void cbos.refetch()} /> : sorted.length === 0 ? (
-        <EmptyState compact icon={Building2} title="No verified CBOs" description={<>Verify a CBO first in <Link to="/admin/verification" className="font-semibold text-forest-700">Verification</Link>.</>} />
+      {cbos.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-mist-100" /> : cbos.error ? <ErrorState error={cbos.error} onRetry={() => void cbos.refetch()} /> : sorted.length === 0 ? (
+        <EmptyState compact icon={Building2} title="No verified CBOs" description={<>Verify a CBO first in <Link to="/admin/verification" className="font-semibold text-brand-700">Verification</Link>.</>} />
       ) : (
         <>
           <ul role="radiogroup" className="max-h-80 space-y-2 overflow-y-auto pr-1">
@@ -244,14 +244,14 @@ function AssignPanel({ report }: { report: ReportDetail }) {
               return (
                 <li key={c.id}>
                   <button type="button" role="radio" aria-checked={on} disabled={current} onClick={() => setCboId(c.id)}
-                    className={cn('w-full rounded-xl border p-3 text-left transition-all disabled:opacity-50', on ? 'border-forest-500 bg-forest-50/50 ring-4 ring-forest-500/10' : 'border-cream-300 hover:border-forest-200')}>
+                    className={cn('w-full rounded-xl border p-3 text-left transition-all disabled:opacity-50', on ? 'border-brand-500 bg-brand-50/50 ring-4 ring-brand-500/10' : 'border-mist-300 hover:border-brand-200')}>
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-forest-900">{c.name}</span>
-                      {on && <CheckCircle2 className="size-4 text-forest-600" />}
+                      <span className="text-sm font-semibold text-ink">{c.name}</span>
+                      {on && <CheckCircle2 className="size-4 text-brand-600" />}
                     </span>
                     <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
                       <MapPin className="size-3" /> {c.district}
-                      {local && <span className="rounded-full bg-forest-50 px-1.5 py-px text-[10.5px] font-semibold text-forest-700 ring-1 ring-forest-100">Serves {report.district}</span>}
+                      {local && <span className="rounded-full bg-brand-50 px-1.5 py-px text-[10.5px] font-semibold text-brand-700 ring-1 ring-brand-100">Serves {report.district}</span>}
                       {current && <span>· current</span>}
                     </span>
                   </button>

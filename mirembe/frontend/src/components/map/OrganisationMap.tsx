@@ -27,7 +27,7 @@ export function OrganisationMap({ organisations, selectedId, onSelect, className
         minZoom={6}
         maxBounds={UGANDA_BOUNDS.pad(0.25)}
         maxBoundsViscosity={0.8}
-        className="size-full bg-cream-200"
+        className="size-full bg-mist-200"
       >
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={18} />
         <FitToResults organisations={located} />
@@ -93,7 +93,7 @@ function ClearOnBackgroundClick({ onClear }: { onClear: () => void }) {
 /** Key to the marker styles. */
 export function MapLegend({ className }: { className?: string }) {
   return (
-    <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-forest-900', className)} aria-label="Map key">
+    <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink', className)} aria-label="Map key">
       {(Object.keys(TYPE_STYLE) as DirectoryOrganisationType[]).map((t) => (
         <li key={t} className="flex items-center gap-1.5">
           <span className="grid size-5 place-items-center rounded-full text-[10px] font-bold ring-2 ring-white" style={{ background: TYPE_STYLE[t].fill, color: TYPE_STYLE[t].text }}>{TYPE_STYLE[t].letter}</span>
@@ -101,7 +101,7 @@ export function MapLegend({ className }: { className?: string }) {
         </li>
       ))}
       <li className="flex items-center gap-1.5">
-        <span className="size-5 rounded-full border-2 border-dashed border-forest-600 bg-forest-600/15" />
+        <span className="size-5 rounded-full border-2 border-dashed border-brand-600 bg-brand-600/15" />
         General area only (location kept private)
       </li>
     </ul>

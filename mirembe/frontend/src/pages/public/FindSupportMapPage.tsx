@@ -57,7 +57,7 @@ export function FindSupportMapPage() {
 
   const summary = q.isLoading ? <Skeleton className="h-5 w-48" /> : q.data ? (
     <p className="text-sm text-ink-muted" aria-live="polite">
-      <strong className="tabular text-forest-900">{formatNumber(q.data.meta.total)}</strong> {q.data.meta.total === 1 ? 'organisation' : 'organisations'}
+      <strong className="tabular text-ink">{formatNumber(q.data.meta.total)}</strong> {q.data.meta.total === 1 ? 'organisation' : 'organisations'}
       {query.category && <> for {serviceCategory(query.category).label.toLowerCase()}</>}{query.district && <> in {query.district}</>}
     </p>
   ) : null;
@@ -65,12 +65,12 @@ export function FindSupportMapPage() {
   return (
     <div className="flex flex-col lg:h-[calc(100dvh-68px)]">
       {/* Search and filters */}
-      <div className="border-b border-cream-300 bg-cream-50">
+      <div className="border-b border-mist-300 bg-mist-50">
         <div className="mx-auto max-w-[96rem] px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <nav aria-label="Breadcrumb" className="text-xs text-ink-subtle"><Link to={`/find-support${directorySearch(query)}`} className="hover:text-forest-700">Find support</Link><span className="mx-1.5">/</span>Map</nav>
-              <h1 className="text-xl font-bold tracking-tight text-forest-900 sm:text-2xl">Explore organisations on the map</h1>
+              <nav aria-label="Breadcrumb" className="text-xs text-ink-subtle"><Link to={`/find-support${directorySearch(query)}`} className="hover:text-brand-700">Find support</Link><span className="mx-1.5">/</span>Map</nav>
+              <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Explore organisations on the map</h1>
             </div>
             <ViewToggle view={view} onChange={setView} />
           </div>
@@ -83,7 +83,7 @@ export function FindSupportMapPage() {
           <div className="mt-3 flex items-center justify-between gap-2 md:hidden">
             {summary}
             <Button variant="outline" size="sm" onClick={() => setFiltersOpen(true)}>
-              <SlidersHorizontal /> More filters{extraFilters > 0 && <span className="tabular grid size-5 place-items-center rounded-full bg-forest-600 text-[11px] text-white">{extraFilters}</span>}
+              <SlidersHorizontal /> More filters{extraFilters > 0 && <span className="tabular grid size-5 place-items-center rounded-full bg-brand-600 text-[11px] text-white">{extraFilters}</span>}
             </Button>
           </div>
         </div>
@@ -92,7 +92,7 @@ export function FindSupportMapPage() {
       {missing ? (
         <div className="mx-auto w-full max-w-3xl px-5 py-12"><DirectoryUnavailableState what="The organisation map" /></div>
       ) : q.isError ? (
-        <div className="mx-auto w-full max-w-3xl px-5 py-12"><div className="rounded-3xl border border-cream-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} title="The map could not be loaded" /></div></div>
+        <div className="mx-auto w-full max-w-3xl px-5 py-12"><div className="rounded-2xl border border-mist-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} title="The map could not be loaded" /></div></div>
       ) : view === 'list' ? (
         <div className="mx-auto w-full max-w-[96rem] flex-1 overflow-y-auto px-4 py-6 sm:px-6">
           <div className="mb-4 hidden md:block">{summary}</div>
@@ -104,8 +104,8 @@ export function FindSupportMapPage() {
       ) : (
         <div className="relative grid flex-1 lg:min-h-0 lg:grid-cols-[23rem_minmax(0,1fr)]">
           {/* Side panel (desktop): results or the selected organisation */}
-          <aside className="hidden min-h-0 flex-col border-r border-cream-300 bg-white lg:flex" aria-label="Results">
-            <div className="border-b border-cream-200 px-5 py-4">
+          <aside className="hidden min-h-0 flex-col border-r border-mist-300 bg-white lg:flex" aria-label="Results">
+            <div className="border-b border-mist-200 px-5 py-4">
               <div className="flex items-center justify-between gap-2">{summary}{q.isFetching && !q.isLoading && <Loader2 className="size-4 animate-spin text-ink-subtle" aria-label="Updating" />}</div>
               <MapLegend className="mt-3" />
             </div>
@@ -123,14 +123,14 @@ export function FindSupportMapPage() {
           <div className="relative h-[72dvh] min-h-[26rem] lg:h-auto">
             <OrganisationMap organisations={organisations} selectedId={selectedId} onSelect={setSelectedId} className="absolute inset-0" />
             {q.isLoading && (
-              <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center bg-cream-100/50">
-                <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-forest-900 shadow-raised"><Loader2 className="size-4 animate-spin" /> Loading organisations…</span>
+              <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center bg-mist-100/50">
+                <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink shadow-raised"><Loader2 className="size-4 animate-spin" /> Loading organisations…</span>
               </div>
             )}
             {!q.isLoading && located.length === 0 && (
-              <div className="absolute inset-x-4 top-4 z-[500] mx-auto max-w-md rounded-2xl bg-white p-5 text-center shadow-overlay ring-1 ring-cream-300">
-                <SearchX className="mx-auto size-6 text-forest-500" />
-                <p className="mt-2 font-semibold text-forest-900">{organisations.length > 0 ? 'None of these organisations share a map location' : filtered ? 'No organisations match these filters' : 'No organisations are on the map yet'}</p>
+              <div className="absolute inset-x-4 top-4 z-[500] mx-auto max-w-md rounded-2xl bg-white p-5 text-center shadow-overlay ring-1 ring-mist-300">
+                <SearchX className="mx-auto size-6 text-brand-500" />
+                <p className="mt-2 font-semibold text-ink">{organisations.length > 0 ? 'None of these organisations share a map location' : filtered ? 'No organisations match these filters' : 'No organisations are on the map yet'}</p>
                 <p className="mt-1 text-sm text-ink-muted">{organisations.length > 0 ? 'You can still see them in the list.' : 'Try another category or district, or report the need and Mirembe will look for help.'}</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {organisations.length > 0 ? <Button size="sm" onClick={() => setView('list')}><List /> Show list</Button> : filtered && <Button size="sm" variant="outline" onClick={clear}>Clear filters</Button>}
@@ -140,13 +140,13 @@ export function FindSupportMapPage() {
             )}
             {/* Mobile: the selected organisation sits at the top of the map, where it is always in view; the key at the bottom */}
             {selected && <div className="absolute inset-x-3 top-3 z-[500] lg:hidden"><SelectionCard org={selected} onClose={() => setSelectedId(null)} compact /></div>}
-            <div className="absolute inset-x-3 bottom-3 z-[500] rounded-xl bg-white/95 px-3 py-2 shadow-raised ring-1 ring-cream-300 backdrop-blur lg:hidden"><MapLegend /></div>
+            <div className="absolute inset-x-3 bottom-3 z-[500] rounded-xl bg-white/95 px-3 py-2 shadow-raised ring-1 ring-mist-300 backdrop-blur lg:hidden"><MapLegend /></div>
           </div>
         </div>
       )}
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl bg-cream-50">
+        <SheetContent side="bottom" className="rounded-t-3xl bg-mist-50">
           <SheetHeader><SheetTitle>More filters</SheetTitle><SheetDescription>Organisation type and availability.</SheetDescription></SheetHeader>
           <div className="space-y-6 px-4 pb-8">
             <div><p className="mb-2.5 text-xs font-semibold tracking-[0.08em] text-ink-subtle uppercase">Organisation type</p><OrganisationTypeFilter value={query.type} onChange={(type) => update({ type })} /></div>
@@ -161,10 +161,10 @@ export function FindSupportMapPage() {
 
 function ViewToggle({ view, onChange }: { view: 'map' | 'list'; onChange: (v: 'map' | 'list') => void }) {
   return (
-    <div role="radiogroup" aria-label="View" className="inline-flex rounded-xl bg-cream-200 p-1">
+    <div role="radiogroup" aria-label="View" className="inline-flex rounded-xl bg-mist-200 p-1">
       {([['map', 'Map', MapIcon], ['list', 'List', List]] as const).map(([v, label, Icon]) => (
         <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => onChange(v)}
-          className={cn('inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors', view === v ? 'bg-white text-forest-800 shadow-card' : 'text-ink-muted hover:text-forest-800')}>
+          className={cn('inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors', view === v ? 'bg-white text-brand-800 shadow-card' : 'text-ink-muted hover:text-brand-800')}>
           <Icon className="size-4" />{label}
         </button>
       ))}
@@ -174,16 +174,16 @@ function ViewToggle({ view, onChange }: { view: 'map' | 'list'; onChange: (v: 'm
 
 function ResultList({ organisations, onSelect }: { organisations: PublicOrganisationSummary[]; onSelect: (id: string) => void }) {
   return (
-    <ul className="divide-y divide-cream-200">
+    <ul className="divide-y divide-mist-200">
       {organisations.map((o) => {
         const s = TYPE_STYLE[o.type];
         return (
           <li key={o.id}>
             <button type="button" onClick={() => o.location && onSelect(o.id)} disabled={!o.location}
-              className="flex w-full gap-3 px-5 py-3.5 text-left transition-colors hover:bg-forest-50 disabled:cursor-default disabled:hover:bg-transparent">
+              className="flex w-full gap-3 px-5 py-3.5 text-left transition-colors hover:bg-brand-50 disabled:cursor-default disabled:hover:bg-transparent">
               <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold" style={{ background: s.fill, color: s.text }}>{s.letter}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-forest-900">{o.name}</span>
+                <span className="block truncate font-semibold text-ink">{o.name}</span>
                 <span className="flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3" />{o.district} · {organisationType(o.type).short}</span>
                 {!o.location && <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-subtle"><EyeOff className="size-3" />Not on the map</span>}
               </span>
@@ -201,20 +201,20 @@ function SelectionCard({ org, onClose, compact }: { org: PublicOrganisationSumma
   const type = organisationType(org.type);
   const categories = [...new Set(org.services.map((s) => s.category))];
   return (
-    <article className="relative rounded-2xl bg-white p-4 shadow-overlay ring-1 ring-cream-300 sm:p-5" aria-label={`Selected: ${org.name}`}>
-      <button type="button" onClick={onClose} className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-ink-subtle hover:bg-cream-100 hover:text-forest-800" aria-label="Close"><X className="size-4" /></button>
+    <article className="relative rounded-2xl bg-white p-4 shadow-overlay ring-1 ring-mist-300 sm:p-5" aria-label={`Selected: ${org.name}`}>
+      <button type="button" onClick={onClose} className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-ink-subtle hover:bg-mist-100 hover:text-brand-800" aria-label="Close"><X className="size-4" /></button>
       <div className="flex flex-wrap items-center gap-2 pr-8">
         <span className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">{type.short}</span>
         <VerificationBadge status={org.verificationStatus} verifiedAt={org.verifiedAt} size="sm" />
       </div>
-      <h2 className="mt-1 pr-6 text-lg leading-snug font-semibold text-forest-900">{org.name}</h2>
-      <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-muted"><MapPin className="size-3.5 text-forest-500" />{org.district}</p>
+      <h2 className="mt-1 pr-6 text-lg leading-snug font-semibold text-ink">{org.name}</h2>
+      <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-muted"><MapPin className="size-3.5 text-brand-500" />{org.district}</p>
       {org.location?.precision === 'APPROXIMATE' && (
-        <p className="mt-2 flex gap-1.5 rounded-lg bg-cream-100 px-2.5 py-1.5 text-xs text-ink-muted"><EyeOff className="mt-0.5 size-3.5 shrink-0" />Only the general area is shown, to keep the people this organisation supports safe.</p>
+        <p className="mt-2 flex gap-1.5 rounded-lg bg-mist-100 px-2.5 py-1.5 text-xs text-ink-muted"><EyeOff className="mt-0.5 size-3.5 shrink-0" />Only the general area is shown, to keep the people this organisation supports safe.</p>
       )}
       {!compact && org.description && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-ink-muted">{org.description}</p>}
       <div className="mt-3 flex flex-wrap gap-1.5">{categories.slice(0, compact ? 3 : 8).map((c) => <CategoryChip key={c} category={c} />)}{compact && categories.length > 3 && <span className="self-center text-xs text-ink-subtle">+{categories.length - 3}</span>}</div>
-      {!compact && org.eligibilitySummary && <p className="mt-3 text-sm text-forest-900"><span className="font-semibold">Who can apply: </span>{org.eligibilitySummary}</p>}
+      {!compact && org.eligibilitySummary && <p className="mt-3 text-sm text-ink"><span className="font-semibold">Who can apply: </span>{org.eligibilitySummary}</p>}
       <div className="mt-4 flex items-center justify-between gap-3">
         <ServiceAvailabilityBadge availability={org.availability} size="sm" />
         <Button asChild size="sm"><Link to={`/organisations/${org.id}`}>View organisation <ArrowRight /></Link></Button>
@@ -226,8 +226,8 @@ function SelectionCard({ org, onClose, compact }: { org: PublicOrganisationSumma
 function PanelEmpty({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
   return (
     <div className="px-6 py-12 text-center">
-      <SearchX className="mx-auto size-6 text-forest-500" />
-      <p className="mt-2 font-semibold text-forest-900">{filtered ? 'No organisations match' : 'No organisations listed yet'}</p>
+      <SearchX className="mx-auto size-6 text-brand-500" />
+      <p className="mt-2 font-semibold text-ink">{filtered ? 'No organisations match' : 'No organisations listed yet'}</p>
       <p className="mt-1 text-sm text-ink-muted">{filtered ? 'Try a broader category or another district.' : 'Organisations appear once Mirembe verifies them.'}</p>
       {filtered && <Button variant="outline" size="sm" className="mt-4" onClick={onClear}>Clear filters</Button>}
     </div>
@@ -236,9 +236,9 @@ function PanelEmpty({ filtered, onClear }: { filtered: boolean; onClear: () => v
 
 function WithoutLocationNote({ count, onList }: { count: number; onList: () => void }) {
   return (
-    <div className="border-t border-cream-200 bg-cream-50 px-5 py-3 text-xs text-ink-muted">
+    <div className="border-t border-mist-200 bg-mist-50 px-5 py-3 text-xs text-ink-muted">
       <EyeOff className="mr-1 inline size-3.5" />{count} matching {count === 1 ? 'organisation does' : 'organisations do'} not share a location.{' '}
-      <button type="button" onClick={onList} className="font-semibold text-forest-700 hover:underline">See the list</button>
+      <button type="button" onClick={onList} className="font-semibold text-brand-700 hover:underline">See the list</button>
     </div>
   );
 }

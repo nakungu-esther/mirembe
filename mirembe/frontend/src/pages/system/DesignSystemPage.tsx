@@ -33,10 +33,10 @@ import { ApiError } from '@/services/api';
 export function DesignSystemPage() {
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-cream-300 bg-cream-100/85 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-mist-300 bg-mist-100/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <Logo withTagline />
-          <span className="hidden rounded-full bg-forest-50 px-3 py-1 text-xs font-semibold whitespace-nowrap sm:inline-flex text-forest-700 ring-1 ring-forest-100">Design system · v0.1</span>
+          <span className="hidden rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold whitespace-nowrap sm:inline-flex text-brand-700 ring-1 ring-brand-100">Design system · v0.1</span>
         </div>
       </header>
 
@@ -47,17 +47,19 @@ export function DesignSystemPage() {
           description="Colours, type, components and status language shared by the public site and the Admin, CBO and NGO workspaces."
         />
 
-        <Section title="Colour" description="Forest leads. Ember is a highlight, used sparingly. Cream is the canvas, white is for surfaces.">
+        <Section title="Colour" description="Purple leads: primary actions, active navigation and links. Black for headings, white for surfaces, lavender for the page. Green, amber and red only for status.">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Swatch name="Forest" hex="#145C43" className="bg-forest-600 text-white" note="Primary actions, brand" />
-            <Swatch name="Pine" hex="#103D30" className="bg-forest-800 text-white" note="Depth: sidebars, footer, headings" />
-            <Swatch name="Ember" hex="#E99A45" className="bg-ember-400 text-forest-950" note="Highlights and calls to action" />
-            <Swatch name="Cream" hex="#F8F7F2" className="bg-cream-100 text-forest-900 ring-1 ring-cream-300 ring-inset" note="App canvas" />
-            <Swatch name="White" hex="#FFFFFF" className="bg-white text-forest-900 ring-1 ring-cream-300 ring-inset" note="Cards and surfaces" />
-            <Swatch name="Ink" hex="#252A27" className="bg-ink text-white" note="Body text" />
+            <Swatch name="Primary purple" hex="#54258F" className="bg-brand-600 text-white" note="Primary buttons, active navigation, links" />
+            <Swatch name="Deep purple" hex="#3D176D" className="bg-brand-800 text-white" note="Hover states and dark surfaces" />
+            <Swatch name="Black" hex="#17131D" className="bg-ink text-white" note="Headings and key text" />
+            <Swatch name="White" hex="#FFFFFF" className="bg-white text-ink ring-1 ring-mist-300 ring-inset" note="Cards and content surfaces" />
+            <Swatch name="Lavender" hex="#F6F3FA" className="bg-mist-100 text-ink ring-1 ring-mist-300 ring-inset" note="Page background" />
+            <Swatch name="Light purple" hex="#EDE5F7" className="bg-brand-100 text-brand-800" note="Selected and highlighted states" />
+            <Swatch name="Muted grey" hex="#6B6472" className="bg-ink-muted text-white" note="Secondary text" />
+            <Swatch name="Border grey" hex="#E9E5EE" className="bg-mist-300 text-ink" note="Borders and dividers" />
           </div>
-          <div className="mt-6 flex overflow-hidden rounded-2xl ring-1 ring-cream-300">
-            {['bg-forest-50', 'bg-forest-100', 'bg-forest-200', 'bg-forest-300', 'bg-forest-400', 'bg-forest-500', 'bg-forest-600', 'bg-forest-700', 'bg-forest-800', 'bg-forest-900'].map((c) => (
+          <div className="mt-6 flex overflow-hidden rounded-2xl ring-1 ring-mist-300">
+            {['bg-brand-50', 'bg-brand-100', 'bg-brand-200', 'bg-brand-300', 'bg-brand-400', 'bg-brand-500', 'bg-brand-600', 'bg-brand-700', 'bg-brand-800', 'bg-brand-900'].map((c) => (
               <div key={c} className={`h-12 flex-1 ${c}`} title={c} />
             ))}
           </div>
@@ -65,23 +67,23 @@ export function DesignSystemPage() {
 
         <Section title="Typography" description="Inter, tight tracking on headings, tabular figures for numbers.">
           <Card className="gap-5 px-8 py-8">
-            <p className="text-4xl leading-[1.05] font-bold tracking-tight text-forest-800 sm:text-display">From Vulnerability to Possibility.</p>
+            <p className="text-4xl leading-[1.05] font-bold tracking-tight text-brand-800 sm:text-display">From Vulnerability to Possibility.</p>
             <h2 className="text-3xl font-bold">Section heading — 30 / bold</h2>
             <h3 className="text-xl font-semibold">Card heading — 20 / semibold</h3>
             <p className="max-w-2xl text-[15px] leading-relaxed text-ink-muted">
               Body copy at 15px. Mirembe helps communities report a need and lets local organisations ask several NGOs for help at once, so that no request is left behind.
             </p>
             <p className="eyebrow">Eyebrow label</p>
-            <p className="tabular text-2xl font-bold text-forest-900">1,284 · 96 · 3.2 days</p>
+            <p className="tabular text-2xl font-bold text-ink">1,284 · 96 · 3.2 days</p>
           </Card>
         </Section>
 
         <Section title="Brand" description="The mark: two arcs meeting, a hand reaching a hand.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Card className="items-center justify-center py-10"><Logo withTagline /></Card>
-            <Card className="items-center justify-center border-forest-800 bg-forest-800 py-10"><Logo inverted withTagline /></Card>
+            <Card className="items-center justify-center border-brand-800 bg-brand-800 py-10"><Logo inverted withTagline /></Card>
           </div>
-          <div className="mt-4 flex items-center gap-4"><LogoMark className="size-8" /><LogoMark className="size-12" /><LogoMark inverted className="size-12 rounded-xl ring-1 ring-cream-300" /></div>
+          <div className="mt-4 flex items-center gap-4"><LogoMark className="size-8" /><LogoMark className="size-12" /><LogoMark inverted className="size-12 rounded-xl ring-1 ring-mist-300" /></div>
         </Section>
 
         <Section title="Buttons">
@@ -98,7 +100,7 @@ export function DesignSystemPage() {
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button size="lg">Large</Button><Button>Default</Button><Button size="sm">Small</Button><Button size="xs">Extra small</Button>
           </div>
-          <div className="mt-4 flex flex-wrap gap-3 rounded-2xl bg-forest-800 p-5">
+          <div className="mt-4 flex flex-wrap gap-3 rounded-2xl bg-brand-800 p-5">
             <Button variant="accent">On dark: accent</Button>
             <Button variant="on-dark">On dark: subtle</Button>
           </div>
@@ -117,7 +119,7 @@ export function DesignSystemPage() {
         <Section title="Statistic cards" description="Alert tone only lights up when there is something to act on.">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard label="Total reports" value={1284} icon={Inbox} to="/design-system" hint="Demonstration figure" />
-            <StatCard label="Awaiting review" value={12} icon={Clock} tone="ember" />
+            <StatCard label="Awaiting review" value={12} icon={Clock} tone="attention" />
             <StatCard label="Referrals accepted" value={318} icon={CheckCircle2} />
             <StatCard label="Unresolved requests" value={3} icon={AlertTriangle} tone="danger" />
           </div>
@@ -132,7 +134,7 @@ export function DesignSystemPage() {
         </Section>
 
         <Section title="Feedback" description="Empty, loading and error states, confirmations and toasts.">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
             <Card className="py-0"><EmptyState icon={FileSearch} title="No reports match these filters" description="Try a different district or clear the search." action={<Button variant="outline" size="sm">Clear filters</Button>} /></Card>
             <Card className="py-0"><ErrorState error={new ApiError('We could not reach Mirembe. Check your connection and try again.', 0, 'NETWORK_ERROR')} onRetry={() => toast.info('Retrying…')} /></Card>
             <Card className="py-0"><TableSkeleton rows={4} /></Card>
@@ -144,9 +146,9 @@ export function DesignSystemPage() {
         <Section title="Support categories">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {CATEGORIES.map((c) => (
-              <div key={c.value} className="flex gap-3.5 rounded-2xl border border-cream-300 bg-white p-4 shadow-card">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-forest-50 text-forest-600 ring-1 ring-forest-100"><c.icon className="size-[18px]" /></span>
-                <span><span className="block text-sm font-semibold text-forest-900">{c.label}</span><span className="mt-0.5 block text-xs text-ink-muted">{c.description}</span></span>
+              <div key={c.value} className="flex gap-3.5 rounded-2xl border border-mist-300 bg-white p-4 shadow-card">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><c.icon className="size-[18px]" /></span>
+                <span><span className="block text-sm font-semibold text-ink">{c.label}</span><span className="mt-0.5 block text-xs text-ink-muted">{c.description}</span></span>
               </div>
             ))}
           </div>
@@ -159,7 +161,7 @@ export function DesignSystemPage() {
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
     <section>
-      <div className="mb-5 border-b border-cream-300 pb-3">
+      <div className="mb-5 border-b border-mist-300 pb-3">
         <h2 className="text-lg font-semibold">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
       </div>
@@ -170,7 +172,7 @@ function Section({ title, description, children }: { title: string; description?
 
 function Swatch({ name, hex, note, className }: { name: string; hex: string; note: string; className: string }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-cream-300 bg-white shadow-card">
+    <div className="overflow-hidden rounded-2xl border border-mist-300 bg-white shadow-card">
       <div className={`flex h-24 items-end p-4 ${className}`}><span className="text-sm font-semibold">{name}</span></div>
       <div className="flex items-center justify-between px-4 py-3 text-xs"><span className="text-ink-muted">{note}</span><code className="font-mono text-ink-subtle">{hex}</code></div>
     </div>
@@ -179,7 +181,7 @@ function Swatch({ name, hex, note, className }: { name: string; hex: string; not
 
 function BadgeGroup({ title, items }: { title: string; items: StatusMeta[] }) {
   return (
-    <div className="rounded-2xl border border-cream-300 bg-white p-5 shadow-card">
+    <div className="rounded-2xl border border-mist-300 bg-white p-5 shadow-card">
       <p className="mb-3 text-xs font-semibold tracking-wide text-ink-subtle uppercase">{title}</p>
       <div className="flex flex-wrap gap-2">{items.map((m) => <StatusBadge key={m.label} meta={m} />)}</div>
     </div>
@@ -242,11 +244,11 @@ function DemoForm() {
           </div>
         </form>
       </Form>
-      <div className="mt-6 grid gap-4 border-t border-cream-200 pt-6 md:grid-cols-2">
+      <div className="mt-6 grid gap-4 border-t border-mist-200 pt-6 md:grid-cols-2">
         <div><label className="mb-2 block text-sm font-medium" htmlFor="ds-search">Search</label>
           <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" /><Input id="ds-search" className="pl-9" placeholder="Search by reference or community" /></div>
         </div>
-        <div><p className="mb-2 text-sm font-medium">Intervention progress</p><Progress value={60} className="h-2 bg-forest-50 [&>div]:bg-forest-600" /><p className="tabular mt-1.5 text-xs text-ink-muted">60% · Second parcel delivered</p></div>
+        <div><p className="mb-2 text-sm font-medium">Intervention progress</p><Progress value={60} className="h-2 bg-brand-50 [&>div]:bg-brand-600" /><p className="tabular mt-1.5 text-xs text-ink-muted">60% · Second parcel delivered</p></div>
       </div>
     </Card>
   );
@@ -261,21 +263,21 @@ function DemoTable() {
   ];
   return (
     <Card className="gap-0 overflow-hidden py-0">
-      <CardHeader className="border-b border-cream-200 py-5">
+      <CardHeader className="border-b border-mist-200 py-5">
         <CardTitle>REQ-2026-00001 · School reintegration and food for three siblings</CardTitle>
         <CardDescription>One request, four NGOs, four independent answers. (Demonstration data)</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         <Table>
           <TableHeader>
-            <TableRow className="bg-cream-50 hover:bg-cream-50">
+            <TableRow className="bg-mist-50 hover:bg-mist-50">
               <TableHead className="pl-6">NGO</TableHead><TableHead>Response</TableHead><TableHead className="pr-6">Message</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.ngo}>
-                <TableCell className="pl-6 font-medium text-forest-900">{r.ngo}</TableCell>
+                <TableCell className="pl-6 font-medium text-ink">{r.ngo}</TableCell>
                 <TableCell><StatusBadge meta={r.status} /></TableCell>
                 <TableCell className="max-w-sm truncate pr-6 text-ink-muted">{r.note}</TableCell>
               </TableRow>

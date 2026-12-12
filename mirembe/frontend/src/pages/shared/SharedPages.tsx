@@ -45,13 +45,13 @@ export function AnalyticsView({ data, scope }: { data: Analytics; scope: 'platfo
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Average NGO response time" value={s.averageResponseHours === null ? '—' : `${formatNumber(s.averageResponseHours)} h`} icon={Clock} hint="From referral sent to answer" />
-        <StatCard label={scope === 'ngo' ? 'Referrals you accepted' : 'Referral acceptance rate'} value={pct(s.acceptanceRate)} icon={Percent} tone="ember" hint="Of answered referrals" />
+        <StatCard label={scope === 'ngo' ? 'Referrals you accepted' : 'Referral acceptance rate'} value={pct(s.acceptanceRate)} icon={Percent} tone="attention" hint="Of answered referrals" />
         <StatCard label="Resolution rate" value={pct(s.resolutionRate)} icon={Target} hint="Requests resolved" />
         <StatCard label="Requests resolved" value={`${formatNumber(s.resolvedRequests)} / ${formatNumber(s.totalRequests)}`} icon={Gauge} tone="neutral" />
       </div>
 
       {scope !== 'ngo' && (
-        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1.4fr_1fr]">
           <SectionCard title="Reports received" description="Last six months">
             <ColumnChart data={data.reportsOverTime.map((m) => ({ label: monthLabel(m.month), value: m.count }))} name="Reports" emptyMessage="No reports in the last six months" />
           </SectionCard>
@@ -62,7 +62,7 @@ export function AnalyticsView({ data, scope }: { data: Analytics; scope: 'platfo
       )}
 
       {scope !== 'ngo' && (
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="grid gap-4 *:min-w-0 xl:grid-cols-2">
           <SectionCard title="Reports by category">
             <HBarChart data={data.reportsByCategory.map((r) => ({ label: categoryLabel(r.key), value: r.count }))} emptyMessage="No reports yet" />
           </SectionCard>
@@ -72,7 +72,7 @@ export function AnalyticsView({ data, scope }: { data: Analytics; scope: 'platfo
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-2">
         <SectionCard title="Support requests by status">
           <DonutChart data={byStatus(data.requestsByStatus, REQUEST_STATUS)} centerLabel="requests" emptyMessage="No support requests yet" />
         </SectionCard>
@@ -81,7 +81,7 @@ export function AnalyticsView({ data, scope }: { data: Analytics; scope: 'platfo
         </SectionCard>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-2">
         <SectionCard title="Interventions by status">
           <DonutChart data={byStatus(data.interventionsByStatus, INTERVENTION_STATUS)} centerLabel="interventions" emptyMessage="No interventions yet" />
         </SectionCard>
@@ -178,7 +178,7 @@ export function OrganizationProfilePage() {
   return (
     <>
       <PageHeader title={org.name} eyebrow={`${ROLE_LABEL[role]} profile`} description="Keep these details current. Administrators and partner organisations rely on them." actions={<StatusBadge meta={ORG_STATUS[org.verificationStatus]} />} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <SectionCard title="Organisation details">
           <Form {...form}>
             <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-5">
@@ -198,7 +198,7 @@ export function OrganizationProfilePage() {
               {provider && (
                 <TextareaField control={form.control} name="eligibilityCriteria" label="Who you can support" optional rows={3} maxLength={2000} description="Eligibility criteria CBOs see before referring a case." />
               )}
-              <div className="flex justify-end border-t border-cream-200 pt-5">
+              <div className="flex justify-end border-t border-mist-200 pt-5">
                 <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>{save.isPending && <Loader2 className="animate-spin" />} Save changes</Button>
               </div>
             </form>
@@ -217,7 +217,7 @@ export function OrganizationProfilePage() {
             ]} />
           </SectionCard>
           {org.verificationStatus !== 'VERIFIED' && (
-            <div className="flex gap-3 rounded-2xl bg-ember-50 p-5 text-sm text-ember-800 ring-1 ring-ember-100">
+            <div className="flex gap-3 rounded-xl bg-amber-50 p-5 text-sm text-amber-800 ring-1 ring-amber-100">
               <ShieldCheck className="size-5 shrink-0" />
               <p>{ORGANISATION_STATUS_NOTE[org.verificationStatus]}{' '}
                 <Link to={paths.verification} className="font-semibold underline">Open verification</Link></p>
@@ -225,14 +225,14 @@ export function OrganizationProfilePage() {
           )}
           {provider && (
             <SectionCard title="Capacity">
-              <p className="text-sm text-ink-muted"><span className="tabular text-2xl font-bold text-forest-900">{org.availableCapacity}</span> {org.availableCapacity === 1 ? 'place' : 'places'} available now.</p>
+              <p className="text-sm text-ink-muted"><span className="tabular text-2xl font-bold text-ink">{org.availableCapacity}</span> {org.availableCapacity === 1 ? 'place' : 'places'} available now.</p>
               <Button asChild variant="outline" size="sm" className="mt-3 w-full"><Link to={PROVIDER_PATHS[role as 'NGO'].capacity}>Manage capacity</Link></Button>
             </SectionCard>
           )}
           {org.services && (
             <SectionCard title="Services" description={`${org.services.length} listed`} action={<Button asChild variant="ghost" size="sm"><Link to={paths.services}>Manage</Link></Button>}>
               {org.services.length === 0 ? <p className="text-sm text-ink-muted">No services listed yet.</p> : (
-                <ul className="space-y-2 text-sm">{org.services.map((s) => <li key={s.id} className="flex justify-between gap-2"><span className="text-forest-900">{s.name}</span><span className="text-ink-subtle">{categoryLabel(s.category)}</span></li>)}</ul>
+                <ul className="space-y-2 text-sm">{org.services.map((s) => <li key={s.id} className="flex justify-between gap-2"><span className="text-ink">{s.name}</span><span className="text-ink-subtle">{categoryLabel(s.category)}</span></li>)}</ul>
               )}
             </SectionCard>
           )}
