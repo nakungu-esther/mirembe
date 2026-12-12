@@ -11,6 +11,7 @@ import { paginationQuery } from '../utils/pagination.js';
 import * as enquiries from '../services/enquiry.service.js';
 import { enquiryListQuery, enquiryUpdateBody } from '../validators/enquiry.validators.js';
 import { created, ipOf, ok, paged } from '../utils/http.js';
+import { contentTranslationBody, saveContentTranslation } from '../services/contentTranslation.service.js';
 
 const id = (req: Request) => idParam.parse(req.params).id;
 
@@ -18,6 +19,9 @@ const id = (req: Request) => idParam.parse(req.params).id;
 export const getMine = async (req: Request, res: Response) => { ok(res, await orgs.getMyOrganization(currentOrgUser(req))); };
 export const updateMine = async (req: Request, res: Response) => {
   ok(res, await orgs.updateMyOrganization(updateOrganizationBody.parse(req.body), currentOrgUser(req), ipOf(req)));
+};
+export const saveTranslation = async (req: Request, res: Response) => {
+  created(res, await saveContentTranslation(contentTranslationBody.parse(req.body), currentOrgUser(req)));
 };
 // Verification (self-service)
 export const getVerification = async (req: Request, res: Response) => { ok(res, await orgs.getVerification(currentOrgUser(req))); };

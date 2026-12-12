@@ -18,12 +18,14 @@ const PATTERN = /^MIR-\d{4}-\d{5,}$/;
 export function TrackReportPage() {
   const [params, setParams] = useSearchParams();
   const ref = (params.get('ref') ?? '').toUpperCase();
+  const code = params.get('code') ?? '';
   const [text, setText] = useState(ref);
+  const [codeText, setCodeText] = useState(code);
   const [formatError, setFormatError] = useState<string | null>(null);
 
   const q = useQuery({
-    queryKey: ['track', ref],
-    queryFn: () => reportService.track(ref),
+    queryKey: ['track', ref, code],
+    queryFn: () => reportService.track(ref, code || undefined),
     enabled: PATTERN.test(ref),
     retry: false,
   });
@@ -36,7 +38,7 @@ export function TrackReportPage() {
       return;
     }
     setFormatError(null);
-    setParams({ ref: value });
+    setParams({ ref: value, ...(codeText.trim() ? { code: codeText.trim().toUpperCase() } : {}) });
   };
 
   const notFound = q.error instanceof ApiError && q.error.isNotFound;
@@ -46,16 +48,19 @@ export function TrackReportPage() {
       <div className="text-center">
         <p className="eyebrow">Track a report</p>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink sm:text-[2rem] sm:leading-tight">Where is my report?</h1>
-        <p className="mt-3 text-ink-muted">Enter the reference number you received when you submitted the report.</p>
+        <p className="mt-3 text-ink-muted">Enter the reference number and the tracking code from the confirmation. Reports made before tracking codes existed can still be checked with the reference alone.</p>
       </div>
 
-      <form onSubmit={onSubmit} className="mx-auto mt-8 flex max-w-lg flex-col gap-2 sm:flex-row" noValidate>
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-subtle" />
-          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="MIR-2026-00001" aria-label="Reference number" aria-invalid={!!formatError}
-            className="tabular h-12 pl-10 text-base tracking-wide uppercase" autoFocus={!ref} />
+      <form onSubmit={onSubmit} className="mx-auto mt-8 flex max-w-lg flex-col gap-2" noValidate>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-subtle" />
+            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="MIR-2026-00001" aria-label="Reference number" aria-invalid={!!formatError}
+              className="tabular h-12 pl-10 text-base tracking-wide uppercase" autoFocus={!ref} />
+          </div>
+          <Input value={codeText} onChange={(e) => setCodeText(e.target.value)} placeholder="Tracking code" aria-label="Tracking code" className="h-12 uppercase tracking-wider sm:w-40" />
+          <Button type="submit" size="lg" className="h-12" disabled={q.isFetching}>{q.isFetching ? <Loader2 className="animate-spin" /> : 'Track'}</Button>
         </div>
-        <Button type="submit" size="lg" className="h-12" disabled={q.isFetching}>{q.isFetching ? <Loader2 className="animate-spin" /> : 'Track'}</Button>
       </form>
       {formatError && <p role="alert" className="mt-2 text-center text-sm text-red-700">{formatError}</p>}
 
@@ -63,10 +68,10 @@ export function TrackReportPage() {
         {q.isFetching && !q.data ? (
           <div className="h-64 animate-pulse rounded-2xl bg-white/70" />
         ) : notFound ? (
-          <div className="rounded-2xl border border-mist-300 bg-white p-8 text-center shadow-card">
+          <div className="surface p-8 text-center">
             <FileQuestion className="mx-auto size-10 text-ink-subtle" />
             <h2 className="mt-4 font-semibold">No report found for {ref}</h2>
-            <p className="mt-1 text-sm text-ink-muted">Check the number and try again. It looks like MIR-2026-00001.</p>
+            <p className="mt-1 text-sm text-ink-muted">Check the reference and the tracking code. A wrong code looks the same as an unknown report.</p>
           </div>
         ) : q.error ? (
           <div className="rounded-2xl border border-mist-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>
@@ -86,7 +91,7 @@ function Result({ data }: { data: NonNullable<Awaited<ReturnType<typeof reportSe
   const closed = data.stage === 'Closed';
   const current = STAGES.indexOf(data.stage);
   return (
-    <article className="animate-fade-up overflow-hidden rounded-2xl border border-mist-300 bg-white shadow-raised">
+    <article className="surface animate-fade-up overflow-hidden shadow-raised">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-mist-200 bg-mist-50 px-6 py-5 sm:px-8">
         <div>
           <p className="text-xs font-medium tracking-wide text-ink-subtle uppercase">Reference</p>

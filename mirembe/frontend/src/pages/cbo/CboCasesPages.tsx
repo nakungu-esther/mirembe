@@ -226,7 +226,7 @@ export function CboReportDetailPage() {
             <StatusBadge meta={REPORT_STATUS[r.status]} />
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" />{r.district} · {pluralize(r.peopleAffected, 'person', 'people')} · assigned {formatRelative(r.assignedAt)}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" />{[r.subcounty, r.district].filter(Boolean).join(', ')} · {pluralize(r.peopleAffected, 'person', 'people')}{r.urgency ? ` · ${r.urgency.toLowerCase()} urgency` : ''} · assigned {formatRelative(r.assignedAt)}</p>
         </div>
         {r.readyForRequest && !r.supportRequest && can('CASES_MANAGE') && (
           <Button asChild variant="accent"><Link to={`/cbo/create-support-request?report=${r.id}`}><Plus /> Create support request</Link></Button>

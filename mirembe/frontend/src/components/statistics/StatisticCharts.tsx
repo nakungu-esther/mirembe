@@ -79,7 +79,7 @@ function ChartFrame({ title, subtitle, children, table, period, sources, caveats
 }) {
   const [showTable, setShowTable] = useState(false);
   return (
-    <figure className="flex flex-col rounded-xl border border-mist-300 bg-white p-4 shadow-card sm:p-5">
+    <figure className="flex flex-col surface p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="text-[15px] font-semibold text-ink">{title}</h4>

@@ -7,7 +7,7 @@ export function DirectoryLoadingState({ count = 6 }: { count?: number }) {
   return (
     <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-busy="true" aria-label="Loading organisations">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="rounded-xl border border-mist-300 bg-white p-6 shadow-card">
+        <div key={i} className="surface p-6">
           <div className="flex gap-4"><Skeleton className="size-12 rounded-xl" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-5 w-3/4" /><Skeleton className="h-3.5 w-32" /></div></div>
           <Skeleton className="mt-5 h-4 w-full" /><Skeleton className="mt-2 h-4 w-5/6" />
           <div className="mt-5 flex gap-1.5"><Skeleton className="h-6 w-20 rounded-lg" /><Skeleton className="h-6 w-24 rounded-lg" /><Skeleton className="h-6 w-16 rounded-lg" /></div>
@@ -41,7 +41,7 @@ export function EmptySearchState({ filtered, onClear, noun = 'organisations' }: 
 /** The API this page needs is not available on the server yet. Shown instead of inventing results. */
 export function DirectoryUnavailableState({ what = 'The organisation directory' }: { what?: string }) {
   return (
-    <div role="status" className="flex flex-col items-center rounded-xl border border-mist-300 bg-white px-6 py-12 text-center shadow-card">
+    <div role="status" className="flex flex-col items-center surface px-6 py-12 text-center">
       <span className="grid size-14 place-items-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"><Construction className="size-6" /></span>
       <h3 className="mt-4 text-lg font-semibold text-ink">{what} is not available yet</h3>
       <p className="mt-2 max-w-md text-sm text-ink-muted">

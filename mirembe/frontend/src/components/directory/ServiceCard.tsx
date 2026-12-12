@@ -22,10 +22,10 @@ export function ServiceCard({ service }: { service: PublicService | PublicServic
   const org = result?.organization;
   const howToApply = result ? result.howToAccess : service.applicationInstructions;
   return (
-    <article className="rounded-xl border border-mist-300 bg-white p-5 shadow-card sm:p-6">
+    <article className="surface p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 gap-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><c.icon className="size-5" /></span>
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><c.icon className="size-5" /></span>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-ink-subtle">{c.label}</p>
             <h3 className="font-semibold text-ink">{service.name}</h3>

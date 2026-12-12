@@ -62,4 +62,5 @@ export const adminService = {
   getSettings: async () => data(await api.get<ApiData<PlatformSettings>>('/admin/settings')),
   updateSettings: async (body: PlatformSettings) => data(await api.patch<ApiData<PlatformSettings>>('/admin/settings', body)),
   auditLogs: async (f?: AuditFilters) => paged(await api.get<Paged<AuditLog>>('/admin/audit-logs', { params: cleanParams(f) })),
+  intelligence: async () => data(await api.get<ApiData<import('@/services/intelligenceService').AiActivity>>('/admin/intelligence')),
 };

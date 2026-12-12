@@ -9,6 +9,7 @@ import { badRequest, conflict, invalidState, notFound } from '../utils/errors.js
 import { links } from '../utils/links.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
+import { recordWorkflowEvent } from './workflow.service.js';
 import { notifyAdmins, notifyOrganization } from './notification.service.js';
 import { flagOverdueRequests, syncRequestStatus } from './supportRequest.service.js';
 import { assertOwnFiles, describeFiles } from './file.service.js';
@@ -162,6 +163,10 @@ export async function recordOutcome(requestId: string, input: z.infer<typeof cas
       });
     }
     await audit(tx, { actorId: user.id, action: 'support_request.outcome_recorded', entityType: 'SupportRequest', entityId: requestId, ipAddress: ip, metadata: { status: input.status, outcomeId: outcome.id } });
+    await recordWorkflowEvent(tx, {
+      type: 'OUTCOME_CONFIRMED', idempotencyKey: `outcome-confirmed:${outcome.id}`, organizationId: user.organizationId,
+      actorId: user.id, supportRequestId: requestId,
+    });
     return outcome;
   });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DATASET_VERIFIED_ON, SOURCES, STATISTICS } from '../prisma/data/socialStatistics.js';
+import { classifyStatistic } from '../src/services/statistics.service.js';
 
 // Source integrity of the imported dataset. No database needed.
 
@@ -23,6 +24,15 @@ describe('National statistics dataset', () => {
     }
   });
 
+  it('labels research samples and the street-children enumeration differently from official figures', () => {
+    const bySlug = (slug: string) => STATISTICS.find((s) => s.slug === slug)!;
+    const label = (slug: string) => classifyStatistic({ sourceOrganization: SOURCES[bySlug(slug).source].organization, geographicLevel: bySlug(slug).geographicLevel });
+    expect(label('uhis-primary-dropout-too-expensive-2024-25')).toBe('OFFICIAL_UGANDA_STATISTIC');
+    expect(label('kampala-slums-adolescents-illicit-drug-use-2019-2020')).toBe('UGANDA_RESEARCH_FINDING');
+    expect(label('enumeration-2017-kampala-living-on-streets')).toBe('HISTORICAL_UGANDA_ESTIMATE');
+    expect(label('unhs-2023-24-poverty-headcount-uganda')).toBe('OFFICIAL_UGANDA_STATISTIC');
+  });
+
   it('has unique slugs', () => {
     expect(new Set(STATISTICS.map((s) => s.slug)).size).toBe(STATISTICS.length);
   });
@@ -37,7 +47,8 @@ describe('National statistics dataset', () => {
 
   it('keeps percentages within 0–100 and counts whole', () => {
     for (const s of STATISTICS) {
-      if (s.unit === 'PERCENT') expect(s.value, s.slug).toBeLessThanOrEqual(100);
+      if (s.unit === 'PERCENT' && !/gross enrolment/i.test(s.title)) expect(s.value, s.slug).toBeLessThanOrEqual(100);
+      if (/gross enrolment/i.test(s.title)) expect(s.value, s.slug).toBeLessThanOrEqual(300);
       else expect(Number.isInteger(s.value), s.slug).toBe(true);
     }
   });
@@ -80,5 +91,9 @@ describe('National statistics dataset', () => {
     expect(value('uhis-s4-retention-2021-22-to-2024-25')).toBe(41.5);
     expect(value('kampala-slums-adolescents-illicit-drug-use-2019-2020')).toBe(34.9);
     expect(value('enumeration-2017-kampala-living-on-streets')).toBe(2600);
+    expect(value('unhs-2023-24-poverty-headcount-uganda')).toBe(16.1);
+    expect(value('unhs-2023-24-primary-ner-uganda')).toBe(77.9);
+    expect(value('unhs-primary-ner-figure-2023-24')).toBe(77.8);
+    expect(value('unhs-2023-24-secondary-ner-uganda')).toBe(23.3);
   });
 });

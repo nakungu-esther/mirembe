@@ -85,6 +85,7 @@ export const validReport = {
   community: 'Kawempe',
   description: 'Family of five with no food for the past week after the father lost his job.',
   peopleAffected: 5,
+  consent: true,
 };
 
 /**
@@ -94,7 +95,8 @@ export const validReport = {
 export async function verifiedCase(adminToken: string, cbo: { org: { id: string }; token: string }) {
   const submit = await api().post('/api/reports').send(validReport);
   const ref = submit.body.data.referenceNumber as string;
-  const report = await prisma.publicReport.findUniqueOrThrow({ where: { referenceNumber: ref } });
+  const stored = await prisma.publicReport.findUniqueOrThrow({ where: { referenceNumber: ref } });
+  const report = { ...stored, trackingCode: submit.body.data.trackingCode as string };
   await api().patch(`/api/admin/reports/${report.id}/review`).set(bearer(adminToken)).send({ action: 'START_REVIEW' }).expect(200);
   await api().patch(`/api/admin/reports/${report.id}/verify`).set(bearer(adminToken)).send({ notes: 'Confirmed with the local council chairperson.' }).expect(200);
   await api().patch(`/api/admin/reports/${report.id}/assign`).set(bearer(adminToken)).send({ cboId: cbo.org.id }).expect(200);

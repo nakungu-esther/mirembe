@@ -142,7 +142,7 @@ export function AdminVerificationPage() {
           <option value="DISTRICT_AUTHORITY_MANUAL">District authority</option><option value="LEGAL_AUTHORITY_MANUAL">Legal authority</option><option value="LICENSING_AUTHORITY_MANUAL">Licensing authority</option>
         </select>
       </div>
-      <div role="tablist" className="mb-4 inline-flex max-w-full flex-wrap rounded-xl border border-mist-300 bg-white p-1 shadow-card">
+      <div role="tablist" className="mb-4 inline-flex max-w-full flex-wrap surface p-1">
         {tabs.map(([key, label]) => (
           <button key={key} role="tab" aria-selected={status === key} onClick={() => list.setFilter('stage', key === 'PENDING' ? '' : key)}
             className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${status === key ? 'bg-brand-600 text-white' : 'text-ink-muted hover:text-brand-800'}`}>

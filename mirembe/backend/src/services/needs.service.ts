@@ -7,10 +7,26 @@ import { notFound } from '../utils/errors.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
 import { assertOwnFiles, describeFiles } from './file.service.js';
+import { publicView } from './statistics.service.js';
+import type { StatisticCategory, SupportCategory } from '@prisma/client';
 import type { OrgUser } from '../types/auth.js';
 import type { needsAssessmentBody, needsAssessmentUpdateBody, needsListQuery } from '../validators/cbo.validators.js';
 
 export const NEEDS_DISCLAIMER = 'CBO-reported information, not official national statistics.';
+
+const RELATED_STATISTICS: Partial<Record<SupportCategory, StatisticCategory[]>> = {
+  EDUCATION: ['EDUCATION'],
+  FOOD: ['FOOD_INSECURITY', 'POVERTY_BASIC_NEEDS'],
+  HEALTH: ['HEALTHCARE'],
+  SHELTER: ['SHELTER'],
+  PROTECTION: ['CHILD_PROTECTION'],
+  DISABILITY: ['DISABILITY'],
+  WATER_SANITATION: ['POVERTY_BASIC_NEEDS'],
+  LIVELIHOOD: ['POVERTY_BASIC_NEEDS'],
+  REHABILITATION: ['SUBSTANCE_USE'],
+  COUNSELLING: ['HEALTHCARE'],
+  WOMEN_FAMILY: ['GENDER_BASED_VIOLENCE', 'CHILD_PROTECTION'],
+};
 
 export async function createAssessment(input: z.infer<typeof needsAssessmentBody>, user: OrgUser, ip?: string) {
   return prisma.$transaction(async (tx) => {
@@ -21,9 +37,19 @@ export async function createAssessment(input: z.infer<typeof needsAssessmentBody
   });
 }
 
+export async function archiveAssessment(id: string, user: OrgUser, ip?: string) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.needsAssessment.findFirst({ where: { id, organizationId: user.organizationId, archivedAt: null }, select: { id: true } });
+    if (!existing) throw notFound('Needs assessment');
+    const updated = await tx.needsAssessment.update({ where: { id }, data: { archivedAt: new Date() } });
+    await audit(tx, { actorId: user.id, action: 'needs_assessment.archived', entityType: 'NeedsAssessment', entityId: id, ipAddress: ip });
+    return updated;
+  });
+}
+
 export async function updateAssessment(id: string, input: z.infer<typeof needsAssessmentUpdateBody>, user: OrgUser, ip?: string) {
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.needsAssessment.findFirst({ where: { id, organizationId: user.organizationId }, select: { id: true } });
+    const existing = await tx.needsAssessment.findFirst({ where: { id, organizationId: user.organizationId, archivedAt: null }, select: { id: true } });
     if (!existing) throw notFound('Needs assessment');
     const documentIds = input.documentIds ? await assertOwnFiles(tx, user.organizationId, input.documentIds, 'NEEDS_ASSESSMENT') : undefined;
     const updated = await tx.needsAssessment.update({ where: { id }, data: { ...input, documentIds } });
@@ -35,6 +61,7 @@ export async function updateAssessment(id: string, input: z.infer<typeof needsAs
 export async function listAssessments(q: z.infer<typeof needsListQuery>, user: OrgUser) {
   const where: Prisma.NeedsAssessmentWhereInput = {
     organizationId: user.organizationId,
+    archivedAt: null,
     category: q.category,
     priority: q.priority,
     ...(q.district && { district: { equals: q.district, mode: 'insensitive' } }),
@@ -63,7 +90,19 @@ export async function getAssessment(id: string, user: OrgUser) {
     include: { createdBy: { select: { id: true, fullName: true } } },
   });
   if (!assessment) throw notFound('Needs assessment');
-  return { ...assessment, files: await describeFiles(prisma, assessment.documentIds), disclaimer: NEEDS_DISCLAIMER };
+  const categories = RELATED_STATISTICS[assessment.category] ?? [];
+  const related = categories.length === 0 ? [] : await prisma.socialStatistic.findMany({
+    where: {
+      verificationStatus: 'VERIFIED', category: { in: categories },
+      OR: [{ geographicArea: { equals: assessment.district, mode: 'insensitive' } }, { geographicLevel: 'NATIONAL' }],
+    },
+    include: { source: true }, orderBy: [{ dataYear: 'desc' }], take: 6,
+  });
+  return {
+    ...assessment, files: await describeFiles(prisma, assessment.documentIds), disclaimer: NEEDS_DISCLAIMER,
+    relatedPublished: related.map((row) => publicView(row)),
+    relatedPublishedNote: 'These published figures concern a related topic. They do not measure this assessment, and they are not confirmation of the CBO estimate.',
+  };
 }
 
 // ---------------- Community trends ----------------

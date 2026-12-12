@@ -1,3 +1,5 @@
+import { useLanguage } from '@/i18n/LanguageProvider';
+import { translateText } from '@/i18n/translate';
 import { cn } from '@/lib/utils';
 import type { StatusMeta, Tone } from '@/constants/status';
 
@@ -19,10 +21,11 @@ interface StatusBadgeProps {
 
 /** Dot + label: status is never conveyed by colour alone. */
 export function StatusBadge({ meta, size = 'md', className }: StatusBadgeProps) {
+  useLanguage();
   const tone = TONES[meta.tone];
   return (
     <span
-      title={meta.hint}
+      title={meta.hint ? translateText(meta.hint) : undefined}
       className={cn(
         'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full font-medium whitespace-nowrap ring-1 ring-inset',
         size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs',
@@ -31,7 +34,7 @@ export function StatusBadge({ meta, size = 'md', className }: StatusBadgeProps) 
       )}
     >
       <span aria-hidden className={cn('size-1.5 rounded-full', tone.dot)} />
-      {meta.label}
+      {translateText(meta.label)}
     </span>
   );
 }

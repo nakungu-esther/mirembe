@@ -36,7 +36,7 @@ export function TableToolbar({ search, filters = [], onClear, hasFilters, childr
   }, [debounced]);
 
   return (
-    <div className={cn('mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-mist-300 bg-white p-2.5 sm:px-3', className)}>
+    <div className={cn('surface mb-3 flex flex-wrap items-center gap-2 p-2.5 sm:px-3', className)}>
       {search && (
         <div className="relative w-full min-w-0 sm:w-64 lg:w-80">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" />

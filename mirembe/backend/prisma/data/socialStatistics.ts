@@ -18,6 +18,7 @@
  * A national figure for access to rehabilitation services was left out because none was found.
  */
 import type { GeographicLevel, StatisticCategory, StatisticUnit, StatisticValueQualifier, StatisticVerificationStatus } from '@prisma/client';
+import { UNHS_2023_24 } from './unhs202324.js';
 
 /** The day these figures were checked against their sources. */
 export const DATASET_VERIFIED_ON = '2026-12-12';
@@ -101,6 +102,12 @@ export const SOURCES = {
     title: 'Uganda Demographic and Health Survey (UDHS) 2022 – Key Findings',
     url: 'https://www.ubos.org/wp-content/uploads/publications/09_2023UGANDA_DEMOGRAPHIC_AND_HEALTH_SURVEY_(UDHS)_2022_KEY_FINDINGS.pdf',
     publicationYear: 2023,
+  },
+  unhs202324: {
+    organization: 'Uganda Bureau of Statistics (UBOS)',
+    title: 'Uganda National Household Survey 2023/24 Report',
+    url: 'https://www.ubos.org/wp-content/uploads/publications/Uganda-National-Household-Survey-Report-20232024.pdf',
+    publicationYear: 2025,
   },
 } satisfies Record<string, DatasetSource>;
 
@@ -820,7 +827,7 @@ export const STATISTICS: DatasetStatistic[] = [
     slug: `uhis-health-not-consulted-too-costly-${p.period.replace('/', '-')}`,
     title: 'People who did not seek care because facilities were too costly',
     description: 'Among people who were ill or injured and did not consult a health provider, the share who said the available facilities were too costly.',
-    category: 'POVERTY_BASIC_NEEDS',
+    category: 'HEALTHCARE',
     indicatorCode: 'UHIS_HEALTH_NOT_CONSULTED_TOO_COSTLY',
     value,
     populationGroup: 'People who were ill or injured and did not consult a health provider',
@@ -834,7 +841,7 @@ export const STATISTICS: DatasetStatistic[] = [
     slug: 'census-2024-children-with-disability-2-17',
     title: 'Children aged 2–17 with a disability',
     description: 'Number of children aged 2–17 with a disability counted in the 2024 census, a prevalence of 2.4%.',
-    category: 'POVERTY_BASIC_NEEDS',
+    category: 'DISABILITY',
     indicatorCode: 'CENSUS_CHILDREN_WITH_DISABILITY',
     value: 460805,
     unit: 'COUNT',
@@ -854,7 +861,7 @@ export const STATISTICS: DatasetStatistic[] = [
     slug: 'census-2024-children-with-disability-2-17-share',
     title: 'Children aged 2–17 with a disability',
     description: 'Share of children aged 2–17 with a disability in the 2024 census.',
-    category: 'POVERTY_BASIC_NEEDS',
+    category: 'DISABILITY',
     indicatorCode: 'CENSUS_CHILDREN_WITH_DISABILITY_SHARE',
     value: 2.4,
     unit: 'PERCENT',
@@ -884,7 +891,7 @@ export const STATISTICS: DatasetStatistic[] = [
     slug: 'udhs-2022-stunting-under-5',
     title: 'Children under five who are stunted',
     description: 'Share of young children who are too short for their age, a sign of long-term undernutrition.',
-    category: 'POVERTY_BASIC_NEEDS',
+    category: 'HEALTHCARE',
     indicatorCode: 'UDHS_STUNTING_UNDER_5',
     value: 26,
     unit: 'PERCENT',
@@ -901,4 +908,5 @@ export const STATISTICS: DatasetStatistic[] = [
     status: 'PENDING_REVIEW',
     reviewNote: 'Held back: the key findings document gives both 26% and 24.4%. Check the main report table and record the matching age range.',
   },
+  ...UNHS_2023_24,
 ];

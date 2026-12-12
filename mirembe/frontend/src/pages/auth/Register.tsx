@@ -70,6 +70,8 @@ const schema = z
     longitude: coordinate('Longitude', 29.4, 35.1),
     website: text(200).refine((v) => !v || /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(v), 'Enter a valid web address'),
     // Step 2. Which of these are required depends on the type (see superRefine below).
+    ngoOrigin: z.enum(['UGANDAN', 'FOREIGN']),
+    countryOfIncorporation: text(80), foreignRegistrationNumber: text(80),
     ursbNumber: text(80), ngoBureauNumber: text(80), certificateNumber: text(80), permitNumber: text(80), permitExpiry: text(10),
     cboRegistrationNumber: text(80), registrationDistrict: text(80), subcounty: text(80), issuingAuthority: text(160),
     legalEntityType: text(100), certificateIssueDate: text(10), permitIssueDate: text(10), licenceIssueDate: text(10),
@@ -98,7 +100,12 @@ const schema = z
     const need = (field: keyof typeof v, message: string) => { if (!String(v[field] ?? '').trim()) ctx.addIssue({ code: 'custom', path: [field], message }); };
     const notPast = (field: 'permitExpiry' | 'licenceExpiry', message: string) => { const d = v[field]; if (d && d < today()) ctx.addIssue({ code: 'custom', path: [field], message }); };
     if (v.type === 'NGO') {
-      need('ursbNumber', 'Enter the URSB registration number');
+      if (v.ngoOrigin === 'FOREIGN') {
+        need('countryOfIncorporation', 'Enter the country of incorporation');
+        need('foreignRegistrationNumber', 'Enter the foreign registration number');
+      } else {
+        need('ursbNumber', 'Enter the URSB registration number');
+      }
       need('permitIssueDate', 'Enter the permit issue date');
       need('ngoBureauNumber', 'Enter the NGO Bureau registration number');
       need('permitNumber', 'Enter the permit of operation number');
@@ -128,7 +135,7 @@ type Values = z.infer<typeof schema>;
 
 const STEPS: { title: string; short: string; fields: FieldPath<Values>[] }[] = [
   { title: 'Organisation type and identity', short: 'Identity', fields: ['type', 'name', 'description', 'email', 'phone', 'district', 'address', 'latitude', 'longitude', 'website'] },
-  { title: 'Official registration details', short: 'Registration', fields: ['subcounty', 'issuingAuthority', 'legalEntityType', 'certificateIssueDate', 'permitIssueDate', 'licenceIssueDate', 'ursbNumber', 'ngoBureauNumber', 'certificateNumber', 'permitNumber', 'permitExpiry', 'cboRegistrationNumber', 'registrationDistrict', 'legalRegistrationNumber', 'licenceType', 'licensingAuthority', 'licenceNumber', 'licenceExpiry'] },
+  { title: 'Official registration details', short: 'Registration', fields: ['ngoOrigin', 'countryOfIncorporation', 'foreignRegistrationNumber', 'subcounty', 'issuingAuthority', 'legalEntityType', 'certificateIssueDate', 'permitIssueDate', 'licenceIssueDate', 'ursbNumber', 'ngoBureauNumber', 'certificateNumber', 'permitNumber', 'permitExpiry', 'cboRegistrationNumber', 'registrationDistrict', 'legalRegistrationNumber', 'licenceType', 'licensingAuthority', 'licenceNumber', 'licenceExpiry'] },
   { title: 'Services provided', short: 'Services', fields: ['categories', 'services'] },
   { title: 'Service delivery', short: 'Delivery', fields: ['districtsServed', 'communitiesServed', 'operatingHours', 'availability', 'capacity', 'locationVisibility', 'acceptsPublicEnquiries', 'requiresReferral'] },
   { title: 'Account administrator', short: 'Account', fields: ['fullName', 'adminEmail', 'adminPhone', 'password', 'confirm'] },
@@ -165,7 +172,7 @@ const opt = (v: string) => v.trim() || undefined;
 
 function toRequest(x: Values): OrganisationRegistrationRequest {
   const registration: RegistrationDetailsInput =
-    x.type === 'NGO' ? { kind: 'NGO', ursbNumber: opt(x.ursbNumber), legalEntityType: opt(x.legalEntityType), issuingAuthority: opt(x.issuingAuthority), permitIssueDate: opt(x.permitIssueDate), ngoBureauNumber: x.ngoBureauNumber, certificateNumber: opt(x.certificateNumber), permitNumber: x.permitNumber, permitExpiry: x.permitExpiry }
+    x.type === 'NGO' ? { kind: 'NGO', origin: x.ngoOrigin, countryOfIncorporation: x.ngoOrigin === 'FOREIGN' ? opt(x.countryOfIncorporation) : undefined, foreignRegistrationNumber: x.ngoOrigin === 'FOREIGN' ? opt(x.foreignRegistrationNumber) : undefined, ursbNumber: x.ngoOrigin === 'FOREIGN' ? undefined : opt(x.ursbNumber), legalEntityType: opt(x.legalEntityType), issuingAuthority: opt(x.issuingAuthority), permitIssueDate: opt(x.permitIssueDate), ngoBureauNumber: x.ngoBureauNumber, certificateNumber: opt(x.certificateNumber), permitNumber: x.permitNumber, permitExpiry: x.permitExpiry }
       : x.type === 'CBO' ? { kind: 'CBO', cboRegistrationNumber: x.cboRegistrationNumber, registrationDistrict: x.registrationDistrict, issuingAuthority: opt(x.issuingAuthority), certificateIssueDate: opt(x.certificateIssueDate), certificateNumber: opt(x.certificateNumber), permitNumber: opt(x.permitNumber), permitIssueDate: opt(x.permitIssueDate), permitExpiry: opt(x.permitExpiry) }
         : { kind: 'REHABILITATION_CENTRE', legalRegistrationNumber: x.legalRegistrationNumber, licenceType: x.licenceType, licensingAuthority: x.licensingAuthority, licenceNumber: x.licenceNumber, licenceIssueDate: opt(x.licenceIssueDate), licenceExpiry: opt(x.licenceExpiry) };
   // Only services under a category that is still selected are sent.
@@ -235,6 +242,7 @@ export function RegisterPage() {
       type: isOrganisationType(presetType) ? presetType : undefined,
       name: '', description: '', email: '', phone: '', district: '', address: '', latitude: '', longitude: '', website: '',
       subcounty: '', issuingAuthority: '', legalEntityType: '', certificateIssueDate: '', permitIssueDate: '', licenceIssueDate: '',
+      ngoOrigin: 'UGANDAN', countryOfIncorporation: '', foreignRegistrationNumber: '',
       ursbNumber: '', ngoBureauNumber: '', certificateNumber: '', permitNumber: '', permitExpiry: '', cboRegistrationNumber: '', registrationDistrict: '',
       legalRegistrationNumber: '', licenceType: '', licensingAuthority: '', licenceNumber: '', licenceExpiry: '',
       categories: [], services: [],
@@ -434,11 +442,19 @@ export function RegisterPage() {
                     <Note>Enter the numbers exactly as they appear on your documents. After registering you will be asked to add copies of the documents themselves, which an administrator checks before approving you.</Note>
                     {v.type === 'NGO' && (
                       <>
+                        <SelectField control={form.control} name="ngoOrigin" label="Where the organisation was incorporated" options={[{ value: 'UGANDAN', label: 'Uganda' }, { value: 'FOREIGN', label: 'Another country' }]} />
+                        {v.ngoOrigin === 'FOREIGN' ? (
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <TextField control={form.control} name="countryOfIncorporation" label="Country of incorporation" />
+                            <TextField control={form.control} name="foreignRegistrationNumber" label="Foreign registration number" />
+                          </div>
+                        ) : (
+                          <TextField control={form.control} name="ursbNumber" label="URSB registration number" description="Use the number shown on your incorporation record. A URSB number alone does not authorise the organisation to operate." />
+                        )}
                         <div className="grid gap-4 sm:grid-cols-2">
                           <TextField control={form.control} name="ngoBureauNumber" label="NGO Bureau registration number" />
-                          <TextField control={form.control} name="ursbNumber" label="URSB registration number" description="Use the number shown on your incorporation record." />
                         </div>
-                        <UrsbLookupNotice name={v.name} registrationNumber={v.ursbNumber} />
+                        {v.ngoOrigin !== 'FOREIGN' && <UrsbLookupNotice name={v.name} registrationNumber={v.ursbNumber} />}
                         <TextField control={form.control} name="legalEntityType" label="URSB legal entity type" optional />
                         <TextField control={form.control} name="certificateNumber" label="NGO Bureau certificate number" optional />
                         <TextField control={form.control} name="issuingAuthority" label="NGO Bureau issuing authority" optional />

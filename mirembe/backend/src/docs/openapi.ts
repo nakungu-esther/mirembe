@@ -32,13 +32,13 @@ interface Op {
   paged?: boolean;
 }
 
-const DIRECTORY_QUERY = { search: 'Organisation name, service name or description', category: 'SupportCategory', district: 'Head office, districts served or a service\'s districts', type: 'NGO | CBO | REHABILITATION_CENTRE', availability: 'AVAILABLE | LIMITED | WAITLIST | UNAVAILABLE',
+const DIRECTORY_QUERY = { search: 'Organisation name, service name or description', category: 'SupportCategory', district: 'Head office, districts served or a service\'s districts', type: 'NGO | CBO | REHABILITATION_CENTRE', availability: 'AVAILABLE | LIMITED | WAITLIST | UNAVAILABLE | FULL | TEMPORARILY_UNAVAILABLE | CLOSED',
   counsellingType: 'Counselling type (implies category COUNSELLING)', delivery: 'IN_PERSON | REMOTE (counselling)' };
 const pageQuery = { page: 'Page number (default 1)', pageSize: 'Items per page (default 20, max 100)', sortBy: 'Field to sort by', sortOrder: 'asc | desc' };
 
 const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/reports': { post: { tag: 'Public', summary: 'Submit a community report (no account needed). Returns a reference number.', body: submitReportBody, status: 201 } },
-  '/reports/track/{referenceNumber}': { get: { tag: 'Public', summary: 'Track a report. Returns only its public stage, category and district.', params: ['referenceNumber'] } },
+  '/reports/track/{referenceNumber}': { get: { tag: 'Public', summary: 'Track a report with its reference and the tracking code shown at submission. Returns only the public stage, category and district. Reports submitted before tracking codes exist can still be tracked by reference.', params: ['referenceNumber'], query: { code: 'Tracking code shown once when the report was submitted' } } },
   '/organizations/register': { post: { tag: 'Public', summary: 'Register a CBO or NGO and its first user. Starts PENDING verification.', body: registerOrganizationBody, status: 201 } },
 
   '/stats': { get: { tag: 'Public', summary: 'Aggregate platform figures for the public site (counts only, no records).' } },
@@ -48,7 +48,7 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/public/services': { get: { tag: 'Public', summary: 'Find Support: publicly listed, active services of verified organisations. Read-only; never creates a report, request or referral. Unknown parameters are rejected.', paged: true, query: {
     category: 'Support category, case-insensitive (e.g. education, WOMEN_FAMILY)', district: 'District the service is offered in', subCounty: 'Sub-county or community, matched against the communities the organisation serves',
     keyword: 'Searches service name, description, assistance type, eligibility, organisation name and category labels', beneficiary: 'myself | child | family | disability | community | someone_else',
-    urgency: 'urgent | soon | not_sure: ordering preference only (urgent puts services with stated open places first)', type: 'NGO | CBO | REHABILITATION_CENTRE', availability: 'AVAILABLE | LIMITED | WAITLIST | UNAVAILABLE',
+    urgency: 'urgent | soon | not_sure: ordering preference only (urgent puts services with stated open places first)', type: 'NGO | CBO | REHABILITATION_CENTRE', availability: 'AVAILABLE | LIMITED | WAITLIST | UNAVAILABLE | FULL | TEMPORARILY_UNAVAILABLE | CLOSED',
     page: 'Page number (default 1)', limit: 'Items per page (default 10, max 50)',
   } } },
   '/public/services/categories': { get: { tag: 'Public', summary: 'Directory service categories with the number of public services in each.' } },
@@ -124,6 +124,21 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   },
   '/cbo/support-requests/{id}/outcomes': { post: { tag: 'CBO', summary: 'Record a confirmed case outcome. SUCCESSFULLY_SUPPORTED needs a completed intervention (an accepted referral is not enough) and resolves the request; CLOSED_WITH_EXPLANATION closes it and alerts administrators; other outcomes keep it open and alert administrators. Needs CASES_MANAGE.', auth: 'CBO', params: ['id'], body: caseOutcomeBody, status: 201 } },
   '/cbo/support-requests/{id}/escalation-notes': { post: { tag: 'CBO', summary: 'Add a follow-up note, or ask administrators for alternative providers (they are notified). Needs CASES_MANAGE.', auth: 'CBO', params: ['id'], body: escalationNoteBody, status: 201 } },
+  '/cbo/support-requests/{id}/assistant': { get: { tag: 'CBO', summary: 'Case questions answered from this CBO’s records. Optional query question=OUTSTANDING|PENDING_RESPONSES|INCOMPLETE_INTERVENTIONS|ALTERNATIVES|FOLLOW_UPS. Does not call a language model and does not change the case.', auth: 'CBO', params: ['id'], query: { question: 'Optional question id' } } },
+  '/cbo/support-requests/{id}/memory': { get: { tag: 'CBO', summary: 'Workflow events, referrals, outcomes and stored summaries for one support request. Counselling notes are not included.', auth: 'CBO', params: ['id'] } },
+  '/cbo/support-requests/{id}/summary': { post: { tag: 'CBO', summary: 'Store a case summary. Without an AI provider the summary text is null and the facts are the records. Needs CASES_MANAGE.', auth: 'CBO', params: ['id'], status: 201 } },
+  '/cbo/support-requests/{id}/recommendations': {
+    get: { tag: 'CBO', summary: 'Stored provider recommendations for this request.', auth: 'CBO', params: ['id'] },
+    post: { tag: 'CBO', summary: 'Rank verified providers with the eligibility rules and store the explanations. Does not send a referral. Needs CASES_MANAGE.', auth: 'CBO', params: ['id'], status: 201 },
+  },
+  '/cbo/support-requests/{id}/impact': { get: { tag: 'CBO', summary: 'Counts for one request: people requested, referrals, acceptances, interventions and the latest confirmed outcome. Definitions are included.', auth: 'CBO', params: ['id'] } },
+  '/cbo/recommendations/{id}': { patch: { tag: 'CBO', summary: 'Record a human selection or feedback on a recommendation. Does not send a referral. Needs CASES_MANAGE.', auth: 'CBO', params: ['id'] } },
+  '/cbo/case-summaries/{id}': { patch: { tag: 'CBO', summary: 'Correct a stored case summary. The correction is shown instead of generated text. Needs CASES_MANAGE.', auth: 'CBO', params: ['id'] } },
+  '/cbo/service-gaps': { get: { tag: 'CBO', summary: 'This CBO’s request counts beside verified provider coverage in its district. Empty when the organisation has no requests.', auth: 'CBO' } },
+  '/cbo/demand-forecast': { get: { tag: 'CBO', summary: 'Low-confidence forecast from this CBO’s own requests. Omitted when a category has fewer than three months of requests. Not a published statistic.', auth: 'CBO' } },
+  '/cbo/automation-tasks': { get: { tag: 'CBO', summary: 'Follow-up tasks created from workflow events for this organisation.', auth: 'CBO', paged: true } },
+  '/cbo/automation-tasks/{id}': { patch: { tag: 'CBO', summary: 'Mark a follow-up done or cancelled. Does not close the case. Needs CASES_MANAGE.', auth: 'CBO', params: ['id'] } },
+  '/admin/intelligence': { get: { tag: 'Admin', summary: 'Whether a language model is configured, and recent AI call statuses. Case text is not included.', auth: 'ADMIN' } },
   '/cbo/referrals': { get: { tag: 'CBO', summary: 'Every referral on the CBO\'s requests (status, search).', auth: 'CBO', paged: true } },
   '/cbo/referrals/{id}': { get: { tag: 'CBO', summary: 'One referral with the NGO response and history.', auth: 'CBO', params: ['id'] } },
   '/cbo/referrals/{id}/cancel': { patch: { tag: 'CBO', summary: 'Withdraw a referral the NGO has not answered (reason required). Accepted or declined referrals cannot be changed.', auth: 'CBO', params: ['id'], body: cancelReferralBody } },

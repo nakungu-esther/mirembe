@@ -9,6 +9,7 @@ import { describeFiles } from './file.service.js';
 import { audit } from './audit.service.js';
 import { notifyOrganization } from './notification.service.js';
 import { syncRequestStatus } from './supportRequest.service.js';
+import { recordWorkflowEvent } from './workflow.service.js';
 import type { OrgUser } from '../types/auth.js';
 import type { adminReferralListQuery, referralListQuery } from '../validators/supportRequest.validators.js';
 
@@ -112,6 +113,15 @@ export async function respond(id: string, response: Response, user: OrgUser, ip?
       link: referral.supportRequestId ? links.cboSupportRequest(referral.supportRequestId) : links.cboDirectReferral(id),
     });
     await audit(tx, { actorId: user.id, action: `referral.${response.kind.replace('-', '_')}`, entityType: 'Referral', entityId: id, ipAddress: ip, metadata: { status: updated.status } });
+    const eventType = response.kind === 'accept' ? 'REFERRAL_ACCEPTED' : response.kind === 'decline' ? 'REFERRAL_DECLINED' : 'INFORMATION_REQUESTED';
+    await recordWorkflowEvent(tx, {
+      type: eventType,
+      idempotencyKey: `${eventType}:${id}:${(updated.respondedAt ?? updated.updatedAt).toISOString()}`,
+      organizationId: cboId,
+      actorId: user.id,
+      supportRequestId: referral.supportRequestId,
+      referralId: id,
+    });
     return providerFields(updated);
   });
 }

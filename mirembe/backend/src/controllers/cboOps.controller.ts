@@ -76,6 +76,7 @@ export const createAssessment = async (req: Request, res: Response) => {
 export const updateAssessment = async (req: Request, res: Response) => {
   ok(res, await needs.updateAssessment(id(req), needsAssessmentUpdateBody.parse(req.body), currentOrgUser(req), ipOf(req)));
 };
+export const archiveAssessment = async (req: Request, res: Response) => { ok(res, await needs.archiveAssessment(id(req), currentOrgUser(req), ipOf(req))); };
 export const trends = async (req: Request, res: Response) => { ok(res, await needs.communityTrends(currentOrgUser(req))); };
 
 // ---- Membership ----

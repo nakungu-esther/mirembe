@@ -46,6 +46,12 @@ const schema = z.object({
   // Largest document downloaded during ingestion (bytes, 30 MB).
   STATISTICS_MAX_DOWNLOAD_BYTES: z.coerce.number().int().positive().default(30 * 1024 * 1024),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Optional language-model endpoint (OpenAI-compatible chat completions). Both must be set or the
+  // assistant answers from records only and does not invent a summary.
+  AI_BASE_URL: z.string().optional(),
+  AI_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().default('gpt-4o-mini'),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(20_000),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -67,4 +73,5 @@ export const env = {
   isTest: parsed.data.NODE_ENV === 'test',
   // Off in tests (they run jobs explicitly); on elsewhere unless turned off.
   statisticsSyncEnabled: parsed.data.STATISTICS_SYNC_ENABLED ? parsed.data.STATISTICS_SYNC_ENABLED === 'true' : parsed.data.NODE_ENV !== 'test',
+  aiConfigured: Boolean(parsed.data.AI_BASE_URL && parsed.data.AI_API_KEY),
 };

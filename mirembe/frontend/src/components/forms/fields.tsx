@@ -10,6 +10,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Button } from '@/components/ui/button';
 import { DISTRICTS, DISTRICTS_BY_REGION } from '@/constants/districts';
 import { ApiError } from '@/services/api';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import { translateText } from '@/i18n/translate';
 import { cn } from '@/lib/utils';
 
 interface BaseProps<T extends FieldValues> {
@@ -22,10 +24,11 @@ interface BaseProps<T extends FieldValues> {
 }
 
 function Label({ label, optional }: { label: ReactNode; optional?: boolean }) {
+  useLanguage();
   return (
     <FormLabel>
-      {label}
-      {optional && <span className="ml-1 font-normal text-ink-subtle">(optional)</span>}
+      {typeof label === 'string' ? translateText(label) : label}
+      {optional && <span className="ml-1 font-normal text-ink-subtle">{translateText('(optional)')}</span>}
     </FormLabel>
   );
 }

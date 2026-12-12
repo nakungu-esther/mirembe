@@ -50,7 +50,7 @@ const counsellorSchema = z.object({
   qualifications: z.string().trim().min(3, 'List the counsellor’s qualifications').max(1000),
   specialisations: z.array(z.string()).min(1, 'Choose at least one specialisation'),
   deliveryModes: z.array(z.string()).min(1, 'Choose in person, remote or both'),
-  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE']),
+  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE', 'FULL', 'TEMPORARILY_UNAVAILABLE', 'CLOSED']),
   availabilityNote: z.string().trim().max(200),
   registrationBody: z.string().trim().max(160),
   registrationNumber: z.string().trim().max(80),

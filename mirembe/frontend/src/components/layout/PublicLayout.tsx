@@ -1,25 +1,40 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { ArrowRight, Mail, Menu, Phone, X } from 'lucide-react';
 import { Logo } from '@/components/common/Logo';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLE_HOME } from '@/constants/navigation';
 import { SITE } from '@/constants/site';
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
+import { languageByCode } from '@/i18n/languages';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import { translateText } from '@/i18n/translate';
 import { cn } from '@/lib/utils';
 
 const NAV = [
   { to: '/find-support', label: 'Find support' },
-  { to: '/about', label: 'About' },
-  { to: '/how-it-works', label: 'How it works' },
+  { to: '/report', label: 'Report a need' },
   { to: '/track', label: 'Track a report' },
+  { to: '/find-support?type=CBO', label: 'Join a CBO' },
+  { to: '/register', label: 'Register' },
+  { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
 ];
 
 export function PublicLayout() {
   const [open, setOpen] = useState(false);
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, search } = useLocation();
+  const type = new URLSearchParams(search).get('type');
+  const navActive = (to: string) => {
+    const [path, query] = to.split('?');
+    if (pathname !== path) return false;
+    const wanted = query ? new URLSearchParams(query).get('type') : null;
+    return (wanted ?? null) === (path === '/find-support' ? type : null);
+  };
+  const language = useLanguage();
   const { user } = useAuth();
+  const incomplete = !languageByCode(language).complete;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -53,12 +68,13 @@ export function PublicLayout() {
           <Logo withTagline />
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {NAV.map((l) => (
-              <NavLink key={l.to} to={l.to} className={({ isActive }) => cn('rounded-lg px-3 py-2 text-sm font-medium transition-colors', isActive ? 'text-brand-700' : 'text-ink-muted hover:text-brand-800')}>
-                {l.label}
-              </NavLink>
+              <Link key={l.to} to={l.to} aria-current={navActive(l.to) ? 'page' : undefined} className={cn('rounded-lg px-2.5 py-2 text-sm font-medium transition-colors', navActive(l.to) ? 'bg-brand-50 text-brand-800' : 'text-ink-muted hover:bg-white/70 hover:text-brand-800')}>
+                {translateText(l.label)}
+              </Link>
             ))}
           </nav>
           <div className="hidden items-center gap-2 lg:flex">
+            <LanguageSwitcher />
             {user ? (
               <Button asChild variant="outline" size="sm"><Link to={ROLE_HOME[user.role]}>Go to workspace</Link></Button>
             ) : (
@@ -74,9 +90,13 @@ export function PublicLayout() {
           <nav className="border-t border-mist-300 bg-mist-100 px-5 pt-3 pb-5 lg:hidden" aria-label="Mobile">
             <ul className="space-y-0.5">
               {NAV.map((l) => (
-                <li key={l.to}><Link to={l.to} className="block rounded-lg px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-brand-50">{l.label}</Link></li>
+                <li key={l.to}><Link to={l.to} className="block rounded-lg px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-brand-50">{translateText(l.label)}</Link></li>
               ))}
             </ul>
+            <div className="mt-4 flex flex-col gap-2">
+              <LanguageSwitcher />
+              {incomplete && <p className="text-xs leading-relaxed text-ink-muted">{translateText('This language is not fully translated yet. Missing text is shown in English.')}</p>}
+            </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <Button asChild variant="outline">{user ? <Link to={ROLE_HOME[user.role]}>Workspace</Link> : <Link to="/login">Sign in</Link>}</Button>
               <Button asChild><Link to="/report">Report a need</Link></Button>
@@ -95,7 +115,7 @@ export function PublicLayout() {
               Report a community need, or find a verified NGO, community organisation or rehabilitation centre that can help.
             </p>
           </div>
-          <FooterColumn title="Get help" links={[['/find-support', 'Find support'], ['/report', 'Report a community need'], ['/track', 'Track a report'], ['/categories', 'Support categories']]} />
+          <FooterColumn title="Get help" links={[['/find-support', 'Find support'], ['/report', 'Report a community need'], ['/track', 'Track a report'], ['/report-concern', 'Report a concern'], ['/find-support?type=CBO', 'Join a CBO'], ['/categories', 'Support categories']]} />
           <FooterColumn title="Mirembe" links={[['/about', 'About'], ['/how-it-works', 'How it works'], ['/#faqs', 'FAQs'], ['/contact', 'Contact']]} />
           <div>
             <FooterColumn title="Organisations" links={[['/register', 'Register your organisation'], ['/login', 'Sign in']]} />
@@ -116,11 +136,12 @@ export function PublicLayout() {
 }
 
 function FooterColumn({ title, links }: { title: string; links: [string, string][] }) {
+  useLanguage();
   return (
     <div>
-      <p className="text-sm font-semibold text-white">{title}</p>
+      <p className="text-sm font-semibold text-white">{translateText(title)}</p>
       <ul className="mt-4 space-y-2.5 text-sm text-white/60">
-        {links.map(([to, label]) => <li key={to}><Link to={to} className="transition-colors hover:text-white">{label}</Link></li>)}
+        {links.map(([to, label]) => <li key={to}><Link to={to} className="transition-colors hover:text-white">{translateText(label)}</Link></li>)}
       </ul>
     </div>
   );

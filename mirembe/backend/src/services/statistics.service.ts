@@ -4,7 +4,7 @@
  * endpoints, different response shapes, and nothing here ever adds one to the other.
  */
 import { randomBytes } from 'node:crypto';
-import { Prisma, type SocialStatistic, type StatisticCategory, type StatisticSource } from '@prisma/client';
+import { Prisma, type SocialStatistic, type StatisticCategory, type StatisticClassification, type StatisticSource } from '@prisma/client';
 import { prisma, type Db } from '../lib/prisma.js';
 import { audit } from './audit.service.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
@@ -35,6 +35,22 @@ const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS) as StatisticCategory[];
 /** Data more than this many years old is flagged as outdated wherever it is shown. */
 export const OUTDATED_AFTER_YEARS = 5;
 export const isOutdated = (dataYear: number, now = new Date()) => now.getFullYear() - dataYear > OUTDATED_AFTER_YEARS;
+
+const CLASSIFICATION_LABELS: Record<StatisticClassification, string> = {
+  OFFICIAL_UGANDA_STATISTIC: 'Official Uganda statistic',
+  UGANDA_RESEARCH_FINDING: 'Uganda research finding',
+  HISTORICAL_UGANDA_ESTIMATE: 'Historical Uganda estimate',
+  DISTRICT_ADMINISTRATIVE_STATISTIC: 'District administrative statistic',
+  CBO_REPORTED_ESTIMATE: 'CBO-reported estimate',
+};
+
+/** Labels a figure from the publication and the population it describes. A study sample is never called official. */
+export function classifyStatistic(input: { sourceOrganization: string; geographicLevel: string }): StatisticClassification {
+  const organization = input.sourceOrganization.toLowerCase();
+  if (organization.includes('retrak') || organization.includes('enumeration of children on the streets')) return 'HISTORICAL_UGANDA_ESTIMATE';
+  if (organization.includes('peer-reviewed') || input.geographicLevel === 'STUDY_POPULATION' || input.geographicLevel === 'COMMUNITY') return 'UGANDA_RESEARCH_FINDING';
+  return 'OFFICIAL_UGANDA_STATISTIC';
+}
 
 /**
  * Two statistics describe the same thing when these match. Only one of them may be active
@@ -83,6 +99,8 @@ export function publicView(s: WithSource, now = new Date()) {
     sourceLocation: s.sourceLocation,
     methodology: s.methodology,
     caveats: s.caveats,
+    classification: s.classification,
+    classificationLabel: CLASSIFICATION_LABELS[s.classification],
     isHeadline: s.isHeadline,
     lastVerifiedAt: s.lastVerifiedAt,
     outdated: isOutdated(s.dataYear, now),
@@ -131,6 +149,7 @@ export async function listPublicStatistics(q: PublicStatisticListQuery) {
     ...VERIFIED,
     ...(q.category ? { category: q.category } : {}),
     ...(q.geographicLevel ? { geographicLevel: q.geographicLevel } : {}),
+    ...(q.classification ? { classification: q.classification } : {}),
     ...searchFilter(q.search),
   };
   const [rows, total] = await Promise.all([
@@ -166,6 +185,22 @@ export function buildTrends(stats: PublicStatistic[]) {
     .map((g) => {
       const points = [...g].sort((a, b) => a.dataYear - b.dataYear);
       const first = points[0]!;
+      const latest = points[points.length - 1]!;
+      const years = new Set(points.map((point) => point.dataYear));
+      const missingYears: number[] = [];
+      for (let year = first.dataYear + 1; year < latest.dataYear; year++) if (!years.has(year)) missingYears.push(year);
+      const comparable = missingYears.length === 0 && points.every((point) => point.valueQualifier === 'EXACT');
+      const direction = !comparable ? 'INSUFFICIENT_COMPARABLE_DATA'
+        : latest.value > first.value ? 'INCREASING'
+        : latest.value < first.value ? 'DECREASING'
+        : 'NO_MEANINGFUL_CHANGE';
+      const directionNote = direction === 'INSUFFICIENT_COMPARABLE_DATA'
+        ? (missingYears.length > 0
+          ? `No figure is recorded for ${missingYears.join(', ')}. Those years are left blank, and no change is calculated across the gap.`
+          : 'These points are not all exact published values, so no increase or decrease is calculated.')
+        : direction === 'INCREASING' ? 'The latest comparable figure is higher than the earliest. This is not a growth percentage.'
+        : direction === 'DECREASING' ? 'The latest comparable figure is lower than the earliest. This is not a growth percentage.'
+        : 'The earliest and latest comparable figures are the same.';
       return {
         key: `${first.indicatorCode}:${first.geographicArea}:${first.breakdownValue ?? 'all'}`,
         indicatorCode: first.indicatorCode,
@@ -176,9 +211,11 @@ export function buildTrends(stats: PublicStatistic[]) {
         breakdown: first.breakdownValue,
         populationGroup: first.populationGroup,
         dataPeriods: points.map((p) => p.dataPeriod),
+        direction,
+        missingYears,
         points: points.map((p) => ({ statisticId: p.id, label: p.dataPeriod, value: p.value, valueQualifier: p.valueQualifier })),
         sources: chartSources(points),
-        caveats: [...new Set(points.map((p) => p.caveats).filter((c): c is string => !!c))],
+        caveats: [directionNote, ...new Set(points.map((p) => p.caveats).filter((c): c is string => !!c))],
       };
     });
 }
@@ -293,10 +330,12 @@ export async function platformImpact() {
 
 /** Checks that apply however a statistic was created or edited. */
 function assertConsistent(s: {
-  unit: string; value: number; breakdownDimension: string | null; breakdownValue: string | null;
+  title: string; unit: string; value: number; breakdownDimension: string | null; breakdownValue: string | null;
   dataYear: number; publicationYear: number; geographicLevel: string; caveats: string | null;
 }) {
-  if (s.unit === 'PERCENT' && s.value > 100) throw badRequest('A percentage cannot be more than 100');
+  const grossEnrolment = /gross enrolment/i.test(s.title);
+  if (s.unit === 'PERCENT' && s.value > 100 && !grossEnrolment) throw badRequest('A percentage cannot be more than 100');
+  if (grossEnrolment && s.value > 300) throw badRequest('A gross enrolment rate above 300 needs to be checked against the source');
   if (s.unit === 'COUNT' && !Number.isInteger(s.value)) throw badRequest('A count must be a whole number');
   if (!!s.breakdownDimension !== !!s.breakdownValue) throw badRequest('Give both the breakdown (for example “Sex”) and its value (for example “Female”), or neither');
   if (s.publicationYear < s.dataYear) throw badRequest('The publication year cannot be before the year the data was collected');
@@ -377,7 +416,7 @@ export async function adminListSources() {
 }
 
 export async function createStatistic(input: CreateStatisticInput, user: AuthUser, ip?: string, candidateId?: string) {
-  const { source, supersedesId, ...data } = input;
+  const { source, supersedesId, classification, ...data } = input;
   assertConsistent({ ...data, caveats: data.caveats });
   return prisma.$transaction(async (tx) => {
     await lockStatisticMeasure(tx, data);
@@ -399,7 +438,8 @@ export async function createStatistic(input: CreateStatisticInput, user: AuthUse
     const src = candidate?.publication ?? await upsertSource(tx, source);
     if (candidate && src.publicationYear === null) await tx.statisticSource.update({ where: { id: src.id }, data: { publicationYear: source.publicationYear } });
     const created = await tx.socialStatistic.create({
-      data: { ...data, value: new Prisma.Decimal(data.value), slug: slugFor(data), sourceId: src.id, createdById: user.id, verificationStatus: 'PENDING_REVIEW',
+      data: { ...data, classification: classification ?? classifyStatistic({ sourceOrganization: src.organization, geographicLevel: data.geographicLevel }),
+        value: new Prisma.Decimal(data.value), slug: slugFor(data), sourceId: src.id, createdById: user.id, verificationStatus: 'PENDING_REVIEW',
         ...(candidate && { origin: 'IMPORTED', trustedSourceId: candidate.sourceId, extractionMethod: candidate.extractionMethod,
           sourceRecordRef: candidate.dedupeKey, importJobId: candidate.jobId, rawRecord: { candidateId, rawValue: candidate.rawValue, evidence: candidate.evidence } }) },
     });

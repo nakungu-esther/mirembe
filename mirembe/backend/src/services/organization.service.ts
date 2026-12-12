@@ -13,6 +13,7 @@ import { hashPassword } from './auth.service.js';
 import { notifyAdmins, notifyOrganization } from './notification.service.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
 import { links } from '../utils/links.js';
+import { assertNoDuplicateRegistration, flagProfileChange, noteRepeatedRegistration, raiseAlert } from './trust.service.js';
 import { mustHideExactLocation, publicPoint, registrationExpiry } from '../utils/location.js';
 import type { organizationListQuery, registerOrganizationBody, updateOrganizationBody, verificationDocumentBody, verifyOrganizationBody } from '../validators/organization.validators.js';
 
@@ -21,6 +22,11 @@ import type { organizationListQuery, registerOrganizationBody, updateOrganizatio
  * and edit the profile, but cannot work on cases until an administrator verifies the organisation.
  */
 export async function registerOrganization(input: z.infer<typeof registerOrganizationBody>, ip?: string) {
+  await assertNoDuplicateRegistration({
+    name: input.organization.name, email: input.organization.email, phone: input.organization.phone,
+    registration: input.organization.registration, registrationNumber: input.organization.registrationNumber,
+  });
+  await noteRepeatedRegistration(input.contact.phone ?? input.organization.phone, input.organization.name);
   const { organization: { location, registration, services = [], delivery, ...organization }, contact } = input;
   const [nameTaken, emailTaken] = await Promise.all([
     prisma.organization.findFirst({ where: { name: { equals: organization.name, mode: 'insensitive' } }, select: { id: true } }),
@@ -98,7 +104,7 @@ export async function updateMyOrganization(input: z.infer<typeof updateOrganizat
     location = { latitude: lat, longitude: lng, ...publicPoint(lat, lng, locationVisibility ?? current.locationVisibility, hide) };
   }
   const reportsCapacity = rest.availableCapacity !== undefined || rest.availability !== undefined;
-  return prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
     const previous = reportsCapacity ? await tx.$queryRaw<{ availableCapacity: number; availability: import('@prisma/client').ServiceAvailability }[]>`
       SELECT "availableCapacity", "availability" FROM "Organization" WHERE id = ${user.organizationId} FOR UPDATE
     ` : [];
@@ -110,6 +116,8 @@ export async function updateMyOrganization(input: z.infer<typeof updateOrganizat
       metadata: { previous: capacitySnapshot(previous[0]), current: capacitySnapshot(updated) } });
     return updated;
   });
+  await flagProfileChange(user.organizationId, Object.keys(input));
+  return saved;
 }
 
 function orgWhere(q: z.infer<typeof organizationListQuery>): Prisma.OrganizationWhereInput {
@@ -383,6 +391,11 @@ export async function expireLapsedVerifications(now = new Date()) {
         message: 'The permit or licence your verification relied on has expired. Add the renewed document and resubmit.', link: links.verification(org.type),
       });
       await notifyAdmins(tx, { type: 'ORGANIZATION_EXPIRED', title: 'Organisation verification expired', message: `${org.name}’s permit or licence has expired.`, link: links.adminOrganisation(org.id) });
+      await raiseAlert(tx, {
+        organizationId: org.id, kind: 'EXPIRED_PERMIT', fingerprint: 'expired',
+        summary: `${org.name}’s operating permit or licence has expired. This is not a finding of fraud.`,
+        evidence: { reason: 'permit_or_licence_expired' },
+      });
     });
   }
   return expired;

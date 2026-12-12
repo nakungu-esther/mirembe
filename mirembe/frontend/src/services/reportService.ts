@@ -7,6 +7,10 @@ export interface SubmitReportInput {
   community: string;
   description: string;
   peopleAffected: number;
+  urgency?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  subcounty?: string;
+  consent: true;
+  language?: string;
   reporterName?: string;
   reporterContact?: string;
   /** Honeypot; must stay empty. */
@@ -16,8 +20,8 @@ export interface SubmitReportInput {
 /** Public endpoints: no account needed. */
 export const reportService = {
   submit: async (input: SubmitReportInput) => data(await api.post<ApiData<SubmitReportResponse>>('/reports', input)),
-  track: async (referenceNumber: string) =>
-    data(await api.get<ApiData<TrackedReport>>(`/reports/track/${encodeURIComponent(referenceNumber.trim().toUpperCase())}`)),
+  track: async (referenceNumber: string, code?: string) =>
+    data(await api.get<ApiData<TrackedReport>>(`/reports/track/${encodeURIComponent(referenceNumber.trim().toUpperCase())}`, { params: code ? { code } : undefined })),
   /** Aggregate platform figures computed by the API. */
   publicStats: async () => data(await api.get<ApiData<PublicStats>>('/stats')),
 };

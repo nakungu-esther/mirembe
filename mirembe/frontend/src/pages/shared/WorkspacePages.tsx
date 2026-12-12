@@ -117,7 +117,7 @@ const serviceSchema = z.object({
   eligibility: z.string().trim().max(1000),
   districtsServed: z.array(z.string()),
   targetBeneficiaries: z.array(z.string()),
-  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE']),
+  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE', 'FULL', 'TEMPORARILY_UNAVAILABLE', 'CLOSED']),
   availableCapacity: z.string().trim().refine((v) => v === '' || /^\d+$/.test(v), 'Enter a whole number or leave empty'),
   referralRequirements: z.string().trim().max(600),
   applicationInstructions: z.string().trim().max(600),
@@ -221,7 +221,7 @@ export function ServiceDialog({ service, onClose }: { service: Service | null; o
 // ---------------------------------------------------------------- Capacity
 const capacitySchema = z.object({
   availableCapacity: z.string().trim().regex(/^\d+$/, 'Enter a whole number'),
-  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE']),
+  availability: z.enum(['AVAILABLE', 'LIMITED', 'WAITLIST', 'UNAVAILABLE', 'FULL', 'TEMPORARILY_UNAVAILABLE', 'CLOSED']),
   operatingHours: z.string().trim().max(200),
   districtsServed: z.array(z.string()),
   acceptsPublicEnquiries: z.boolean(),

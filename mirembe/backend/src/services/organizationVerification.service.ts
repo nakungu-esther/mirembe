@@ -5,7 +5,8 @@ import { badRequest, forbidden, invalidState, notFound } from '../utils/errors.j
 import { links } from '../utils/links.js';
 import { audit } from './audit.service.js';
 import { notifyAdmins, notifyOrganization } from './notification.service.js';
-import { readUrsb, registrationKey, sameName, ursbManualProvider, URSB_SEARCH_URL } from './ursbVerification.provider.js';
+import { readUrsb, registrationKey, sameName, ursbManualProvider, NGO_BUREAU_REGISTER_URL, URSB_SEARCH_URL } from './ursbVerification.provider.js';
+import { raiseAlert } from './trust.service.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
 import type { authorityDecisionBody } from '../validators/verification.validators.js';
 import type { registrationDetails } from '../validators/organization.validators.js';
@@ -61,9 +62,12 @@ export async function requireEvidenceForApproval(db: Db, organizationId: string)
   const now = new Date();
   const checks = CHECKS[org.type].map((kind) => org.verificationChecks.find((check) => check.kind === kind));
   for (const check of checks) {
-    if (!check || check.status !== 'VERIFIED' || (check.kind === 'URSB_REGISTRATION' && !check.applicantConfirmedAt) ||
-      (check.kind !== 'URSB_REGISTRATION' && check.result !== 'NOT_APPLICABLE' &&
-        (!check.evidenceDocument?.fileId || check.evidenceDocument.withdrawnAt)) ||
+    const fileOk = !!check?.evidenceDocument?.fileId && !check.evidenceDocument.withdrawnAt;
+    const ursbWaived = check?.kind === 'URSB_REGISTRATION' && check.result === 'NOT_APPLICABLE';
+    if (!check || check.status !== 'VERIFIED' ||
+      (check.kind === 'URSB_REGISTRATION' && !check.applicantConfirmedAt && !ursbWaived) ||
+      (ursbWaived && !fileOk) ||
+      (check.kind !== 'URSB_REGISTRATION' && check.result !== 'NOT_APPLICABLE' && !fileOk) ||
       (check.expiresAt && check.expiresAt < now)) {
       throw invalidState('Complete each required check with current evidence before approving this organisation.');
     }
@@ -86,8 +90,9 @@ export async function getVerificationWorkflow(organizationId: string, admin = fa
   const checks = CHECKS[org.type].map((kind) => {
     const check = org.verificationChecks.find((item) => item.kind === kind);
     const documents = org.verificationDocuments.some((doc) => doc.checkKind === kind && doc.file);
+    const foreignWithoutUrsb = kind === 'URSB_REGISTRATION' && str(registrationValues(org.registrationDetails), 'origin') === 'FOREIGN' && !submitted(org, kind).number;
     const status: VerificationCheckStatus = check?.expiresAt && check.expiresAt < new Date() ? 'EXPIRED' :
-      check?.status ?? (kind === 'URSB_REGISTRATION' ? (submitted(org, kind).number ? 'PENDING_EXTERNAL_VERIFICATION' : 'NOT_STARTED') :
+      check?.status ?? (kind === 'URSB_REGISTRATION' ? (foreignWithoutUrsb ? 'PENDING_AUTHORITY_CONFIRMATION' : submitted(org, kind).number ? 'PENDING_EXTERNAL_VERIFICATION' : 'NOT_STARTED') :
         documents ? 'PENDING_AUTHORITY_CONFIRMATION' : 'PENDING_DOCUMENTS');
     return { kind, status, provider: PROVIDERS[kind], submitted: submitted(org, kind), result: check?.result,
       observed: kind === 'URSB_REGISTRATION' || admin ? check?.observed : undefined,
@@ -105,7 +110,8 @@ export async function getVerificationWorkflow(organizationId: string, admin = fa
       checks.every((item) => item.status === 'VERIFIED') ? 'PENDING_AUTHORITY_CONFIRMATION' : 'NOT_STARTED';
   return { status, checks, registration: org.registrationDetails, subcounty: org.subcounty, documents: org.verificationDocuments,
     legacyApproval: org.verificationStatus === 'VERIFIED' && org.verificationChecks.length === 0,
-    portalUrl: org.type === 'NGO' ? URSB_SEARCH_URL : undefined };
+    portalUrl: org.type === 'NGO' ? URSB_SEARCH_URL : undefined,
+    ngoBureauUrl: org.type === 'NGO' ? NGO_BUREAU_REGISTER_URL : undefined };
 }
 
 export async function recordLookup(db: Db, organizationId: string, actorId: string, number: string, name: string) {
@@ -198,11 +204,17 @@ export async function recordAuthorityCheck(id: string, input: z.infer<typeof aut
     if (input.decision !== 'DOCUMENTS_REQUESTED' && (!input.authority || !input.reference)) {
       throw badRequest('Record the issuing authority and its verification reference.');
     }
-    if (input.decision === 'NOT_APPLICABLE' && input.kind !== 'CBO_PERMIT') throw badRequest('Only a district authority can confirm that a CBO permit is not applicable.');
+    const foreignNgo = org.type === 'NGO' && str(registrationValues(org.registrationDetails), 'origin') === 'FOREIGN';
+    if (input.decision === 'NOT_APPLICABLE' && input.kind !== 'CBO_PERMIT' && !(input.kind === 'URSB_REGISTRATION' && foreignNgo)) {
+      throw badRequest('Only a district authority can confirm that a CBO permit is not applicable, or a reviewer can record that URSB does not apply to a foreign organisation.');
+    }
     const document = input.documentId ? await tx.verificationDocument.findFirst({
       where: { id: input.documentId, organizationId: id, checkKind: input.kind, withdrawnAt: null, fileId: { not: null }, file: { deletedAt: null } },
     }) : null;
     if (input.documentId && !document) throw notFound('Verification document');
+    if (input.decision === 'NOT_APPLICABLE' && input.kind === 'URSB_REGISTRATION' && !document) {
+      throw badRequest('Attach the foreign incorporation certificate that was reviewed.');
+    }
     let result: import('@prisma/client').VerificationResult = input.decision;
     let status: VerificationCheckStatus = result === 'REGISTRY_UNAVAILABLE' ? (ursb ? 'PENDING_EXTERNAL_VERIFICATION' : 'PENDING_AUTHORITY_CONFIRMATION') :
       result === 'DOCUMENTS_REQUESTED' ? 'PENDING_DOCUMENTS' : result === 'RECORD_NOT_FOUND' ? 'REQUIRES_REVIEW' : 'VERIFIED';
@@ -210,9 +222,9 @@ export async function recordAuthorityCheck(id: string, input: z.infer<typeof aut
     if (result === 'RECORD_FOUND') {
       if (input.kind === 'NGO_CERTIFICATE' || input.kind === 'NGO_PERMIT') {
         const legal = await tx.organizationVerificationCheck.findFirst({
-          where: { organizationId: id, kind: 'URSB_REGISTRATION', status: 'VERIFIED', applicantConfirmedAt: { not: null } },
+          where: { organizationId: id, kind: 'URSB_REGISTRATION', status: 'VERIFIED', OR: [{ applicantConfirmedAt: { not: null } }, { result: 'NOT_APPLICABLE' }] },
         });
-        if (!legal) throw invalidState('The organisation must confirm its matching URSB record before the NGO Bureau check can pass.');
+        if (!legal) throw invalidState('Confirm legal incorporation, or record that a Ugandan URSB number does not apply, before the NGO Bureau check can pass.');
       }
       if (!input.registeredName || !input.documentNumber || !expected.number || (!ursb && !document)) {
         throw badRequest('Enter the observed legal name and number, and select a securely uploaded document for this check.');
@@ -251,6 +263,13 @@ export async function recordAuthorityCheck(id: string, input: z.infer<typeof aut
     await audit(tx, { actorId: actor.id, action: 'organization.verification_authority_checked', entityType: 'Organization', entityId: id, ipAddress: ip,
       metadata: { kind: input.kind, provider: values.provider, result, from: previous?.status ?? null, to: status, reason: input.reason,
         evidenceDocumentId: values.evidenceDocumentId, authorityReference: values.authorityReference, observed } });
+    if (result === 'DETAILS_MISMATCH') {
+      await raiseAlert(tx, {
+        organizationId: id, kind: 'NAME_MISMATCH', fingerprint: `mismatch:${input.kind}`,
+        summary: `${org.name} does not match the record a reviewer observed for ${input.kind}.`,
+        evidence: { kind: input.kind, submittedName: expected.name, observedName: input.registeredName ?? null },
+      });
+    }
     await notifyOrganization(tx, id, { type: 'ORGANIZATION_VERIFICATION_UPDATED', title: 'Verification check updated',
       message: result === 'DOCUMENTS_REQUESTED' ? input.reason : 'Open Verification to see the latest result and any next steps.', link: links.verification(org.type) });
     return row;

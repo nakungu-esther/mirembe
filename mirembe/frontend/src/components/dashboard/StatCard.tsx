@@ -41,7 +41,7 @@ export function StatCard({ label, value, icon: Icon, tone = 'brand', shade, hint
   const effective: StatTone = (tone === 'danger' || tone === 'attention') && zero ? 'neutral' : tone;
   const body = (
     <>
-      <span className={cn('hidden size-9 shrink-0 place-items-center rounded-lg min-[420px]:grid', shade ? 'bg-white/15 text-white' : ICON[effective])}>
+      <span className={cn('hidden size-10 shrink-0 place-items-center rounded-xl min-[420px]:grid', shade ? 'bg-white/15 text-white ring-1 ring-white/20' : ICON[effective])}>
         <Icon className="size-[18px]" strokeWidth={2} />
       </span>
       <span className="min-w-0 flex-1">
@@ -57,9 +57,9 @@ export function StatCard({ label, value, icon: Icon, tone = 'brand', shade, hint
     </>
   );
   const classes = cn(
-    'group flex items-start gap-3 rounded-xl border bg-white p-3 shadow-card motion-safe:transition-colors sm:p-4',
-    shade ? cn('border-transparent', DASHBOARD_CARD_SHADES[shade]) : effective === 'danger' ? 'border-red-200' : 'border-mist-300',
-    to && 'hover:border-brand-300 hover:shadow-raised focus-visible:border-brand-400',
+    'group relative flex items-start gap-3 overflow-hidden rounded-2xl border p-3.5 shadow-card motion-safe:transition-[border-color,box-shadow,transform] motion-safe:duration-200 sm:p-4',
+    shade ? cn('border-transparent text-white shadow-raised', DASHBOARD_CARD_SHADES[shade], 'before:pointer-events-none before:absolute before:inset-0 before:bg-[linear-gradient(160deg,rgb(255_255_255/0.18),transparent_46%)]') : effective === 'danger' ? 'border-red-200 bg-white' : 'border-mist-300/90 bg-white',
+    to && 'hover:-translate-y-0.5 hover:shadow-raised focus-visible:border-brand-400',
     className,
   );
   return to ? <Link to={to} className={classes}>{body}</Link> : <div className={classes}>{body}</div>;

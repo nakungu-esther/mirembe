@@ -20,7 +20,8 @@ import { TableToolbar } from '@/components/tables/TableToolbar';
 import { districtOptions } from '@/components/forms/fields';
 import { Note, RefLink } from '@/components/requests/RequestParts';
 import { CATEGORIES, categoryLabel } from '@/constants/categories';
-import { REPORT_STATUS, REQUEST_STATUS, VERIFICATION_STATUS } from '@/constants/status';
+import { languageByCode } from '@/i18n/languages';
+import { REPORT_STATUS, REQUEST_STATUS, URGENCY, VERIFICATION_STATUS } from '@/constants/status';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { useListState } from '@/hooks/useListState';
 import { adminService } from '@/services/adminService';
@@ -132,9 +133,10 @@ export function AdminReportDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="tabular text-sm font-semibold text-ink-subtle">{r.referenceNumber}</span>
             <StatusBadge meta={REPORT_STATUS[r.status]} />
+            {r.urgency && <StatusBadge meta={URGENCY[r.urgency]} />}
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" /> {r.district} district · {pluralize(r.peopleAffected, 'person', 'people')} affected · received {formatDateTime(r.createdAt)}</p>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" /> {[r.subcounty, `${r.district} district`].filter(Boolean).join(', ')} · {pluralize(r.peopleAffected, 'person', 'people')} affected · received {formatDateTime(r.createdAt)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {canReject && <Button variant="destructive-outline" onClick={() => setRejecting(true)}><Ban /> Reject</Button>}
@@ -149,6 +151,8 @@ export function AdminReportDetailPage() {
             <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{r.description}</p>
             <DetailList className="mt-6 border-t border-mist-200 pt-5" columns={3} items={[
               { label: 'People affected', value: formatNumber(r.peopleAffected) },
+              { label: 'Consent to share', value: r.consentToShare ? 'Given' : 'Not recorded' },
+              { label: 'Submitted language', value: languageByCode(r.submittedLanguage).endonym },
               { label: 'Reporter', value: r.reporterName ? <span className="inline-flex items-center gap-1.5"><User className="size-3.5 text-ink-subtle" />{r.reporterName}</span> : 'Anonymous' },
               { label: 'Contact', value: r.reporterContact ? <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-ink-subtle" />{r.reporterContact}</span> : null },
             ]} />

@@ -1,4 +1,6 @@
 import { NavLink } from 'react-router-dom';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import { translateText } from '@/i18n/translate';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/common/Logo';
 import { NAVIGATION, PENDING_NAVIGATION, ROLE_HOME, ROLE_SHORT } from '@/constants/navigation';
@@ -9,6 +11,7 @@ import type { CurrentUser, OrgRole } from '@/types/api';
 export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: () => void }) {
   const org = user.organization;
   const pending = user.role !== 'ADMIN' && !!org && org.verificationStatus !== 'VERIFIED';
+  useLanguage();
   const sections = pending ? PENDING_NAVIGATION[user.role as OrgRole] : NAVIGATION[user.role];
   return (
     <div className="flex h-full flex-col bg-brand-800 text-white">
@@ -26,7 +29,7 @@ export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: 
       <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 pt-1 pb-5" aria-label="Workspace">
         {sections.map((section, i) => (
           <div key={section.title ?? i}>
-            {section.title && <p className="mb-1 px-2.5 text-[10.5px] font-semibold tracking-[0.1em] text-white/65 uppercase">{section.title}</p>}
+            {section.title && <p className="mb-1 px-2.5 text-[10.5px] font-semibold tracking-[0.1em] text-white/65 uppercase">{translateText(section.title)}</p>}
             <ul className="space-y-px">
               {section.items.map(({ to, label, icon: Icon, end }) => (
                 <li key={to}>
@@ -35,13 +38,13 @@ export function Sidebar({ user, onNavigate }: { user: CurrentUser; onNavigate?: 
                     end={end}
                     onClick={onNavigate}
                     className={({ isActive }) =>
-                      cn('relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors', isActive ? 'bg-white text-brand-800 shadow-sm' : 'text-white/85 hover:bg-white/10 hover:text-white')
+                      cn('relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors', isActive ? 'bg-white text-brand-800 shadow-sm' : 'text-white/85 hover:bg-white/10 hover:text-white')
                     }
                   >
                     {({ isActive }) => (
                       <>
                         <Icon className="size-4 shrink-0" strokeWidth={isActive ? 2.25 : 1.9} />
-                        <span className="truncate">{label}</span>
+                        <span className="truncate">{translateText(label)}</span>
                       </>
                     )}
                   </NavLink>

@@ -1,5 +1,5 @@
 import express, { Router } from 'express';
-import { authenticate, requireRole, requireVerifiedOrg } from '../middleware/auth.js';
+import { authenticate, optionalAuthenticate, requireRole, requireVerifiedOrg } from '../middleware/auth.js';
 import { authLimiter, enquiryLimiter, publicSearchLimiter, registrationLimiter, reportSubmissionLimiter, trackingLimiter } from '../middleware/rateLimit.js';
 import * as pub from '../controllers/public.controller.js';
 import * as auth from '../controllers/auth.controller.js';
@@ -14,6 +14,8 @@ import * as ingestion from '../controllers/statisticsIngestion.controller.js';
 import * as statistics from '../controllers/statistics.controller.js';
 import * as ops from '../controllers/cboOps.controller.js';
 import { requireCboPermission, requirePermission } from '../services/permissions.js';
+import * as intelligence from '../controllers/intelligence.controller.js';
+import * as trust from '../controllers/trust.controller.js';
 import { env } from '../config/env.js';
 
 // ---------- Public (no account) ----------
@@ -25,6 +27,7 @@ publicRoutes.post('/reports', reportSubmissionLimiter, pub.submitReport);
 publicRoutes.get('/reports/track/:referenceNumber', trackingLimiter, pub.trackReport);
 publicRoutes.post('/organizations/register', registrationLimiter, pub.registerOrganization);
 publicRoutes.post('/organizations/ursb-lookup', registrationLimiter, verification.previewUrsb);
+publicRoutes.post('/fraud-complaints', optionalAuthenticate, reportSubmissionLimiter, trust.submitComplaint);
 publicRoutes.get('/stats', trackingLimiter, pub.stats);
 // Public support directory: verified organisations only. /map is registered before /:id.
 publicRoutes.get('/directory/organizations', trackingLimiter, pub.directoryList);
@@ -77,6 +80,14 @@ adminRoutes.get('/organizations/:id', admin.getOrganization);
 adminRoutes.patch('/organizations/:id/verify', admin.verifyOrganization);
 adminRoutes.post('/organizations/:id/verification/checks', verification.authority);
 adminRoutes.get('/organizations/:id/verification/history', verification.history);
+adminRoutes.get('/organizations/:id/trust', trust.records);
+adminRoutes.post('/organizations/:id/operational-checks', trust.recordOperational);
+adminRoutes.post('/organizations/:id/representatives', trust.recordRepresentative);
+adminRoutes.get('/fraud/alerts', trust.listAlerts);
+adminRoutes.patch('/fraud/alerts/:id', trust.decideAlert);
+adminRoutes.get('/fraud/complaints', trust.listComplaints);
+adminRoutes.get('/fraud/complaints/:id', trust.getComplaint);
+adminRoutes.patch('/fraud/complaints/:id', trust.decideComplaint);
 adminRoutes.get('/support-requests', admin.listSupportRequests);
 adminRoutes.get('/support-requests/:id', admin.getSupportRequest);
 adminRoutes.get('/support-requests/:id/alternative-ngos', admin.alternativeNgos);
@@ -109,6 +120,7 @@ adminRoutes.get('/statistics/:id', statistics.adminGet);
 adminRoutes.patch('/statistics/:id', statistics.update);
 adminRoutes.patch('/statistics/:id/review', statistics.review);
 adminRoutes.post('/statistics/:id/archive', statistics.archive);
+adminRoutes.get('/intelligence', intelligence.adminStatus);
 
 // ---------- CBO ----------
 // Every CBO user may read the organisation's cases; changes need the permission named on the route.
@@ -128,6 +140,18 @@ cboRoutes.post('/support-requests/:id/referrals', cases, cbo.dispatchReferrals);
 cboRoutes.get('/support-requests/:id/referrals', cbo.listReferrals);
 cboRoutes.post('/support-requests/:id/outcomes', cases, ops.recordOutcome);
 cboRoutes.post('/support-requests/:id/escalation-notes', cases, ops.addEscalationNote);
+cboRoutes.get('/support-requests/:id/assistant', intelligence.assistant);
+cboRoutes.get('/support-requests/:id/memory', intelligence.memory);
+cboRoutes.post('/support-requests/:id/summary', cases, intelligence.summarise);
+cboRoutes.get('/support-requests/:id/recommendations', intelligence.recommendationHistory);
+cboRoutes.post('/support-requests/:id/recommendations', cases, intelligence.recommend);
+cboRoutes.get('/support-requests/:id/impact', intelligence.requestImpact);
+cboRoutes.patch('/recommendations/:id', cases, intelligence.reviewRecommendation);
+cboRoutes.patch('/case-summaries/:id', cases, intelligence.correctSummary);
+cboRoutes.get('/service-gaps', intelligence.gaps);
+cboRoutes.get('/demand-forecast', intelligence.forecast);
+cboRoutes.get('/automation-tasks', intelligence.tasks);
+cboRoutes.patch('/automation-tasks/:id', cases, intelligence.updateTask);
 // Referral tracking: the CBO follows NGO decisions and may withdraw an unanswered referral; it never changes a decision.
 cboRoutes.get('/direct-referrals/providers', cases, directReferrals.providers);
 cboRoutes.get('/direct-referrals', directReferrals.list);
@@ -159,6 +183,7 @@ cboRoutes.get('/needs-assessments', ops.listAssessments);
 cboRoutes.post('/needs-assessments', requirePermission('NEEDS_MANAGE'), ops.createAssessment);
 cboRoutes.get('/needs-assessments/:id', ops.getAssessment);
 cboRoutes.patch('/needs-assessments/:id', requirePermission('NEEDS_MANAGE'), ops.updateAssessment);
+cboRoutes.post('/needs-assessments/:id/archive', requirePermission('NEEDS_MANAGE'), ops.archiveAssessment);
 cboRoutes.get('/community-trends', ops.trends);
 // Membership: personal data, so even reading needs MEMBERSHIP_VIEW.
 cboRoutes.get('/membership', requirePermission('MEMBERSHIP_VIEW'), ops.listMembership);
@@ -221,6 +246,7 @@ const orgRoutes = Router();
 orgRoutes.use(authenticate);
 orgRoutes.get('/me', requireRole(...ORG_ROLES), org.getMine);
 orgRoutes.patch('/me', requireRole(...ORG_ROLES), requireCboPermission('PROFILE_MANAGE'), org.updateMine);
+orgRoutes.post('/me/translations', requireRole(...ORG_ROLES), requireVerifiedOrg, requireCboPermission('PROFILE_MANAGE'), org.saveTranslation);
 // Verification: available while the organisation is pending, under review or rejected.
 orgRoutes.get('/me/capacity-history', requireRole(...ORG_ROLES), requireVerifiedOrg, org.ownCapacityHistory);
 orgRoutes.get('/me/verification', requireRole(...ORG_ROLES), org.getVerification);

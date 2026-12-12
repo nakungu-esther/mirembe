@@ -74,7 +74,7 @@ export function CboReferralWizardPage() {
 function Stepper({ current }: { current: number }) {
   const steps = ['Support request', 'Choose NGOs', 'Review and send'];
   return (
-    <ol className="mb-6 flex items-center gap-2 overflow-x-auto rounded-xl border border-mist-300 bg-white p-2 shadow-card">
+    <ol className="mb-6 flex items-center gap-2 overflow-x-auto surface p-2">
       {steps.map((s, i) => {
         const n = i + 1;
         const done = current > n;
@@ -162,7 +162,7 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
   return (
     <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_20rem]">
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 rounded-xl border border-mist-300 bg-white p-4 shadow-card md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3 surface p-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-muted">Matching on</span>
             <select value={category} onChange={(e) => setCategory(e.target.value as SupportCategory | '')} className="h-9 rounded-lg border border-input bg-white px-2.5 text-sm" aria-label="Category">
@@ -514,7 +514,7 @@ export function CboNgoDirectoryPage() {
           <>
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {q.data.data.map((n) => (
-                <li key={n.id} className="flex flex-col rounded-xl border border-mist-300 bg-white p-5 shadow-card">
+                <li key={n.id} className="flex flex-col surface p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0"><Link to={`/cbo/ngo-directory/${n.id}`} className="font-semibold text-ink hover:text-brand-700">{n.name}</Link><p className="text-[11px] font-semibold tracking-wide text-ink-subtle uppercase">{n.type === 'REHABILITATION_CENTRE' ? 'Rehabilitation centre' : 'NGO'}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3" />{n.district}{n.districtsServed.length > 0 && ` · serves ${n.districtsServed.length} districts`}</p></div>
                     <span className={cn('tabular shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', n.availableCapacity > 0 ? 'bg-brand-50 text-brand-700 ring-brand-100' : 'bg-mist-100 text-ink-subtle ring-mist-300')}>{n.availableCapacity > 0 ? `${formatNumber(n.availableCapacity)} capacity` : 'Full'}</span>
@@ -528,7 +528,7 @@ export function CboNgoDirectoryPage() {
                 </li>
               ))}
             </ul>
-            {q.data.meta.totalPages > 1 && <div className="mt-4 overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
+            {q.data.meta.totalPages > 1 && <div className="mt-4 overflow-hidden surface"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
           </>
         )}
       <p className="mt-6 text-xs text-ink-subtle">Capacity is set by each organisation and shows how many more cases it can take on. Rehabilitation centres’ exact locations are never shown.</p>

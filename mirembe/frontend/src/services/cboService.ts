@@ -44,7 +44,7 @@ export interface OutcomeInput {
 
 export interface NeedsAssessmentInput {
   title: string; district: string; subcounty: string; parish?: string; village?: string; assessmentDate: string; category: SupportCategory;
-  description: string; estimatedAffected?: number; ageGroup?: string; evidenceSource: string; priority: Urgency; existingInterventions?: string;
+  description: string; estimatedAffected?: number; ageGroup?: string; genderBreakdown?: string; evidenceSource: string; priority: Urgency; existingInterventions?: string;
   unmetNeeds: string; recommendedSupport: string; documentIds?: string[];
 }
 
@@ -124,6 +124,7 @@ export const needsService = {
   get: async (id: string) => data(await api.get<ApiData<NeedsAssessment>>(`/cbo/needs-assessments/${id}`)),
   create: async (input: NeedsAssessmentInput) => data(await api.post<ApiData<NeedsAssessment>>('/cbo/needs-assessments', input)),
   update: async (id: string, input: Partial<NeedsAssessmentInput>) => data(await api.patch<ApiData<NeedsAssessment>>(`/cbo/needs-assessments/${id}`, input)),
+  archive: async (id: string) => data(await api.post<ApiData<NeedsAssessment>>(`/cbo/needs-assessments/${id}/archive`)),
   trends: async () => data(await api.get<ApiData<CommunityTrends>>('/cbo/community-trends')),
 };
 

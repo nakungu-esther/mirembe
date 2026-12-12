@@ -1,7 +1,20 @@
 import * as React from "react"
+import { Children, Fragment, isValidElement } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
+import { useLanguage } from "@/i18n/LanguageProvider"
+import { translateText } from "@/i18n/translate"
 import { cn } from "@/lib/utils"
+
+function translateChildren(children: React.ReactNode): React.ReactNode {
+  return Children.map(children, (child) => {
+    if (typeof child === 'string') return translateText(child);
+    if (isValidElement<{ children?: React.ReactNode }>(child) && child.type === Fragment) {
+      return <Fragment>{translateChildren(child.props.children)}</Fragment>;
+    }
+    return child;
+  });
+}
 
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -44,8 +57,10 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  children,
   ...props
 }: React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
+  useLanguage();
   const Comp = asChild ? Slot.Root : "button"
   return (
     <Comp
@@ -54,7 +69,9 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {asChild ? children : translateChildren(children)}
+    </Comp>
   )
 }
 

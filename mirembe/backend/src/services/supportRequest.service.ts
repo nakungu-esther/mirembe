@@ -18,6 +18,7 @@ import type {
 } from '../validators/supportRequest.validators.js';
 import { isReadyForRequest } from './report.service.js';
 import { assertOwnFiles, describeFiles } from './file.service.js';
+import { recordWorkflowEvent } from './workflow.service.js';
 
 const CLOSED_STATUSES: SupportRequestStatus[] = ['RESOLVED', 'CLOSED'];
 
@@ -64,6 +65,15 @@ export async function syncRequestStatus(db: Db, requestId: string, now = new Dat
     await notifyOrganization(db, request.cboId, { ...n, link: links.cboSupportRequest(requestId) });
     await notifyAdmins(db, { ...n, link: links.adminSupportRequest(requestId) });
     await audit(db, { actorId: null, action: 'support_request.flagged_unresolved', entityType: 'SupportRequest', entityId: requestId, metadata: { reason: next.unresolvedReason } });
+    if (next.unresolvedReason === 'NO_RESPONSE') {
+      await recordWorkflowEvent(db, {
+        type: 'REFERRAL_UNANSWERED',
+        idempotencyKey: `referral-unanswered:${requestId}`,
+        organizationId: request.cboId,
+        supportRequestId: requestId,
+        task: { kind: 'UNANSWERED_REVIEW', idempotencyKey: `unanswered-review:${requestId}` },
+      });
+    }
   }
   return next.status;
 }
@@ -121,6 +131,10 @@ export async function createSupportRequest(input: z.infer<typeof createSupportRe
     });
     await tx.publicReport.update({ where: { id: report.id }, data: { status: 'CONVERTED_TO_SUPPORT_REQUEST' } });
     await audit(tx, { actorId: user.id, action: 'support_request.created', entityType: 'SupportRequest', entityId: created.id, ipAddress: ip, metadata: { referenceNumber, reportId: report.id } });
+    await recordWorkflowEvent(tx, {
+      type: 'SUPPORT_REQUEST_CREATED', idempotencyKey: `support-request-created:${created.id}`, organizationId: user.organizationId,
+      actorId: user.id, supportRequestId: created.id, reportId: report.id,
+    });
 
     if (input.ngoIds?.length) {
       const { ngos } = await createReferrals(tx, created.id, input.ngoIds, user.id);
@@ -236,13 +250,21 @@ async function createReferrals(tx: Prisma.TransactionClient, requestId: string, 
   await tx.referral.createMany({ data: uniqueIds.map((ngoId) => ({ supportRequestId: requestId, ngoId, dispatchedById })) });
 
   const now = new Date();
+  const deadline = new Date(now.getTime() + request.responseWindowHours * 3600_000);
   // Each dispatch restarts the response clock for the request as a whole.
   await tx.supportRequest.update({
     where: { id: requestId },
-    data: { dispatchedAt: request.dispatchedAt ?? now, responseDeadline: new Date(now.getTime() + request.responseWindowHours * 3600_000) },
+    data: { dispatchedAt: request.dispatchedAt ?? now, responseDeadline: deadline },
   });
 
   const created = await tx.referral.findMany({ where: { supportRequestId: requestId, ngoId: { in: uniqueIds } }, select: { id: true, ngoId: true } });
+  for (const row of created) {
+    await recordWorkflowEvent(tx, {
+      type: 'REFERRAL_DISPATCHED', idempotencyKey: `referral-dispatched:${row.id}`, organizationId: request.cboId,
+      actorId: dispatchedById, supportRequestId: requestId, referralId: row.id,
+      task: { kind: 'FOLLOW_UP', dueAt: deadline, idempotencyKey: `referral-follow-up:${row.id}` },
+    });
+  }
   for (const ngo of ngos) {
     await notifyOrganization(tx, ngo.id, {
       type: 'REFERRAL_RECEIVED',
@@ -355,6 +377,9 @@ export async function escalate(requestId: string, input: z.infer<typeof escalate
       link: links.cboSupportRequest(requestId),
     });
     await audit(tx, { actorId: actor.id, action: 'support_request.escalated', entityType: 'SupportRequest', entityId: requestId, ipAddress: ip, metadata: { notes: input.notes, ngoIds: input.ngoIds ?? [] } });
+    await recordWorkflowEvent(tx, {
+      type: 'CASE_ESCALATED', idempotencyKey: `case-escalated:${requestId}`, organizationId: request.cboId, actorId: actor.id, supportRequestId: requestId,
+    });
     return tx.supportRequest.findUniqueOrThrow({ where: { id: requestId }, include: requestDetailInclude });
   });
 }

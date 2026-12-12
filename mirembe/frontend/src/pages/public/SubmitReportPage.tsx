@@ -7,8 +7,11 @@ import { ArrowRight, Check, CheckCircle2, Copy, Loader2, Lock, Search } from 'lu
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { DistrictField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
+import { DistrictField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
+import { Checkbox } from '@/components/ui/checkbox';
+import { URGENCY } from '@/constants/status';
 import { CATEGORIES } from '@/constants/categories';
+import i18n from '@/i18n';
 import { reportService } from '@/services/reportService';
 import { errorMessage } from '@/services/api';
 import { useActionMutation } from '@/hooks/useActionMutation';
@@ -19,11 +22,14 @@ import { formatDateTime } from '@/utils/format';
 const schema = z.object({
   category: z.string().min(1, 'Choose the kind of help needed'),
   district: z.string().min(2, 'Choose a district'),
+  subcounty: z.string().trim().max(80),
   community: z.string().trim().min(2, 'Community or location is required').max(120),
   peopleAffected: z.string().trim().regex(/^\d+$/, 'Enter a number').refine((v) => Number(v) >= 1 && Number(v) <= 100000, 'Between 1 and 100,000'),
+  urgency: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
   description: z.string().trim().min(20, 'Please describe the situation in at least 20 characters').max(2000),
   reporterName: z.string().trim().max(120),
   reporterContact: z.string().trim().max(120),
+  consent: z.boolean().refine((value) => value, 'Consent is required before this report can be shared with organisations that may help'),
   website: z.string(),
 });
 type Values = z.infer<typeof schema>;
@@ -38,7 +44,7 @@ export function SubmitReportPage() {
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { category: isCategory(initial) ? initial : '', district: '', community: '', peopleAffected: '1', description: '', reporterName: '', reporterContact: '', website: '' },
+    defaultValues: { category: isCategory(initial) ? initial : '', district: '', subcounty: '', community: '', peopleAffected: '1', urgency: 'MEDIUM', description: '', reporterName: '', reporterContact: '', consent: false, website: '' },
   });
 
   const submit = useActionMutation({
@@ -46,11 +52,15 @@ export function SubmitReportPage() {
       reportService.submit({
         category: v.category as SupportCategory,
         district: v.district,
+        subcounty: v.subcounty || undefined,
         community: v.community,
         peopleAffected: Number(v.peopleAffected),
+        urgency: v.urgency,
         description: v.description,
         reporterName: v.reporterName || undefined,
         reporterContact: v.reporterContact || undefined,
+        consent: true,
+        language: (i18n.language ?? 'en').split('-')[0],
         website: v.website || undefined,
       }),
     onSuccess: (res) => {
@@ -74,7 +84,7 @@ export function SubmitReportPage() {
           <p className="mt-3 max-w-xl text-ink-muted">An administrator reviews every report and passes it to a community organisation nearby. You do not need an account.</p>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit((v) => { setFormError(null); submit.mutate(v); })} noValidate className="mt-10 space-y-10">
+            <form onSubmit={form.handleSubmit((v) => { setFormError(null); submit.mutate(v); })} noValidate className="mt-8 space-y-4">
               <Section n={1} title="What kind of help is needed?">
                 <FormField control={form.control} name="category" render={({ field }) => (
                   <FormItem>
@@ -84,7 +94,7 @@ export function SubmitReportPage() {
                         const on = field.value === c.value;
                         return (
                           <button key={c.value} type="button" role="radio" aria-checked={on} onClick={() => field.onChange(c.value)}
-                            className={cn('flex items-center gap-3 rounded-xl border bg-white p-3 text-left text-sm font-medium transition-all',
+                            className={cn('flex items-center gap-3 rounded-xl border bg-white p-3 text-left text-sm font-medium shadow-card transition-all',
                               on ? 'border-brand-500 bg-brand-50/60 text-ink ring-4 ring-brand-500/10' : 'border-mist-300 text-ink-muted hover:border-brand-200 hover:text-ink')}>
                             <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', on ? 'bg-brand-600 text-white' : 'bg-mist-100 text-brand-600')}><c.icon className="size-4" /></span>
                             <span className="leading-tight">{c.short}</span>
@@ -101,7 +111,9 @@ export function SubmitReportPage() {
               <Section n={2} title="Where is it?">
                 <div className="grid gap-5 sm:grid-cols-2">
                   <DistrictField control={form.control} name="district" label="District" />
-                  <TextField control={form.control} name="community" label="Community, village or area" placeholder="e.g. Kisenyi II, Rubaga" />
+                  <TextField control={form.control} name="subcounty" label="Subcounty" optional />
+                  <TextField control={form.control} name="community" label="Parish, community or village" placeholder="e.g. Kisenyi II, Rubaga" />
+                  <SelectField control={form.control} name="urgency" label="How urgent is it?" options={(Object.keys(URGENCY) as (keyof typeof URGENCY)[]).map((value) => ({ value, label: URGENCY[value].label }))} />
                 </div>
               </Section>
 
@@ -118,6 +130,15 @@ export function SubmitReportPage() {
                   <TextField control={form.control} name="reporterName" label="Your name" optional autoComplete="name" />
                   <TextField control={form.control} name="reporterContact" label="Phone or email" optional autoComplete="tel" />
                 </div>
+                <FormField control={form.control} name="consent" render={({ field }) => (
+                  <FormItem className="mt-5">
+                    <div className="flex items-start gap-2">
+                      <FormControl><Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} className="mt-0.5" /></FormControl>
+                      <FormLabel className="font-normal">I agree that this report may be shared with the community organisation and service providers asked to help. It is not verified until an administrator reviews it.</FormLabel>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )} />
               </Section>
 
               {/* Honeypot: hidden from people, filled by bots. */}
@@ -140,7 +161,7 @@ export function SubmitReportPage() {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-2xl border border-mist-300 bg-white p-6 shadow-card">
+          <div className="surface p-6">
             <h2 className="font-semibold">What happens next</h2>
             <ol className="mt-4 space-y-4 text-sm">
               {['You receive a reference number.', 'An administrator reviews the report.', 'A local organisation verifies the need.', 'NGOs are asked to help.'].map((t, i) => (
@@ -160,7 +181,7 @@ export function SubmitReportPage() {
 
 function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <fieldset>
+    <fieldset className="surface p-5 sm:p-6">
       <legend className="flex items-center gap-3">
         <span className="tabular grid size-7 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">{n}</span>
         <span className="text-lg font-semibold text-ink">{title}</span>
@@ -184,16 +205,17 @@ function Confirmation({ result, onAnother }: { result: SubmitReportResponse; onA
   };
   return (
     <div className="mx-auto max-w-2xl px-5 py-12 sm:px-8 md:py-24">
-      <div className="animate-fade-up rounded-2xl border border-mist-300 bg-white p-8 text-center shadow-raised sm:p-12">
+      <div className="surface animate-fade-up p-8 text-center shadow-raised sm:p-12">
         <span className="mx-auto grid size-16 place-items-center rounded-full bg-brand-50 text-brand-600 ring-8 ring-brand-50/50"><CheckCircle2 className="size-8" /></span>
         <h1 className="mt-6 text-2xl font-bold tracking-tight sm:text-3xl">Thank you. Your report was received.</h1>
-        <p className="mt-2 text-ink-muted">Submitted {formatDateTime(result.submittedAt)}. Keep this reference number to follow its progress.</p>
+        <p className="mt-2 text-ink-muted">Submitted {formatDateTime(result.submittedAt)}. Keep the reference number and the tracking code. Both are needed to follow progress, and the code is not shown again.</p>
         <div className="mx-auto mt-8 flex max-w-sm items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/50 py-4 pr-3 pl-6">
           <span className="tabular text-2xl font-bold tracking-wider text-brand-800">{result.referenceNumber}</span>
           <Button variant="outline" size="sm" onClick={copy}>{copied ? <><Check /> Copied</> : <><Copy /> Copy</>}</Button>
         </div>
+        <p className="mt-4 text-sm text-ink-muted">Tracking code <span className="font-semibold tracking-wider text-ink">{result.trackingCode}</span></p>
         <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-          <Button asChild><Link to={`/track?ref=${result.referenceNumber}`}><Search /> Track this report</Link></Button>
+          <Button asChild><Link to={`/track?ref=${result.referenceNumber}&code=${result.trackingCode}`}><Search /> Track this report</Link></Button>
           <Button variant="outline" onClick={onAnother}>Report another need</Button>
         </div>
       </div>

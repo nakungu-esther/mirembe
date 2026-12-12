@@ -41,7 +41,7 @@ describe('Administrator review and assignment', () => {
 
     const notes = await prisma.notification.findMany({ where: { userId: ctx.cbo.user.id } });
     expect(notes.map((n) => n.type)).toContain('REPORT_ASSIGNED');
-    const track = await api().get(`/api/reports/track/${report.referenceNumber}`).expect(200);
+    const track = await api().get(`/api/reports/track/${report.referenceNumber}`).query({ code: body.data.trackingCode }).expect(200);
     expect(track.body.data.stage).toBe('With a local organisation');
   });
 
@@ -60,7 +60,7 @@ describe('Administrator review and assignment', () => {
     await api().patch(`/api/admin/reports/${report.id}/review`).set(bearer(ctx.adminToken)).send({ action: 'REJECT' }).expect(400);
     const res = await api().patch(`/api/admin/reports/${report.id}/review`).set(bearer(ctx.adminToken)).send({ action: 'REJECT', reason: 'Duplicate report' }).expect(200);
     expect(res.body.data.status).toBe('REJECTED');
-    const track = await api().get(`/api/reports/track/${report.referenceNumber}`).expect(200);
+    const track = await api().get(`/api/reports/track/${report.referenceNumber}`).query({ code: body.data.trackingCode }).expect(200);
     expect(track.body.data.stage).toBe('Closed');
     expect(JSON.stringify(track.body)).not.toContain('Duplicate report');
   });
@@ -285,7 +285,7 @@ describe('Interventions and outcome confirmation', () => {
     await api().post(`/api/cbo/support-requests/${req.id}/outcomes`).set(bearer(ctx.cbo.token)).send(outcomeBody('SUCCESSFULLY_SUPPORTED', { interventionId })).expect(201);
     expect((await prisma.supportRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe('RESOLVED');
 
-    const track = await api().get(`/api/reports/track/${report.referenceNumber}`).expect(200);
+    const track = await api().get(`/api/reports/track/${report.referenceNumber}`).query({ code: report.trackingCode }).expect(200);
     expect(track.body.data.stage).toBe('Support delivered');
   });
 });

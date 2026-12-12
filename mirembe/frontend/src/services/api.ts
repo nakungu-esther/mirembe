@@ -1,4 +1,5 @@
 import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
+import i18n from '@/i18n';
 import type { ApiData, ApiErrorBody, FieldIssue, Paged, RefreshResponse } from '@/types/api';
 
 export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL || '/api';
@@ -31,6 +32,7 @@ export function onSessionExpired(listener: SessionListener) {
 
 api.interceptors.request.use((config) => {
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+  config.headers['Accept-Language'] = i18n.language ?? 'en';
   return config;
 });
 

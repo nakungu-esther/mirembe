@@ -189,7 +189,7 @@ export function OrganizationProfilePage() {
         <StatusBadge meta={ORG_STATUS[org.verificationStatus]} />
       </header>
 
-      <nav aria-label="Profile sections" className="flex flex-wrap gap-x-1 gap-y-0.5 rounded-xl border border-mist-300 bg-white px-2 py-1 text-sm">
+      <nav aria-label="Profile sections" className="flex flex-wrap gap-x-1 gap-y-0.5 surface px-2 py-1 text-sm">
         {[['profile-contact', 'Contact'], ['profile-coverage', 'Coverage'], ['profile-description', 'About and support'], ['profile-registration', 'Registration']].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="inline-flex min-h-9 items-center rounded-md px-2.5 font-medium text-brand-800 hover:bg-brand-50">{label}</a>
         ))}
@@ -291,6 +291,7 @@ export function OrganizationProfilePage() {
 
 /** Readable rows for the type-specific registration details submitted at sign-up. */
 const REGISTRATION_LABELS: Record<string, string> = {
+  origin: 'Origin', countryOfIncorporation: 'Country of incorporation', foreignRegistrationNumber: 'Foreign registration number',
   ursbNumber: 'URSB number', ngoBureauNumber: 'NGO Bureau number', certificateNumber: 'Certificate number', permitNumber: 'Permit number',
   permitExpiry: 'Permit expires', cboRegistrationNumber: 'CBO registration number', registrationDistrict: 'Registered in',
   legalRegistrationNumber: 'Legal registration number', licenceType: 'Licence', licensingAuthority: 'Licensing authority',

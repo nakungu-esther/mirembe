@@ -13,6 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { EmptyState } from '@/components/common/EmptyState';
 import { DistrictField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
 import { useActionMutation } from '@/hooks/useActionMutation';
+import i18n from '@/i18n';
 import { api, data } from '@/services/api';
 import { directoryKeys, directoryService } from '@/services/directoryService';
 import type { ApiData } from '@/types/api';
@@ -42,6 +43,7 @@ export function MembershipApplicationPage() {
   const apply = useActionMutation({
     mutationFn: async (v: Values) => data(await api.post<ApiData<{ id: string }>>(`/public/organizations/${id}/membership-applications`, {
       ...v, email: v.email || undefined, subcounty: v.subcounty || undefined, experience: v.experience || undefined, website: v.website || undefined,
+      language: (i18n.language ?? 'en').split('-')[0],
     })),
     success: 'Application sent',
     onSuccess: () => setSent(true),
@@ -54,7 +56,7 @@ export function MembershipApplicationPage() {
         <p>Your application goes to the organisation. It decides on membership; Mirembe does not.</p>
       </PageIntro>
       <section className="mx-auto max-w-2xl px-5 py-12 sm:px-8">
-        <div className="rounded-xl border border-mist-300 bg-white p-6 shadow-card">
+        <div className="surface p-6">
           {org.isLoading ? <div className="h-64 animate-pulse" /> : !org.data || !isCbo ? (
             <EmptyState title="Membership applications are not available" description="Only verified community-based organisations accept applications here." action={<Button asChild variant="outline"><Link to="/find-support"><ArrowLeft /> Find support</Link></Button>} />
           ) : sent ? (

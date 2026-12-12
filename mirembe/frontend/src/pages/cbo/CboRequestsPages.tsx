@@ -26,6 +26,7 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryTag } from '@/components/common/CategoryTag';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { SectionCard } from '@/components/dashboard/SectionCard';
+import { CaseIntelligencePanel } from '@/components/cbo/CaseIntelligencePanel';
 import { DataTable } from '@/components/tables/DataTable';
 import { TableToolbar } from '@/components/tables/TableToolbar';
 import { DistrictField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
@@ -272,6 +273,7 @@ export function CboSupportRequestPage() {
       )}
       <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
+          <CaseIntelligencePanel requestId={r.id} canManage={manage} />
           {r.progressBrief && <SectionCard title="Case progress" description="Follow-ups identified from referral and intervention records.">
             <p className="text-sm text-ink-muted">{r.progressBrief.completed} completed interventions · {r.progressBrief.declined} declined referrals</p>
             {r.progressBrief.open && (r.progressBrief.actions.length === 0 ? <p className="mt-2 text-sm">No referral follow-ups to show.</p> :

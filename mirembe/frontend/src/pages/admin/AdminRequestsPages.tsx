@@ -258,7 +258,7 @@ function AlternativeNgos({ request }: { request: SupportRequestDetail }) {
   const alt = useAlternatives(request.id, open);
   const options = (alt.data ?? []).filter((n) => !n.alreadyReferred);
   return (
-    <div className="mb-6 rounded-xl border border-mist-300 bg-white p-5 shadow-card">
+    <div className="mb-6 surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <ShieldCheck className="size-5 text-brand-600" />

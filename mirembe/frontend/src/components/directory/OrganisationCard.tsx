@@ -24,9 +24,9 @@ export function OrganisationCard({ org, highlightCategory }: { org: PublicOrgani
   const elsewhere = org.districtsServed.filter((d) => d !== org.district).length;
 
   return (
-    <article className="group relative flex flex-col rounded-xl border border-mist-300 bg-white p-4 shadow-card transition-[border-color,box-shadow] hover:border-brand-300 hover:shadow-raised sm:p-5">
+    <article className="group surface relative flex flex-col overflow-hidden p-4 transition-[border-color,box-shadow,transform] duration-200 before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-brand-500 before:opacity-0 before:transition-opacity hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-raised hover:before:opacity-100 sm:p-5">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600"><type.icon className="size-5" /></span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><type.icon className="size-5" /></span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">{type.short}</p>

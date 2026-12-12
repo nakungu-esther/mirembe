@@ -2,6 +2,7 @@ import {
   Accessibility, Apple, Baby, BookOpen, Briefcase, CircleHelp, HeartHandshake, HeartPulse, Home, LifeBuoy, MessageCircleHeart, Siren,
   Building2, HandHeart, Users, type LucideIcon,
 } from 'lucide-react';
+import { translateText } from '@/i18n/translate';
 import type { BeneficiaryGroup, DirectoryOrganisationType, SearchUrgency, ServiceAvailability, ServiceCategoryKey } from '@/types/directory';
 
 /**
@@ -32,7 +33,10 @@ export const SERVICE_CATEGORIES: ServiceCategoryInfo[] = [
 ];
 
 const categoryMap = new Map(SERVICE_CATEGORIES.map((c) => [c.value, c]));
-export const serviceCategory = (value: string): ServiceCategoryInfo => categoryMap.get(value as ServiceCategoryKey) ?? SERVICE_CATEGORIES[SERVICE_CATEGORIES.length - 1]!;
+export function serviceCategory(value: string): ServiceCategoryInfo {
+  const info = categoryMap.get(value as ServiceCategoryKey) ?? SERVICE_CATEGORIES[SERVICE_CATEGORIES.length - 1]!;
+  return { ...info, label: translateText(info.label), short: translateText(info.short), description: translateText(info.description) };
+}
 export const isServiceCategory = (value: string | null | undefined): value is ServiceCategoryKey => !!value && categoryMap.has(value as ServiceCategoryKey);
 
 export interface OrganisationTypeInfo {
@@ -49,7 +53,10 @@ export const ORGANISATION_TYPES: OrganisationTypeInfo[] = [
   { value: 'REHABILITATION_CENTRE', label: 'Rehabilitation Centre', short: 'Rehabilitation centre', icon: Building2, description: 'A licensed facility offering recovery, rehabilitation or residential care.' },
 ];
 const typeMap = new Map(ORGANISATION_TYPES.map((t) => [t.value, t]));
-export const organisationType = (value: string) => typeMap.get(value as DirectoryOrganisationType) ?? ORGANISATION_TYPES[0]!;
+export function organisationType(value: string) {
+  const info = typeMap.get(value as DirectoryOrganisationType) ?? ORGANISATION_TYPES[0]!;
+  return { ...info, label: translateText(info.label), short: translateText(info.short), description: translateText(info.description) };
+}
 export const isOrganisationType = (value: string | null | undefined): value is DirectoryOrganisationType => !!value && typeMap.has(value as DirectoryOrganisationType);
 
 export const AVAILABILITY: { value: ServiceAvailability; label: string; hint: string; tone: 'success' | 'warning' | 'info' | 'neutral' }[] = [
@@ -57,6 +64,9 @@ export const AVAILABILITY: { value: ServiceAvailability; label: string; hint: st
   { value: 'LIMITED', label: 'Limited availability', hint: 'Some places left', tone: 'warning' },
   { value: 'WAITLIST', label: 'Waiting list', hint: 'New requests join a queue', tone: 'info' },
   { value: 'UNAVAILABLE', label: 'Not currently available', hint: 'Not taking new requests', tone: 'neutral' },
+  { value: 'FULL', label: 'Full', hint: 'No places left', tone: 'warning' },
+  { value: 'TEMPORARILY_UNAVAILABLE', label: 'Temporarily unavailable', hint: 'Paused for now', tone: 'neutral' },
+  { value: 'CLOSED', label: 'Closed', hint: 'No longer offered', tone: 'neutral' },
 ];
 const availabilityMap = new Map(AVAILABILITY.map((a) => [a.value, a]));
 export const availabilityInfo = (value: string) => availabilityMap.get(value as ServiceAvailability) ?? AVAILABILITY[3]!;

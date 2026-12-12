@@ -34,6 +34,10 @@ describe('POST /api/reports (public submission)', () => {
 
     const stored = await prisma.publicReport.findUniqueOrThrow({ where: { referenceNumber: res.body.data.referenceNumber } });
     expect(stored.reporterContact).toBe('+256700000000');
+    expect(stored.consentToShare).toBe(true);
+    expect(stored.urgency).toBe('MEDIUM');
+    expect(stored.trackingCodeHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(stored.trackingCodeHash).not.toBe(res.body.data.trackingCode);
     expect(await prisma.auditLog.count({ where: { action: 'report.submitted' } })).toBe(1);
   });
 
@@ -66,7 +70,8 @@ describe('POST /api/reports (public submission)', () => {
 describe('GET /api/reports/track/:reference', () => {
   it('exposes only the limited public status', async () => {
     const { body } = await api().post('/api/reports').send({ ...validReport, reporterName: 'Secret Name', reporterContact: '0700' }).expect(201);
-    const res = await api().get(`/api/reports/track/${body.data.referenceNumber.toLowerCase()}`).expect(200);
+    await api().get(`/api/reports/track/${body.data.referenceNumber}`).expect(404);
+    const res = await api().get(`/api/reports/track/${body.data.referenceNumber.toLowerCase()}`).query({ code: body.data.trackingCode }).expect(200);
     expect(Object.keys(res.body.data).sort()).toEqual(['category', 'description', 'district', 'lastUpdatedAt', 'referenceNumber', 'stage', 'submittedAt']);
     expect(res.body.data.stage).toBe('Received');
     expect(JSON.stringify(res.body)).not.toContain('Secret Name');

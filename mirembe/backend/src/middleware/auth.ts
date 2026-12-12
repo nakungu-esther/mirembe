@@ -7,6 +7,12 @@ import type { AuthUser, OrgUser } from '../types/auth.js';
 import '../types/auth.js';
 import { effectivePermissions } from '../services/permissions.js';
 
+/** Uses the bearer token when one is sent. A missing token stays anonymous. */
+export async function optionalAuthenticate(req: Request, res: Response, next: NextFunction) {
+  if (!req.headers.authorization) return next();
+  return authenticate(req, res, next);
+}
+
 /** Verifies the Bearer access token and loads the current user (and organisation) from the database. */
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;

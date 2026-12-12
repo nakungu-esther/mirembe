@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { DATASET_VERIFIED_ON, SOURCES, STATISTICS, type DatasetStatistic } from './data/socialStatistics.js';
+import { classifyStatistic } from '../src/services/statistics.service.js';
 
 export interface ImportOptions {
   /** Import every figure as PENDING_REVIEW, so an administrator verifies each one in the app. */
@@ -74,6 +75,7 @@ function toRow(s: DatasetStatistic, sourceId: string, status: NonNullable<Datase
     sourceLocation: s.sourceLocation,
     methodology: s.methodology,
     caveats: s.caveats ?? null,
+    classification: classifyStatistic({ sourceOrganization: source.organization, geographicLevel: s.geographicLevel }),
     isHeadline: s.isHeadline ?? false,
     verificationStatus: status,
     lastVerifiedAt: verified ? verifiedAt : null,

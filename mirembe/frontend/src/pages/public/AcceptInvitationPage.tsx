@@ -42,7 +42,7 @@ export function AcceptInvitationPage() {
     <>
       <PageIntro eyebrow="Invitation" title={info.data ? `Join ${info.data.organization.name} on Mirembe` : 'Join your organisation on Mirembe'} />
       <section className="mx-auto max-w-xl px-5 py-12 sm:px-8">
-        <div className="rounded-xl border border-mist-300 bg-white p-6 shadow-card">
+        <div className="surface p-6">
           {info.isLoading ? <div className="h-48 animate-pulse" /> : info.isError || !info.data ? (
             <EmptyState icon={Link2Off} title="This invitation cannot be used" description="It may have expired, been withdrawn or already been used. Ask your organisation’s administrator for a new link." />
           ) : done ? (

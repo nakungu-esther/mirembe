@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { useLanguage } from "@/i18n/LanguageProvider"
+import { translateText } from "@/i18n/translate"
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
@@ -104,6 +106,8 @@ function SelectItem({
   children,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+  useLanguage()
+  const label = typeof children === "string" ? translateText(children) : children
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
@@ -121,7 +125,7 @@ function SelectItem({
           <CheckIcon className="size-4" />
         </SelectPrimitive.ItemIndicator>
       </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <SelectPrimitive.ItemText>{label}</SelectPrimitive.ItemText>
     </SelectPrimitive.Item>
   )
 }

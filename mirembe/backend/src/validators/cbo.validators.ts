@@ -87,6 +87,7 @@ export const needsAssessmentBody = z.object({
   description: z.string().trim().min(20, 'Describe the challenge in at least 20 characters').max(4000),
   estimatedAffected: z.coerce.number().int().min(0).max(10_000_000).optional(),
   ageGroup: optionalText(80),
+  genderBreakdown: optionalText(200),
   evidenceSource: z.string().trim().min(5, 'Say how you know (e.g. household visits, local leaders)').max(1000),
   priority: z.enum(Urgency),
   existingInterventions: optionalText(2000),
@@ -114,6 +115,7 @@ const membershipFields = {
   reason: z.string().trim().min(10, 'Explain why in at least 10 characters').max(2000),
   experience: optionalText(2000),
   consent: z.literal(true, 'Consent is required to process the application'),
+  language: z.enum(['en', 'lg', 'nyn', 'teo', 'ach', 'sw']).optional(),
 };
 /** From the public: no documents (uploads need an account). */
 export const publicMembershipBody = z.object({ ...membershipFields, website: z.string().max(0).optional() });

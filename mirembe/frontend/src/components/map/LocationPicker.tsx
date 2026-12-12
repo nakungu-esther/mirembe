@@ -68,7 +68,7 @@ export function LocationPicker({ value, onChange, address, district, type }: {
         </Button>
       </div>
       {results.length > 0 && (
-        <ul className="divide-y divide-mist-200 overflow-hidden rounded-xl border border-mist-300 bg-white text-sm" aria-label="Matching places">
+        <ul className="divide-y divide-mist-200 overflow-hidden surface text-sm" aria-label="Matching places">
           {results.map((r) => (
             <li key={`${r.latitude},${r.longitude}`}>
               <button type="button" onClick={() => { set(r.latitude, r.longitude); setResults([]); setMessage('Location set. Drag the pin if it is not exactly right.'); }}

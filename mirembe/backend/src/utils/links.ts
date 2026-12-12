@@ -7,6 +7,7 @@ export const WORKSPACE: Record<OrganizationType, string> = { CBO: '/cbo', NGO: '
 export const links = {
   adminReport: (id: string) => `/admin/reports/${id}`,
   adminOrganisation: (id: string) => `/admin/organisations/${id}`,
+  adminFraud: '/admin/fraud-monitoring',
   adminSupportRequest: (id: string) => `/admin/support-requests/${id}`,
   cboReport: (id: string) => `/cbo/assigned-reports/${id}`,
   cboSupportRequest: (id: string) => `/cbo/support-requests/${id}`,

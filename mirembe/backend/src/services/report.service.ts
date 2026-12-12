@@ -1,3 +1,4 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Prisma, ReportStatus } from '@prisma/client';
 import type { z } from 'zod';
 import { links } from '../utils/links.js';
@@ -13,19 +14,27 @@ import type { adminVerifyReportBody } from '../validators/cbo.validators.js';
 
 // ---------------- Public ----------------
 
+function issueTrackingCode() {
+  const code = randomBytes(5).toString('hex').toUpperCase();
+  return { code, hash: createHash('sha256').update(code).digest('hex') };
+}
+
 export async function submitReport(input: z.infer<typeof submitReportBody>, ip?: string) {
-  const { website: _honeypot, ...data } = input;
+  const { website: _honeypot, consent: _consent, language, ...data } = input;
+  const tracking = issueTrackingCode();
   return prisma.$transaction(async (tx) => {
     const referenceNumber = await nextReference(tx, 'MIR');
-    const report = await tx.publicReport.create({ data: { ...data, referenceNumber } });
+    const report = await tx.publicReport.create({
+      data: { ...data, referenceNumber, consentToShare: true, trackingCodeHash: tracking.hash, submittedLanguage: language ?? 'en' },
+    });
     await audit(tx, { actorId: null, action: 'report.submitted', entityType: 'PublicReport', entityId: report.id, ipAddress: ip, metadata: { referenceNumber } });
     await notifyAdmins(tx, {
       type: 'REPORT_SUBMITTED',
       title: 'New community report',
-      message: `${referenceNumber}: ${data.category.toLowerCase()} need in ${data.community}, ${data.district}`,
+      message: `${referenceNumber}: ${data.category.toLowerCase()} need in ${data.community}, ${data.district} (${data.urgency.toLowerCase()} urgency). It is not verified.`,
       link: links.adminReport(report.id),
     });
-    return { referenceNumber, status: report.status, submittedAt: report.createdAt };
+    return { referenceNumber, trackingCode: tracking.code, status: report.status, submittedAt: report.createdAt };
   });
 }
 
@@ -39,12 +48,17 @@ const publicStage: Record<ReportStatus, { stage: string; description: string }> 
   REJECTED: { stage: 'Closed', description: 'This report could not be taken forward. You are welcome to submit a new report.' },
 };
 
-export async function trackReport(referenceNumber: string) {
+export async function trackReport(referenceNumber: string, code?: string) {
   const report = await prisma.publicReport.findUnique({
     where: { referenceNumber },
-    select: { referenceNumber: true, status: true, category: true, district: true, createdAt: true, updatedAt: true, supportRequest: { select: { status: true, updatedAt: true } } },
+    select: { referenceNumber: true, status: true, category: true, district: true, trackingCodeHash: true, createdAt: true, updatedAt: true, supportRequest: { select: { status: true, updatedAt: true } } },
   });
   if (!report) throw notFound('Report');
+  if (report.trackingCodeHash) {
+    const given = createHash('sha256').update((code ?? '').trim().toUpperCase()).digest('hex');
+    const matches = given.length === report.trackingCodeHash.length && timingSafeEqual(Buffer.from(given), Buffer.from(report.trackingCodeHash));
+    if (!matches) throw notFound('Report');
+  }
   const resolved = report.supportRequest?.status === 'RESOLVED' || report.supportRequest?.status === 'CLOSED';
   const stage = resolved
     ? { stage: 'Support delivered', description: 'The organisations involved have confirmed that support was provided.' }
@@ -83,7 +97,7 @@ function reportWhere(q: z.infer<typeof reportListQuery>): Prisma.PublicReportWhe
 }
 
 const reportListSelect = {
-  id: true, referenceNumber: true, category: true, district: true, community: true, peopleAffected: true,
+  id: true, referenceNumber: true, category: true, district: true, subcounty: true, community: true, peopleAffected: true, urgency: true,
   status: true, createdAt: true, updatedAt: true, assignedAt: true, verifiedAt: true,
   assignedCbo: { select: { id: true, name: true } },
 } satisfies Prisma.PublicReportSelect;
@@ -95,6 +109,11 @@ export async function listReports(q: z.infer<typeof reportListQuery>, scope?: { 
     prisma.publicReport.count({ where }),
   ]);
   return { items, meta: pageMeta(q, total) };
+}
+
+function hideTrackingCode<T extends { trackingCodeHash: string | null }>(report: T) {
+  const { trackingCodeHash: _hash, ...rest } = report;
+  return rest;
 }
 
 const reportDetailInclude = {
@@ -109,7 +128,7 @@ const reportDetailInclude = {
 export async function getReportForAdmin(id: string) {
   const report = await prisma.publicReport.findUnique({ where: { id }, include: reportDetailInclude });
   if (!report) throw notFound('Report');
-  return report;
+  return hideTrackingCode(report);
 }
 
 export async function reviewReport(id: string, input: z.infer<typeof reviewReportBody>, actor: AuthUser, ip?: string) {
@@ -124,7 +143,7 @@ export async function reviewReport(id: string, input: z.infer<typeof reviewRepor
         data: { status: 'UNDER_REVIEW', reviewedById: actor.id, reviewedAt: new Date(), reviewNotes: input.notes ?? report.reviewNotes },
       });
       await audit(tx, { actorId: actor.id, action: 'report.review_started', entityType: 'PublicReport', entityId: id, ipAddress: ip });
-      return updated;
+      return hideTrackingCode(updated);
     }
 
     if (report.status !== 'SUBMITTED' && report.status !== 'UNDER_REVIEW') {
@@ -135,7 +154,7 @@ export async function reviewReport(id: string, input: z.infer<typeof reviewRepor
       data: { status: 'REJECTED', rejectionReason: input.reason, reviewNotes: input.notes ?? report.reviewNotes, reviewedById: actor.id, reviewedAt: new Date() },
     });
     await audit(tx, { actorId: actor.id, action: 'report.rejected', entityType: 'PublicReport', entityId: id, ipAddress: ip, metadata: { reason: input.reason } });
-    return updated;
+    return hideTrackingCode(updated);
   });
 }
 
@@ -171,7 +190,7 @@ export async function assignReport(id: string, input: z.infer<typeof assignRepor
       message: `${report.referenceNumber}: please follow up in ${report.community}, ${report.district}.${updated.verifiedAt ? ' It has been verified, so you can create a support request.' : ' The administrator will verify it before a support request can be created.'}`,
       link: links.cboReport(id),
     });
-    return updated;
+    return hideTrackingCode(updated);
   });
 }
 
@@ -181,7 +200,7 @@ export async function assignReport(id: string, input: z.infer<typeof assignRepor
 async function getOwnedReport(id: string, cboId: string) {
   const report = await prisma.publicReport.findFirst({ where: { id, assignedCboId: cboId }, include: reportDetailInclude });
   if (!report) throw notFound('Report');
-  return report;
+  return hideTrackingCode(report);
 }
 
 /** Labels for the report history a CBO sees. Actor names and internal notes stay with administrators. */
@@ -237,7 +256,7 @@ export async function verifyReport(id: string, input: z.infer<typeof adminVerify
         link: links.cboReport(id),
       });
     }
-    return updated;
+    return hideTrackingCode(updated);
   });
 }
 

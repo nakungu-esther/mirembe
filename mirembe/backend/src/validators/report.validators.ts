@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ReportStatus } from '@prisma/client';
+import { ReportStatus, Urgency } from '@prisma/client';
 import { category, csv, district, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 import { REFERENCE_PATTERN } from '../utils/reference.js';
@@ -7,13 +7,21 @@ import { REFERENCE_PATTERN } from '../utils/reference.js';
 export const submitReportBody = z.object({
   category,
   district,
+  subcounty: optionalText(80),
   community: z.string().trim().min(2, 'Community or location is required').max(120),
   description: z.string().trim().min(20, 'Please describe the situation in at least 20 characters').max(2000),
   peopleAffected: z.coerce.number().int().min(1, 'At least one person').max(100000),
+  urgency: z.enum(Urgency).default('MEDIUM'),
   reporterName: optionalText(120),
   reporterContact: optionalText(120),
+  consent: z.literal(true, { error: 'Consent is required before this report can be shared with organisations that may help' }),
+  language: z.enum(['en', 'lg', 'nyn', 'teo', 'ach', 'sw']).optional(),
   // Honeypot: real users never see this field, so any value means a bot.
   website: z.string().max(0, 'Invalid submission').optional(),
+});
+
+export const trackCodeQuery = z.object({
+  code: z.string().trim().max(32).optional(),
 });
 
 export const trackParams = z.object({

@@ -33,6 +33,9 @@ const regNo = (msg: string) => z.string().trim().min(2, msg).max(80);
 export const registrationDetails = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('NGO'),
+    origin: z.enum(['UGANDAN', 'FOREIGN']).default('UGANDAN'),
+    countryOfIncorporation: optionalText(80),
+    foreignRegistrationNumber: optionalText(80),
     ursbNumber: optionalText(80),
     legalEntityType: optionalText(100),
     issuingAuthority: optionalText(160),
@@ -42,6 +45,12 @@ export const registrationDetails = z.discriminatedUnion('kind', [
     certificateNumber: optionalText(80),
     permitNumber: regNo('Enter the permit of operation number'),
     permitExpiry: notExpired('This permit has expired'),
+  }).superRefine((value, ctx) => {
+    if (value.origin === 'FOREIGN') {
+      if (!value.countryOfIncorporation) ctx.addIssue({ code: 'custom', path: ['countryOfIncorporation'], message: 'Enter the country of incorporation' });
+      if (!value.foreignRegistrationNumber) ctx.addIssue({ code: 'custom', path: ['foreignRegistrationNumber'], message: 'Enter the foreign registration number' });
+      if (value.ursbNumber) ctx.addIssue({ code: 'custom', path: ['ursbNumber'], message: 'A foreign organisation does not submit a Ugandan URSB number' });
+    }
   }),
   z.object({
     kind: z.literal('CBO'),

@@ -8,7 +8,7 @@ export type DirectoryOrganisationType = 'NGO' | 'CBO' | 'REHABILITATION_CENTRE';
 /** The directory's categories are the platform's SupportCategory values (minus report-only ones). */
 export type ServiceCategoryKey = Exclude<import('./api').SupportCategory, 'WATER_SANITATION' | 'COMMUNITY_DEVELOPMENT'>;
 
-export type ServiceAvailability = 'AVAILABLE' | 'LIMITED' | 'WAITLIST' | 'UNAVAILABLE';
+export type ServiceAvailability = 'AVAILABLE' | 'LIMITED' | 'WAITLIST' | 'UNAVAILABLE' | 'FULL' | 'TEMPORARILY_UNAVAILABLE' | 'CLOSED';
 
 /** Only VERIFIED organisations should ever be returned; the UI checks again and drops anything else. */
 export type PublicVerificationStatus = import('./api').OrganizationVerificationStatus;
@@ -159,7 +159,7 @@ export interface ServiceRegistrationInput {
 }
 
 export type RegistrationDetailsInput =
-  | { kind: 'NGO'; ursbNumber?: string; legalEntityType?: string; ngoBureauNumber: string; certificateNumber?: string; permitNumber: string; permitExpiry: string; permitIssueDate?: string; issuingAuthority?: string; certificateIssueDate?: string }
+  | { kind: 'NGO'; origin?: 'UGANDAN' | 'FOREIGN'; countryOfIncorporation?: string; foreignRegistrationNumber?: string; ursbNumber?: string; legalEntityType?: string; ngoBureauNumber: string; certificateNumber?: string; permitNumber: string; permitExpiry: string; permitIssueDate?: string; issuingAuthority?: string; certificateIssueDate?: string }
   | { kind: 'CBO'; cboRegistrationNumber: string; registrationDistrict: string; certificateNumber?: string; permitNumber?: string; issuingAuthority?: string; certificateIssueDate?: string; permitIssueDate?: string; permitExpiry?: string }
   | { kind: 'REHABILITATION_CENTRE'; legalRegistrationNumber: string; licenceType: string; licensingAuthority: string; licenceNumber: string; licenceExpiry?: string; licenceIssueDate?: string };
 

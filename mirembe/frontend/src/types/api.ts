@@ -15,7 +15,7 @@ export type ProviderRole = 'NGO' | 'REHABILITATION_CENTRE';
  * UNAVAILABLE: verification could not be completed (for example a registry could not be reached).
  */
 export type OrganizationVerificationStatus = 'PENDING' | 'UNDER_REVIEW' | 'VERIFIED' | 'REJECTED' | 'EXPIRED' | 'UNAVAILABLE' | 'SUSPENDED';
-export type ServiceAvailability = 'AVAILABLE' | 'LIMITED' | 'WAITLIST' | 'UNAVAILABLE';
+export type ServiceAvailability = 'AVAILABLE' | 'LIMITED' | 'WAITLIST' | 'UNAVAILABLE' | 'FULL' | 'TEMPORARILY_UNAVAILABLE' | 'CLOSED';
 export type LocationVisibility = 'EXACT' | 'APPROXIMATE';
 export type VerificationDocumentType = 'REGISTRATION_CERTIFICATE' | 'OPERATING_PERMIT' | 'CONSTITUTION' | 'TAX_CLEARANCE' | 'REFERENCE_LETTER' | 'OTHER';
 export type SupportCategory =
@@ -235,7 +235,9 @@ export interface ReportListItem {
   referenceNumber: string;
   category: SupportCategory;
   district: string;
+  subcounty?: string | null;
   community: string;
+  urgency?: Urgency;
   peopleAffected: number;
   status: ReportStatus;
   createdAt: ISODate;
@@ -260,6 +262,8 @@ export interface CaseVerification {
 
 export interface ReportDetail extends ReportListItem {
   description: string;
+  consentToShare?: boolean;
+  submittedLanguage?: string;
   reporterName: string | null;
   reporterContact: string | null;
   reviewNotes: string | null;
@@ -279,7 +283,7 @@ export interface ReportDetail extends ReportListItem {
   history?: { id: string; label: string; at: ISODate }[];
 }
 
-export interface SubmitReportResponse { referenceNumber: string; status: ReportStatus; submittedAt: ISODate }
+export interface SubmitReportResponse { referenceNumber: string; trackingCode: string; status: ReportStatus; submittedAt: ISODate }
 
 export interface TrackedReport {
   referenceNumber: string;

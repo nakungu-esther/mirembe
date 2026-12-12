@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GeographicLevel, StatisticCategory, StatisticUnit, StatisticValueQualifier, StatisticVerificationStatus } from '@prisma/client';
+import { GeographicLevel, StatisticCategory, StatisticClassification, StatisticUnit, StatisticValueQualifier, StatisticVerificationStatus } from '@prisma/client';
 import { booleanQuery, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 
@@ -56,6 +56,7 @@ export const createStatisticBody = z
     isHeadline: fields.isHeadline.default(false),
     // The verified statistic this one replaces (for example a newer survey round).
     supersedesId: recordId('Invalid statistic id').optional(),
+    classification: z.enum(StatisticClassification).optional(),
   })
   .strict();
 
@@ -88,6 +89,7 @@ export const adminStatisticListQuery = listQuery(['updatedAt', 'createdAt', 'dat
 export const publicStatisticListQuery = listQuery(['dataYear', 'title', 'category'], 'dataYear').extend({
   category: z.enum(StatisticCategory).optional(),
   geographicLevel: z.enum(GeographicLevel).optional(),
+  classification: z.enum(StatisticClassification).optional(),
   search: z.string().trim().max(120).optional(),
 }).strict();
 

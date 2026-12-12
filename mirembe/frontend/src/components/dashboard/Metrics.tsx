@@ -18,8 +18,8 @@ const fmt = (v: number | string) => (typeof v === 'number' ? formatNumber(v) : v
 /** Several secondary figures in one panel, divided by rules: context without a wall of cards. */
 export function MetricStrip({ items, className, title }: { items: Metric[]; className?: string; title?: string }) {
   return (
-    <section className={cn('rounded-xl border border-mist-300 bg-white shadow-card', className)} aria-label={title}>
-      {title && <h2 className="border-b border-mist-200 px-4 py-2.5 text-[13px] font-semibold text-ink sm:px-5">{title}</h2>}
+    <section className={cn('surface overflow-hidden', className)} aria-label={title}>
+      {title && <h2 className="border-b border-mist-200 bg-mist-50/80 px-4 py-3 text-[13px] font-semibold tracking-tight text-ink sm:px-5">{title}</h2>}
       <dl className={cn('grid grid-cols-2 divide-mist-200', items.length >= 4 ? 'md:grid-cols-4' : 'md:grid-cols-3', '[&>*]:border-mist-200 max-md:[&>*:nth-child(odd)]:border-r max-md:[&>*:nth-child(n+3)]:border-t md:divide-x')}>
         {items.map((m) => {
           const body = (
@@ -68,7 +68,7 @@ export function Pipeline({ stages, title, description, summary }: {
         {stages.map((stage, index) => (
           <li key={stage.label} className="min-w-0">
             <Link to={stage.to}
-              className={cn('flex h-full flex-col rounded-xl px-3 py-7 text-white motion-safe:transition-colors sm:px-4',
+              className={cn('relative flex h-full flex-col overflow-hidden rounded-2xl px-3.5 py-6 text-white shadow-raised motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 before:pointer-events-none before:absolute before:inset-0 before:bg-[linear-gradient(160deg,rgb(255_255_255/0.16),transparent_48%)] hover:-translate-y-0.5 sm:px-4',
                 DASHBOARD_CARD_SHADES[stage.tone], stage.attention && stage.value > 0 && 'ring-1 ring-inset ring-white/45')}>
               <span className="flex items-center justify-between gap-2">
                 <span className="tabular text-2xl leading-7 font-bold">{formatNumber(stage.value)}</span>

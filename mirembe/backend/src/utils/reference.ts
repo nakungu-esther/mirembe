@@ -5,7 +5,7 @@ import type { Db } from '../lib/prisma.js';
  * The counter is incremented with a single atomic upsert, so concurrent submissions
  * never receive the same number.
  */
-export async function nextReference(db: Db, prefix: 'MIR' | 'REQ', date = new Date()): Promise<string> {
+export async function nextReference(db: Db, prefix: 'MIR' | 'REQ' | 'FRD', date = new Date()): Promise<string> {
   const scope = `${prefix}-${date.getUTCFullYear()}`;
   const rows = await db.$queryRaw<{ value: number }[]>`
     INSERT INTO "ReferenceCounter" ("scope", "value") VALUES (${scope}, 1)

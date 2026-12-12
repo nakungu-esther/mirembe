@@ -7,6 +7,7 @@ import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { optionalText, recordId } from '../validators/common.js';
 import { referralListQuery } from '../validators/supportRequest.validators.js';
 import { audit } from './audit.service.js';
+import { recordWorkflowEvent } from './workflow.service.js';
 import { assertOwnFiles, describeFiles } from './file.service.js';
 import { notifyOrganization } from './notification.service.js';
 import type { OrgUser } from '../types/auth.js';
@@ -104,6 +105,11 @@ export async function createDirect(input: z.infer<typeof createDirectBody>, user
         entityType: 'Referral', entityId: referral.id, ipAddress: ip, metadata: { ngoId, alternativeForId: alternativeForId ?? null } });
       if (alternativeForId) await audit(tx, { actorId: user.id, action: 'referral.alternative_sent', entityType: 'Referral',
         entityId: alternativeForId, ipAddress: ip, metadata: { referralId: referral.id, ngoId } });
+      await recordWorkflowEvent(tx, {
+        type: 'REFERRAL_SUBMITTED', idempotencyKey: `referral-submitted:${referral.id}`, organizationId: user.organizationId,
+        actorId: user.id, referralId: referral.id,
+        task: { kind: 'FOLLOW_UP', idempotencyKey: `direct-follow-up:${referral.id}` },
+      });
       await notifyOrganization(tx, ngoId, { type: 'REFERRAL_RECEIVED', title: 'New direct referral',
         message: 'A community-based organisation sent you a direct referral.', link: links.referral('NGO', referral.id) });
       return referral;

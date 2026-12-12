@@ -83,15 +83,17 @@ export function CboNeedsAssessmentsPage() {
 // ---------------------------------------------------------------- Detail
 export function CboNeedsAssessmentPage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const can = useCan();
   const q = useQuery({ queryKey: [...needsKeys.all, id], queryFn: () => needsService.get(id) });
+  const archive = useActionMutation({ mutationFn: () => needsService.archive(id), success: 'Assessment archived', invalidate: [needsKeys.all], onSuccess: () => navigate('/cbo/needs-assessments') });
   if (q.isLoading) return <PageSkeleton />;
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Assessment not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const a = q.data;
   return (
     <>
       <PageHeader title={a.title} description={`${categoryLabel(a.category)} · ${a.subcounty}, ${a.district} · assessed ${formatDate(a.assessmentDate)}`}
-        actions={can('NEEDS_MANAGE') && <Button asChild variant="outline"><Link to={`/cbo/needs-assessments/${a.id}/edit`}><Pencil /> Edit</Link></Button>} />
+        actions={can('NEEDS_MANAGE') && !a.archivedAt && <span className="flex gap-2"><Button asChild variant="outline"><Link to={`/cbo/needs-assessments/${a.id}/edit`}><Pencil /> Edit</Link></Button><Button variant="outline" disabled={archive.isPending} onClick={() => archive.mutate()}>Archive</Button></span>} />
       <Disclaimer />
       <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
         <SectionCard title="Assessment">
@@ -100,6 +102,7 @@ export function CboNeedsAssessmentPage() {
             { label: 'Priority', value: <StatusBadge meta={URGENCY[a.priority]} size="sm" /> },
             { label: 'Estimated people affected', value: a.estimatedAffected === null ? null : formatNumber(a.estimatedAffected) },
             { label: 'Age group', value: a.ageGroup },
+            { label: 'Gender breakdown', value: a.genderBreakdown },
             { label: 'Parish / village', value: [a.parish, a.village].filter(Boolean).join(' · ') || null },
             { label: 'Evidence source', value: a.evidenceSource, wide: true },
             { label: 'Existing interventions', value: a.existingInterventions, wide: true },
@@ -110,6 +113,18 @@ export function CboNeedsAssessmentPage() {
         <div className="space-y-4">
           <SectionCard title="Documents"><FileList files={a.files} /></SectionCard>
           <SectionCard title="Recorded"><p className="text-sm text-ink-muted">{formatDateTime(a.createdAt)}{a.createdBy && ` by ${a.createdBy.fullName}`}</p></SectionCard>
+          {(a.relatedPublished?.length ?? 0) > 0 && (
+            <SectionCard title="Related published figures" description={a.relatedPublishedNote}>
+              <ul className="space-y-2 text-sm">
+                {a.relatedPublished?.map((item) => (
+                  <li key={item.id}>
+                    <a href={item.source.url} target="_blank" rel="noreferrer" className="font-medium text-brand-700 hover:underline">{item.title}</a>
+                    <p className="text-xs text-ink-muted">{item.classificationLabel} · {item.geographicArea} · {item.dataPeriod} · {item.source.organization}</p>
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
         </div>
       </div>
     </>
@@ -129,6 +144,7 @@ const schema = z.object({
   description: z.string().trim().min(20, 'Describe the challenge in at least 20 characters').max(4000),
   estimatedAffected: z.string().trim().regex(/^\d*$/, 'Enter a whole number'),
   ageGroup: z.string().trim().max(80),
+  genderBreakdown: z.string().trim().max(200),
   evidenceSource: z.string().trim().min(5, 'Say how you know (e.g. household visits, local leaders)').max(1000),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'], 'Choose the priority'),
   existingInterventions: z.string().trim().max(2000),
@@ -153,7 +169,7 @@ function NeedsForm({ existing }: { existing?: NeedsAssessment }) {
     defaultValues: {
       title: existing?.title ?? '', district: existing?.district ?? '', subcounty: existing?.subcounty ?? '', parish: existing?.parish ?? '', village: existing?.village ?? '',
       assessmentDate: existing?.assessmentDate.slice(0, 10) ?? '', category: existing?.category ?? '', description: existing?.description ?? '',
-      estimatedAffected: existing?.estimatedAffected == null ? '' : String(existing.estimatedAffected), ageGroup: existing?.ageGroup ?? '',
+      estimatedAffected: existing?.estimatedAffected == null ? '' : String(existing.estimatedAffected), ageGroup: existing?.ageGroup ?? '', genderBreakdown: existing?.genderBreakdown ?? '',
       evidenceSource: existing?.evidenceSource ?? '', priority: existing?.priority, existingInterventions: existing?.existingInterventions ?? '',
       unmetNeeds: existing?.unmetNeeds ?? '', recommendedSupport: existing?.recommendedSupport ?? '',
     },
@@ -161,7 +177,7 @@ function NeedsForm({ existing }: { existing?: NeedsAssessment }) {
   const save = useActionMutation({
     mutationFn: (v: Values) => {
       const input = {
-        ...v, category: v.category as SupportCategory, parish: v.parish || undefined, village: v.village || undefined, ageGroup: v.ageGroup || undefined,
+        ...v, category: v.category as SupportCategory, parish: v.parish || undefined, village: v.village || undefined, ageGroup: v.ageGroup || undefined, genderBreakdown: v.genderBreakdown || undefined,
         existingInterventions: v.existingInterventions || undefined, estimatedAffected: v.estimatedAffected === '' ? undefined : Number(v.estimatedAffected),
         documentIds: documents.map((d) => d.id),
       };
@@ -195,6 +211,7 @@ function NeedsForm({ existing }: { existing?: NeedsAssessment }) {
               <TextareaField control={form.control} name="description" label="Challenge observed" rows={5} maxLength={4000} className="sm:col-span-2" />
               <TextField control={form.control} name="estimatedAffected" label="Estimated people affected" optional inputMode="numeric" />
               <TextField control={form.control} name="ageGroup" label="Age group" optional placeholder="e.g. 10–17 years" />
+              <TextField control={form.control} name="genderBreakdown" label="Gender breakdown" optional placeholder="Only if you recorded it" />
               <TextareaField control={form.control} name="evidenceSource" label="Evidence source" rows={2} maxLength={1000} className="sm:col-span-2" description="How you know: household visits, local leaders, school records…" />
               <TextareaField control={form.control} name="existingInterventions" label="Existing interventions" optional rows={2} maxLength={2000} className="sm:col-span-2" />
               <TextareaField control={form.control} name="unmetNeeds" label="Unmet needs" rows={2} maxLength={2000} className="sm:col-span-2" />

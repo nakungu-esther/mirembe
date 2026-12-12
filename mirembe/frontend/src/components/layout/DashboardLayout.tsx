@@ -13,6 +13,10 @@ import { errorMessage } from '@/services/api';
 import { initials } from '@/utils/format';
 import { Sidebar } from './Sidebar';
 import { NotificationMenu } from './NotificationMenu';
+import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
+import { languageByCode } from '@/i18n/languages';
+import { useLanguage } from '@/i18n/LanguageProvider';
+import { translateText } from '@/i18n/translate';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 
 export interface RouteHandle { crumb?: string }
@@ -20,13 +24,14 @@ export interface RouteHandle { crumb?: string }
 
 export function DashboardLayout() {
   const user = useCurrentUser();
+  const language = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
   const pending = !!user.organization && user.organization.verificationStatus !== 'VERIFIED';
   const blocked = pending && !ALLOWED_WHILE_PENDING.includes(pathname);
 
   return (
-    <div className="min-h-screen bg-mist-100 lg:pl-60">
+    <div className="min-h-screen bg-[linear-gradient(180deg,#fbfafd_0%,#f4f0f8_280px,#f6f3fa_100%)] lg:pl-60">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">
         <Sidebar user={user} />
       </aside>
@@ -37,12 +42,14 @@ export function DashboardLayout() {
         </SheetContent>
       </Sheet>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-mist-300 bg-white/95 px-3 backdrop-blur sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-mist-200/80 bg-white/80 px-3 backdrop-blur-md sm:px-6 lg:px-8">
         <Button variant="ghost" size="icon-sm" className="-ml-1 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
           <Menu className="size-5" />
         </Button>
         <Breadcrumbs />
         <div className="ml-auto flex items-center gap-1.5">
+          {!languageByCode(language).complete && <p className="hidden max-w-56 truncate text-[11px] text-ink-subtle xl:block" title={translateText('This language is not fully translated yet. Missing text is shown in English.')}>{translateText('This language is not fully translated yet. Missing text is shown in English.')}</p>}
+          <LanguageSwitcher />
           <NotificationMenu />
           <UserMenu />
         </div>
@@ -72,9 +79,9 @@ function Breadcrumbs() {
             <li key={c.path} className={`flex min-w-0 items-center gap-1.5 ${!last ? 'hidden sm:flex' : ''}`}>
               {i > 0 && <ChevronRight className="hidden size-3.5 shrink-0 text-ink-subtle sm:block" />}
               {last ? (
-                <span className="truncate font-semibold text-ink" aria-current="page">{c.crumb}</span>
+                <span className="truncate font-semibold text-ink" aria-current="page">{translateText(c.crumb)}</span>
               ) : (
-                <Link to={c.path} className="truncate text-ink-muted hover:text-brand-700">{c.crumb}</Link>
+                <Link to={c.path} className="truncate text-ink-muted hover:text-brand-700">{translateText(c.crumb)}</Link>
               )}
             </li>
           );
@@ -115,7 +122,7 @@ function UserMenu() {
           <span className="grid size-8 place-items-center rounded-full bg-brand-600 text-xs font-semibold text-white">{initials(user.fullName)}</span>
           <span className="hidden text-left leading-tight md:block">
             <span className="block max-w-40 truncate text-[13px] font-semibold text-ink">{user.fullName}</span>
-            <span className="block text-[11px] text-ink-subtle">{user.role === 'ADMIN' ? 'Administrator' : ROLE_SHORT[user.role]}</span>
+            <span className="block text-[11px] text-ink-subtle">{translateText(user.role === 'ADMIN' ? 'Administrator' : ROLE_SHORT[user.role])}</span>
           </span>
           <ChevronDown className="hidden size-3.5 text-ink-subtle md:block" />
         </button>

@@ -142,6 +142,10 @@ export interface NeedsAssessment {
   description?: string;
   estimatedAffected: number | null;
   ageGroup?: string | null;
+  genderBreakdown?: string | null;
+  archivedAt?: string | null;
+  relatedPublished?: { id: string; title: string; classificationLabel: string; dataPeriod: string; geographicArea: string; source: { organization: string; url: string } }[];
+  relatedPublishedNote?: string;
   evidenceSource?: string;
   priority: Urgency;
   existingInterventions?: string | null;

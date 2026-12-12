@@ -44,6 +44,7 @@ export function OrganisationProfile({ org }: { org: PublicOrganisationProfile })
                 </div>
                 <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">{org.name}</h1>
                 <p className="mt-2 flex items-center gap-1.5 text-mist-100/75"><MapPin className="size-4" />{org.district}{org.address ? ` · ${org.address}` : ''}</p>
+                <p className="mt-2 text-sm text-mist-100/80">Mirembe does not charge people for referrals. <Link to={`/report-concern?organisation=${org.id}&name=${encodeURIComponent(org.name)}`} className="font-semibold text-white underline">Report a concern</Link> if an organisation asks for payment or misrepresents its services.</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -162,7 +163,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 
 function Panel({ title, icon: Icon, children }: { title: string; icon: typeof Clock; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-mist-300 bg-white p-5 shadow-card">
+    <section className="surface p-5">
       <h2 className="mb-4 flex items-center gap-2 font-semibold text-ink"><Icon className="size-4 text-brand-500" />{title}</h2>
       {children}
     </section>

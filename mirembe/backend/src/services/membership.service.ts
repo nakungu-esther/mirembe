@@ -21,11 +21,11 @@ async function notifyMembershipStaff(db: Prisma.TransactionClient, organizationI
 
 /** A member of the public applies to a verified CBO. */
 export async function submitPublicApplication(organizationId: string, input: z.infer<typeof publicMembershipBody>, ip?: string) {
-  const { website: _honeypot, consent: _consent, ...data } = input;
+  const { website: _honeypot, consent: _consent, language, ...data } = input;
   return prisma.$transaction(async (tx) => {
     const cbo = await tx.organization.findFirst({ where: { id: organizationId, type: 'CBO', verificationStatus: 'VERIFIED' }, select: { id: true } });
     if (!cbo) throw notFound('Organisation');
-    const application = await tx.membershipApplication.create({ data: { ...data, organizationId, consentedAt: new Date(), source: 'PUBLIC' } });
+    const application = await tx.membershipApplication.create({ data: { ...data, organizationId, consentedAt: new Date(), source: 'PUBLIC', submittedLanguage: language ?? 'en' } });
     await notifyMembershipStaff(tx, organizationId, {
       type: 'MEMBERSHIP_APPLICATION', title: 'New membership application',
       message: `${data.fullName} (${data.district}) has applied to become a member.`, link: links.cboMembership(application.id),
@@ -38,11 +38,11 @@ export async function submitPublicApplication(organizationId: string, input: z.i
 
 /** Staff record an application received on paper or in person. */
 export async function recordApplication(input: z.infer<typeof recordMembershipBody>, user: OrgUser, ip?: string) {
-  const { consent: _consent, documentIds, ...data } = input;
+  const { consent: _consent, documentIds, language, ...data } = input;
   return prisma.$transaction(async (tx) => {
     const files = await assertOwnFiles(tx, user.organizationId, documentIds, 'MEMBERSHIP');
     const application = await tx.membershipApplication.create({
-      data: { ...data, documentIds: files, organizationId: user.organizationId, consentedAt: new Date(), source: 'RECORDED', recordedById: user.id },
+      data: { ...data, documentIds: files, organizationId: user.organizationId, consentedAt: new Date(), source: 'RECORDED', recordedById: user.id, submittedLanguage: language ?? 'en' },
     });
     await notifyMembershipStaff(tx, user.organizationId, {
       type: 'MEMBERSHIP_APPLICATION', title: 'New membership application',

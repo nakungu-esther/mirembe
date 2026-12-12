@@ -1,4 +1,5 @@
 export const URSB_SEARCH_URL = 'https://eregistry.ursb.go.ug/search';
+export const NGO_BUREAU_REGISTER_URL = 'https://ngobureau.go.ug/en/updated-national-ngo-register';
 
 export type UrsbLookupResult =
   | { outcome: 'MANUAL_CONFIRMATION_REQUIRED'; portalUrl: string }

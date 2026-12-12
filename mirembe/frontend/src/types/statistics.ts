@@ -1,8 +1,8 @@
 // National social statistics (externally published, verified by administrators) and Mirembe
 // platform impact (counted from platform records). Two separate datasets with separate types.
 
-export type StatisticCategory = 'EDUCATION' | 'STREET_CONNECTED_CHILDREN' | 'SUBSTANCE_USE' | 'CHILD_PROTECTION' | 'POVERTY_BASIC_NEEDS';
-export type StatisticUnit = 'PERCENT' | 'COUNT';
+export type StatisticCategory = 'EDUCATION' | 'STREET_CONNECTED_CHILDREN' | 'SUBSTANCE_USE' | 'CHILD_PROTECTION' | 'POVERTY_BASIC_NEEDS' | 'DISABILITY' | 'FOOD_INSECURITY' | 'GENDER_BASED_VIOLENCE' | 'HEALTHCARE' | 'SHELTER';
+export type StatisticUnit = 'PERCENT' | 'COUNT' | 'RATE_PER_1000' | 'RATE_PER_100000';
 export type StatisticValueQualifier = 'EXACT' | 'APPROXIMATE' | 'AT_LEAST';
 export type GeographicLevel = 'NATIONAL' | 'REGIONAL' | 'SUB_REGIONAL' | 'DISTRICT' | 'CITY' | 'COMMUNITY' | 'STUDY_POPULATION';
 export type StatisticVerificationStatus = 'PENDING_REVIEW' | 'VERIFIED' | 'REJECTED' | 'ARCHIVED';
@@ -34,6 +34,8 @@ export interface PublicStatistic {
   sourceLocation: string | null;
   methodology: string;
   caveats: string | null;
+  classification: 'OFFICIAL_UGANDA_STATISTIC' | 'UGANDA_RESEARCH_FINDING' | 'HISTORICAL_UGANDA_ESTIMATE' | 'DISTRICT_ADMINISTRATIVE_STATISTIC' | 'CBO_REPORTED_ESTIMATE';
+  classificationLabel: string;
   isHeadline: boolean;
   lastVerifiedAt: string | null;
   outdated: boolean;
@@ -51,6 +53,8 @@ export interface StatisticTrend {
   breakdown: string | null;
   populationGroup: string;
   dataPeriods: string[];
+  direction?: 'INCREASING' | 'DECREASING' | 'NO_MEANINGFUL_CHANGE' | 'INSUFFICIENT_COMPARABLE_DATA';
+  missingYears?: number[];
   points: ChartPoint[];
   sources: ChartSource[];
   caveats: string[];

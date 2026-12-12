@@ -6,7 +6,7 @@ export function StatGridSkeleton({ count = 4 }: { count?: number }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex gap-3 rounded-xl border border-mist-300 bg-white p-4 shadow-card">
+        <div key={i} className="flex gap-3 surface p-4">
           <Skeleton className="size-9 rounded-lg" />
           <div className="flex-1"><Skeleton className="h-3.5 w-28" /><Skeleton className="mt-2 h-6 w-14" /></div>
         </div>
@@ -37,7 +37,7 @@ export function PageSkeleton() {
         <Skeleton className="mt-3 h-4 w-96 max-w-full" />
       </div>
       <StatGridSkeleton />
-      <div className="rounded-xl border border-mist-300 bg-white shadow-card"><TableSkeleton /></div>
+      <div className="surface"><TableSkeleton /></div>
     </div>
   );
 }

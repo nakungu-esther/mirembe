@@ -62,6 +62,9 @@ enum ServiceAvailability {
   LIMITED
   WAITLIST
   UNAVAILABLE
+  FULL
+  TEMPORARILY_UNAVAILABLE
+  CLOSED
 }
 
 /**
@@ -234,6 +237,16 @@ model User {
   reviewedCompliance    ComplianceReport[]             @relation("ComplianceReviewer")
   caseOutcomes          CaseOutcome[]
   escalationNotes       EscalationNote[]
+  workflowEvents        WorkflowEvent[]
+  aiInteractions        AiInteraction[]
+  recommendations       Recommendation[]
+  correctedSummaries    CaseSummary[]          @relation("SummaryCorrector")
+  cancelledAutomationTasks AutomationTask[]    @relation("AutomationCanceller")
+  fraudInvestigations       FraudAlert[]               @relation("FraudAlertInvestigator")
+  complaintInvestigations   FraudComplaint[]           @relation("FraudComplaintInvestigator")
+  reportedComplaints        FraudComplaint[]           @relation("FraudComplaintReporter")
+  operationalVerifications  OperationalVerification[]
+  representativeVerifications RepresentativeVerification[]
 
   @@index([organizationId])
   @@index([role])
@@ -326,6 +339,16 @@ model Organization {
   membershipApplications MembershipApplication[]
   needsAssessments       NeedsAssessment[]
   complianceReports      ComplianceReport[]
+  workflowEvents         WorkflowEvent[]
+  automationTasks        AutomationTask[]
+  aiInteractions         AiInteraction[]
+  recommendationsRequested Recommendation[] @relation("RecommendationOwner")
+  recommendationsReceived  Recommendation[] @relation("RecommendedProvider")
+  caseSummaries          CaseSummary[]
+  fraudAlerts            FraudAlert[]
+  fraudComplaints        FraudComplaint[]
+  operationalVerifications OperationalVerification[]
+  representativeVerifications RepresentativeVerification[]
 
   @@index([type, verificationStatus])
   @@index([verificationStatus, verificationExpiresAt])
@@ -377,11 +400,19 @@ model PublicReport {
   referenceNumber   String          @unique
   category          SupportCategory
   district          String
+  subcounty         String?
   community         String
   description       String
   peopleAffected    Int
+  urgency           Urgency         @default(MEDIUM)
   reporterName      String?
   reporterContact   String?
+  // The reporter agreed the report may be shared with the organisations asked to help.
+  consentToShare    Boolean         @default(false)
+  // Hash of the code shown once at submission. Required to track reports that have one.
+  trackingCodeHash  String?
+  // BCP 47 primary language the reporter was using. The description itself is stored unchanged.
+  submittedLanguage String          @default("en")
   status            ReportStatus    @default(SUBMITTED)
   cboVisibility   CboReportVisibility @default(ACTIVE)
   reviewNotes       String?
@@ -473,6 +504,10 @@ model SupportRequest {
   referrals         Referral[]
   outcomes          CaseOutcome[]
   escalationHistory EscalationNote[]
+  workflowEvents    WorkflowEvent[]
+  automationTasks   AutomationTask[]
+  recommendations   Recommendation[]
+  caseSummaries     CaseSummary[]
 
   @@index([cboId, status])
   @@index([status, responseDeadline])
@@ -491,6 +526,8 @@ model Referral {
   alternativeFor     Referral?      @relation("AlternativeReferrals", fields: [alternativeForId], references: [id], onDelete: Restrict)
   alternatives       Referral[]     @relation("AlternativeReferrals")
   followUps          ReferralFollowUp[]
+  workflowEvents     WorkflowEvent[]
+  automationTasks    AutomationTask[]
   documentIds        String[]       @default([])
   caseReference      String?
   category           SupportCategory?
@@ -729,6 +766,151 @@ model VerificationDocument {
   @@index([organizationId])
 }
 
+enum FraudAlertKind {
+  DUPLICATE_REGISTRATION_NUMBER
+  DUPLICATE_DOCUMENT
+  NAME_MISMATCH
+  REPEATED_REGISTRATION
+  EXPIRED_PERMIT
+  PROFILE_CHANGE
+}
+
+enum FraudAlertStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  DISMISSED
+  CONFIRMED
+}
+
+enum FraudComplaintCategory {
+  FAKE_ORGANISATION
+  IMPERSONATION
+  FORGED_CERTIFICATE
+  UNAUTHORISED_FUNDRAISING
+  PAYMENT_FOR_REFERRAL
+  SERVICE_MISREPRESENTATION
+  BENEFICIARY_MISUSE
+  OTHER
+}
+
+enum FraudComplaintStatus {
+  SUBMITTED
+  UNDER_INVESTIGATION
+  ADDITIONAL_INFORMATION_REQUIRED
+  SUBSTANTIATED
+  UNSUBSTANTIATED
+  RESOLVED
+  CLOSED
+}
+
+enum OperationalCheckKind {
+  OFFICE_ADDRESS
+  CONTACT
+  SITE_VISIT
+  SERVICE
+  CAPACITY
+}
+
+enum RepresentativeCheckStatus {
+  RECORDED
+  CONTACT_CHECKED
+  AUTHORISATION_ON_FILE
+}
+
+/**
+ * An explainable suspicion. It never approves, rejects or suspends an organisation by itself.
+ * A person investigates it and records what they found.
+ */
+model FraudAlert {
+  id              String           @id @default(uuid())
+  organizationId  String
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  kind            FraudAlertKind
+  status          FraudAlertStatus @default(OPEN)
+  fingerprint     String
+  summary         String
+  evidence        Json
+  investigatorId  String?
+  investigator    User?            @relation("FraudAlertInvestigator", fields: [investigatorId], references: [id], onDelete: SetNull)
+  findings        String?
+  resolvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([status, createdAt])
+  @@index([organizationId, kind, fingerprint])
+}
+
+/**
+ * A report that an organisation may be misusing the platform. Submitting one does not suspend the organisation.
+ * Reporter contact is visible only to administrators.
+ */
+model FraudComplaint {
+  id                  String                 @id @default(uuid())
+  referenceNumber     String                 @unique
+  organizationId      String?
+  organization        Organization?          @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organisationName    String
+  category            FraudComplaintCategory
+  description         String
+  confidential        Boolean                @default(true)
+  reporterName        String?
+  reporterContact     String?
+  reporterUserId      String?
+  reporter            User?                  @relation("FraudComplaintReporter", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  status              FraudComplaintStatus   @default(SUBMITTED)
+  investigatorId      String?
+  investigator        User?                  @relation("FraudComplaintInvestigator", fields: [investigatorId], references: [id], onDelete: SetNull)
+  investigationNotes  String?
+  resolution          String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@index([status, createdAt])
+  @@index([organizationId])
+}
+
+/** A reviewer's record that an organisation was checked in operation. A site visit requires stored evidence. */
+model OperationalVerification {
+  id                 String               @id @default(uuid())
+  organizationId     String
+  organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  kind               OperationalCheckKind
+  observedAt         DateTime
+  notes              String
+  locationNote       String?
+  evidenceDocumentId String?
+  reviewerId         String
+  reviewer           User                 @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  createdAt          DateTime             @default(now())
+
+  @@index([organizationId, kind])
+}
+
+/**
+ * Contact and authorisation evidence for a named representative.
+ * A matching email domain or a phone number does not prove legal authority.
+ */
+model RepresentativeVerification {
+  id                       String                     @id @default(uuid())
+  organizationId           String
+  organization             Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  fullName                 String
+  position                 String
+  email                    String
+  phone                    String?
+  relationship             String
+  emailDomainMatchesWebsite Boolean
+  authorisationDocumentId  String?
+  status                   RepresentativeCheckStatus
+  note                     String
+  reviewerId               String
+  reviewer                 User                       @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  createdAt                DateTime                   @default(now())
+
+  @@index([organizationId])
+}
+
 // ---------- Counselling (rehabilitation centres) ----------
 
 /**
@@ -913,6 +1095,18 @@ enum StatisticVerificationStatus {
   VERIFIED
   REJECTED
   ARCHIVED
+}
+
+/**
+ * What kind of evidence a figure is. A research sample is never stored as an official national statistic.
+ * CBO observations stay on NeedsAssessment and are not rows in SocialStatistic.
+ */
+enum StatisticClassification {
+  OFFICIAL_UGANDA_STATISTIC
+  UGANDA_RESEARCH_FINDING
+  HISTORICAL_UGANDA_ESTIMATE
+  DISTRICT_ADMINISTRATIVE_STATISTIC
+  CBO_REPORTED_ESTIMATE
 }
 
 /**
@@ -1242,6 +1436,7 @@ model SocialStatistic {
   validationChecks   Json?
   importJobId        String?
   verificationMethod VerificationMethod?
+  classification      StatisticClassification     @default(OFFICIAL_UGANDA_STATISTIC)
   verificationStatus StatisticVerificationStatus @default(PENDING_REVIEW)
   lastVerifiedAt     DateTime?
   reviewedById       String?
@@ -1341,6 +1536,7 @@ model StoredFile {
   createdAt      DateTime          @default(now())
 
   @@index([organizationId, purpose])
+  @@index([sha256])
 }
 
 enum MembershipStatus {
@@ -1370,6 +1566,8 @@ model MembershipApplication {
   consentedAt        DateTime
   // PUBLIC: submitted by the applicant; RECORDED: entered by CBO staff from a paper form.
   source             String           @default("PUBLIC")
+  // BCP 47 primary language the applicant was using. The application text is stored unchanged.
+  submittedLanguage  String           @default("en")
   recordedById       String?
   recordedBy         User?            @relation("MembershipRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
   status             MembershipStatus @default(PENDING)
@@ -1405,12 +1603,14 @@ model NeedsAssessment {
   description           String
   estimatedAffected     Int?
   ageGroup              String?
+  genderBreakdown       String?
   evidenceSource        String
   priority              Urgency
   existingInterventions String?
   unmetNeeds            String
   recommendedSupport    String
   documentIds           String[]        @default([])
+  archivedAt            DateTime?
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 
@@ -1517,4 +1717,161 @@ model EscalationNote {
   createdAt        DateTime           @default(now())
 
   @@index([supportRequestId, createdAt])
+}
+
+// ---------- Intelligence: advisory records, separate from human decisions ----------
+
+enum WorkflowEventType {
+  REPORT_ASSIGNED
+  SUPPORT_REQUEST_CREATED
+  REFERRAL_SUBMITTED
+  REFERRAL_DISPATCHED
+  REFERRAL_ACCEPTED
+  REFERRAL_DECLINED
+  INFORMATION_REQUESTED
+  REFERRAL_UNANSWERED
+  INTERVENTION_STARTED
+  INTERVENTION_PROGRESSED
+  INTERVENTION_COMPLETED
+  OUTCOME_CONFIRMED
+  CASE_ESCALATED
+}
+
+enum AutomationTaskStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+enum AiInteractionStatus {
+  SUCCEEDED
+  UNAVAILABLE
+  INVALID_OUTPUT
+  FAILED
+}
+
+enum RecommendationFeedback {
+  HELPFUL
+  NOT_HELPFUL
+  OVERRIDDEN
+}
+
+/// One transition in a case. Retries use the same idempotency key and do not insert a second row.
+model WorkflowEvent {
+  id               String            @id @default(uuid())
+  type             WorkflowEventType
+  idempotencyKey   String            @unique
+  organizationId   String
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId          String?
+  actor            User?             @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  supportRequestId String?
+  supportRequest   SupportRequest?   @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  referralId       String?
+  referral         Referral?         @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  reportId         String?
+  createdAt        DateTime          @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([supportRequestId, createdAt])
+}
+
+/// A follow-up created from a workflow event. People complete or cancel it; nothing here closes a case.
+model AutomationTask {
+  id               String               @id @default(uuid())
+  organizationId   String
+  organization     Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supportRequestId String?
+  supportRequest   SupportRequest?      @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  referralId       String?
+  referral         Referral?            @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  kind             String
+  dueAt            DateTime?
+  status           AutomationTaskStatus @default(PENDING)
+  idempotencyKey   String               @unique
+  cancelledById    String?
+  cancelledBy      User?                @relation("AutomationCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([organizationId, status, dueAt])
+}
+
+/// Audit of an AI call. Stores status and record ids, not the case text and not the provider key.
+model AiInteraction {
+  id             String              @id @default(uuid())
+  actorId        String
+  actor          User                @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  organizationId String?
+  organization   Organization?       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purpose        String
+  model          String?
+  status         AiInteractionStatus
+  durationMs     Int?
+  recordRefs     Json
+  createdAt      DateTime            @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([purpose, status])
+}
+
+/// A ranked provider suggestion. Selection and feedback are human actions and do not send a referral.
+model Recommendation {
+  id               String                  @id @default(uuid())
+  batchId          String
+  organizationId   String
+  organization     Organization            @relation("RecommendationOwner", fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId          String
+  actor            User                    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  supportRequestId String?
+  supportRequest   SupportRequest?         @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  providerId       String
+  provider         Organization            @relation("RecommendedProvider", fields: [providerId], references: [id], onDelete: Cascade)
+  score            Int
+  explanation      String
+  rejectionReasons String[]                @default([])
+  selected         Boolean                 @default(false)
+  selectedAt       DateTime?
+  feedback         RecommendationFeedback?
+  feedbackNote     String?
+  source           String                  @default("DETERMINISTIC")
+  createdAt        DateTime                @default(now())
+
+  @@index([organizationId, supportRequestId, createdAt])
+  @@index([batchId])
+}
+
+/// A case summary grounded in record ids. A null summary means no language model ran. Corrections replace the generated text for display.
+model CaseSummary {
+  id               String         @id @default(uuid())
+  supportRequestId String
+  supportRequest   SupportRequest @relation(fields: [supportRequestId], references: [id], onDelete: Cascade)
+  organizationId   String
+  organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceIds        Json
+  facts            Json
+  summary          String?
+  generatedBy      String
+  model            String?
+  correctedText    String?
+  correctedById    String?
+  correctedBy      User?          @relation("SummaryCorrector", fields: [correctedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime       @default(now())
+
+  @@index([supportRequestId, createdAt])
+}
+
+/// A human translation stored beside an organisation or service field. It never replaces the original text.
+model ContentTranslation {
+  id         String   @id @default(uuid())
+  entityType String
+  entityId   String
+  field      String
+  language   String
+  text       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([entityType, entityId, field, language])
+  @@index([entityType, entityId, language])
 }

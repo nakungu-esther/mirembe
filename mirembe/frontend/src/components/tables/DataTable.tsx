@@ -43,7 +43,7 @@ export function DataTable<T>({ columns, data, isLoading, error, onRetry, meta, o
   const table = useReactTable({ data: data ?? [], columns, getCoreRowModel: getCoreRowModel(), manualPagination: true });
 
   return (
-    <div className={cn('overflow-hidden rounded-xl border border-mist-300 bg-white shadow-card', className)}>
+    <div className={cn('surface overflow-hidden', className)}>
       {isLoading ? (
         <TableSkeleton columns={Math.min(columns.length + Number(hasActions), 6)} />
       ) : error ? (

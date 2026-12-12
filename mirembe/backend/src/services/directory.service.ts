@@ -8,6 +8,7 @@ import { notFound } from '../utils/errors.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { mustHideExactLocation } from '../utils/location.js';
 import { PUBLIC_SERVICE, publicOrganisationWhere } from './publicServices.service.js';
+import { applyHumanTranslations } from './contentTranslation.service.js';
 import type { directoryListQuery, directoryMapQuery } from '../validators/directory.validators.js';
 
 export const MAP_CAP = 500;
@@ -94,16 +95,16 @@ function summary(o: Row) {
   };
 }
 
-const RANK: Record<ServiceAvailability, number> = { AVAILABLE: 0, LIMITED: 1, WAITLIST: 2, UNAVAILABLE: 3 };
+const RANK: Record<ServiceAvailability, number> = { AVAILABLE: 0, LIMITED: 1, WAITLIST: 2, UNAVAILABLE: 3, FULL: 4, TEMPORARILY_UNAVAILABLE: 5, CLOSED: 6 };
 
-export async function listDirectory(q: z.infer<typeof directoryListQuery>) {
+export async function listDirectory(q: z.infer<typeof directoryListQuery>, language?: string) {
   const w = where(q);
   // Available organisations first, then by name.
   const [total, rows] = await Promise.all([
     prisma.organization.count({ where: w }),
     prisma.organization.findMany({ where: w, select: summarySelect, orderBy: [{ availability: 'asc' }, { name: 'asc' }], ...pageArgs(q) }),
   ]);
-  return { items: rows.map(summary), meta: pageMeta(q, total) };
+  return { items: await applyHumanTranslations(rows.map(summary), language), meta: pageMeta(q, total) };
 }
 
 export async function mapDirectory(q: Filters) {
@@ -117,7 +118,7 @@ export async function mapDirectory(q: Filters) {
 }
 
 /** 404 for unknown, unverified and lapsed organisations alike. Only publicly listed services are included. */
-export async function getDirectoryOrganisation(id: string) {
+export async function getDirectoryOrganisation(id: string, language?: string) {
   const o = await prisma.organization.findFirst({
     where: { id, ...publicOrganisationWhere() },
     select: {
@@ -138,7 +139,7 @@ export async function getDirectoryOrganisation(id: string) {
   if (!o) throw notFound('Organisation');
   const loc = location(o, o.services.map((s) => s.category));
   const { services, eligibilityCriteria, verificationChecks, locationVisibility: _v, publicLatitude: _a, publicLongitude: _b, ...rest } = o;
-  return {
+  const result = {
     ...rest,
     eligibilitySummary: eligibilityCriteria,
     confirmedChecks: verificationChecks.map((check) => check.kind),
@@ -147,4 +148,6 @@ export async function getDirectoryOrganisation(id: string) {
     address: loc?.precision === 'EXACT' ? o.address : null,
     services,
   };
+  const [translated] = await applyHumanTranslations([result], language);
+  return translated ?? result;
 }

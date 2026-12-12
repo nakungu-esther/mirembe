@@ -1,19 +1,15 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, BadgeCheck, Building2, CheckCircle2, ClipboardCheck, FileText, HandHeart, Network, Search, Eye, AlertTriangle,
+  ArrowRight, BadgeCheck, CheckCircle2, ClipboardCheck, FileText, HandHeart, Network, Search, Eye,
   Compass, Mail, Map as MapIcon, MapPin, MessageCircle, Phone, Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CountUp, Reveal } from '@/components/common/Reveal';
+import { Reveal } from '@/components/common/Reveal';
 import { FindSupportSearch, type SupportSearchValues } from '@/components/directory/FindSupportSearch';
 import { directorySearch, SEARCHED } from '@/hooks/useDirectoryQuery';
-import { ORGANISATION_TYPES, SERVICE_CATEGORIES } from '@/constants/directory';
+import { SERVICE_CATEGORIES } from '@/constants/directory';
 import { SITE } from '@/constants/site';
-import { reportService } from '@/services/reportService';
-import { formatNumber } from '@/utils/format';
 
 export const STEPS = [
   { icon: FileText, title: 'Report', text: 'Anyone can describe a need in their community. No account is required.' },
@@ -29,13 +25,9 @@ export function LandingPage() {
     <>
       <Hero />
       <FindSupport />
-      <LiveFigures />
       <About />
       <HowItWorks />
-      <Problem />
       <Categories />
-      <Signature />
-      <Organisations />
       <Faqs />
       <Contact />
       <FinalCta />
@@ -220,80 +212,6 @@ function About() {
   );
 }
 
-/** Figures computed by the API from the live database. */
-function LiveFigures() {
-  const q = useQuery({ queryKey: ['public-stats'], queryFn: reportService.publicStats, staleTime: 60_000 });
-  const stats = q.data;
-  const figures = [
-    { label: 'Community reports received', value: stats?.reportsReceived },
-    { label: 'Verified CBOs and NGOs', value: stats ? stats.verifiedCbos + stats.verifiedNgos : undefined },
-    { label: 'Referrals sent to NGOs', value: stats?.referralsSent },
-    { label: 'Support requests resolved', value: stats?.requestsResolved },
-  ];
-
-  return (
-    <section id="impact" aria-labelledby="impact-heading" className="scroll-mt-24 bg-[#fcfaf7] py-8 sm:py-12">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <header className="text-center">
-          <h2 id="impact-heading" className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Our impact in numbers</h2>
-          <p className="mt-2 text-sm text-ink-muted">Activity recorded on Mirembe</p>
-        </header>
-        {q.isError && !stats ? (
-          <p className="mt-5 border-t border-brand-100 pt-5 text-center text-sm text-ink-muted">Figures are unavailable right now.</p>
-        ) : (
-          <dl aria-busy={q.isLoading} className="mt-5 grid grid-cols-2 border-y border-brand-200 lg:grid-cols-4">
-            {figures.map((figure) => (
-              <div key={figure.label} className="flex min-w-0 flex-col items-center gap-2 px-3 py-4 text-center odd:border-r odd:border-brand-200 max-lg:nth-[n+3]:border-t max-lg:nth-[n+3]:border-brand-200 sm:px-5 sm:py-5 lg:border-r lg:border-brand-200 lg:last:border-r-0">
-                <dt className="order-last max-w-[22ch] text-sm leading-snug font-medium text-ink-muted">{figure.label}</dt>
-                <dd className="tabular text-3xl leading-none font-bold tracking-tight text-brand-800 sm:text-4xl lg:text-5xl">
-                  {figure.value === undefined ? <Skeleton className="h-[1em] w-[1.5em] bg-brand-100" /> : (
-                    <>
-                      <span className="sr-only">{formatNumber(figure.value)}</span>
-                      <span aria-hidden="true"><CountUp value={figure.value} format={formatNumber} /></span>
-                    </>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Problem() {
-  const points = [
-    { icon: Building2, title: 'Organisations work in isolation', text: 'Community groups and NGOs rarely see each other’s work, so help is duplicated in some places and missing in others.' },
-    { icon: AlertTriangle, title: 'One “no” can end the search', text: 'A request sent to a single NGO stalls when that NGO cannot help, and nobody notices.' },
-    { icon: Eye, title: 'Nobody can see the outcome', text: 'People who report a need rarely learn whether anyone acted on it.' },
-  ];
-  return (
-    <section className="grain relative overflow-hidden bg-ink py-20 text-white lg:py-28">
-      <img aria-hidden src="/images/classroom.jpg" alt="" loading="lazy" className="absolute inset-0 size-full animate-ken-burns object-cover opacity-50" />
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-ink via-ink/80 to-brand-900/45" />
-      <div className="relative z-[2] mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
-        <Reveal>
-          <p className="text-xs font-semibold tracking-[0.14em] text-brand-300 uppercase" id="why">Why Mirembe</p>
-          <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-[2.2rem] sm:leading-[1.15]">Needs get lost between the person who sees them and the organisation that can help.</h2>
-          <p className="mt-6 max-w-lg text-lg text-white/70">Mirembe keeps every request visible from the first report to a confirmed outcome, and flags any request that nobody has taken on.</p>
-        </Reveal>
-        <ul className="grid content-center gap-3">
-          {points.map((p, i) => (
-            <Reveal as="li" key={p.title} delay={i * 130} className="group flex gap-5 rounded-2xl bg-white/[0.06] p-6 ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-white/[0.1]">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-brand-200 ring-1 ring-white/15 transition-colors group-hover:bg-brand-500 group-hover:text-white"><p.icon className="size-5" /></span>
-              <span>
-                <span className="block text-lg font-semibold text-white">{p.title}</span>
-                <span className="mt-1 block text-[15px] text-white/65">{p.text}</span>
-              </span>
-            </Reveal>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 function HowItWorks() {
   return (
     <section aria-labelledby="process-heading" className="scroll-mt-24 bg-[#fcfaf7] py-10 sm:py-14" id="how">
@@ -337,72 +255,6 @@ function HowItWorks() {
   );
 }
 
-function CoordinationDiagram() {
-  const ngos = [
-    { y: 34, label: 'Food NGO', answer: 'Accepts', tone: 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/30' },
-    { y: 110, label: 'Health NGO', answer: 'Asks for details', tone: 'bg-amber-400/15 text-amber-100 ring-amber-300/30' },
-    { y: 186, label: 'Shelter NGO', answer: 'Accepts', tone: 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/30' },
-  ];
-  return (
-    <figure className="relative mx-auto w-full max-w-md" aria-label="Illustration: one support request is sent to a food, a health and a shelter NGO, and each answers independently.">
-      <svg viewBox="0 0 400 220" className="w-full overflow-visible" aria-hidden>
-        {ngos.map((n, i) => (
-          <g key={n.label}>
-            <path d={`M118 110 C 190 110, 180 ${n.y}, 252 ${n.y}`} fill="none" stroke="rgb(255 255 255 / 0.14)" strokeWidth="2" />
-            <path d={`M118 110 C 190 110, 180 ${n.y}, 252 ${n.y}`} fill="none" stroke="var(--color-brand-300)" strokeWidth="2" strokeDasharray="4 12" strokeLinecap="round" className="animate-flow" style={{ animationDelay: `${i * -0.4}s` }} />
-          </g>
-        ))}
-      </svg>
-      <div className="absolute top-1/2 left-0 w-[29%] -translate-y-1/2 rounded-2xl bg-white p-3 text-ink shadow-overlay">
-        <span className="grid size-8 place-items-center rounded-lg bg-brand-600 text-white"><FileText className="size-4" /></span>
-        <span className="mt-2 block text-[13px] leading-tight font-semibold">Support request</span>
-        <span className="mt-0.5 block text-[11px] text-ink-muted">sent by a CBO</span>
-      </div>
-      {ngos.map((n, i) => (
-        <div key={n.label} className="pop-in absolute right-0 w-[37%] -translate-y-1/2 rounded-xl bg-white/[0.08] px-3 py-2 ring-1 ring-white/15 backdrop-blur" style={{ top: `${(n.y / 220) * 100}%`, animationDelay: `${300 + i * 180}ms` }}>
-          <span className="block text-[13px] font-semibold text-white">{n.label}</span>
-          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${n.tone}`}>{n.answer}</span>
-        </div>
-      ))}
-    </figure>
-  );
-}
-
-function Signature() {
-  const blocks = [
-    { icon: Network, title: 'One request. Many NGOs.', text: 'A community organisation can send a single support request to several NGOs at the same time. Each NGO accepts, declines or asks for more information on its own, and the CBO sees every answer side by side.', points: ['Food, health and shelter can be covered by different NGOs', 'One NGO’s answer never changes another’s', 'No NGO is asked twice for the same request'] },
-    { icon: ClipboardCheck, title: 'No request left behind.', text: 'If every NGO declines, or nobody answers in time, Mirembe flags the request as unresolved and alerts the CBO and the administrator, who can bring in other organisations. A request is never closed just because the first answers were “no”.', points: ['Automatic alerts when a request stalls', 'Escalation by the administrator', 'Resolved only when the CBO confirms the outcome'] },
-  ];
-  return (
-    <section className="grain relative overflow-hidden bg-brand-900 py-20 text-mist-100 lg:py-28">
-      <img aria-hidden src="/images/community-meeting.jpg" alt="" loading="lazy" className="absolute inset-0 size-full animate-ken-burns object-cover opacity-40 mix-blend-luminosity" />
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-brand-900/55 via-brand-800/80 to-brand-900/95" />
-      <div aria-hidden className="absolute -top-40 -right-40 size-[34rem] rounded-full bg-brand-500/40 blur-3xl" />
-      <div aria-hidden className="absolute -bottom-52 -left-32 size-[30rem] rounded-full bg-brand-400/20 blur-3xl" />
-      <div className="relative z-[2] mx-auto grid max-w-7xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
-        <Reveal className="rounded-[1.75rem] bg-brand-900/40 p-6 shadow-overlay ring-1 ring-white/15 backdrop-blur-xl sm:p-10">
-          <p className="mb-6 text-xs font-semibold tracking-[0.14em] text-brand-200 uppercase">How coordination works</p>
-          <CoordinationDiagram />
-        </Reveal>
-        <div className="space-y-8">
-          {blocks.map((b, i) => (
-            <Reveal key={b.title} delay={i * 150} className="flex gap-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-800 shadow-raised"><b.icon className="size-5" /></span>
-              <div>
-                <h2 className="text-xl font-bold tracking-tight text-white sm:text-[1.4rem]">{b.title}</h2>
-                <p className="mt-2 text-[15px] leading-relaxed text-mist-100/75">{b.text}</p>
-                <ul className="mt-3 space-y-1.5 text-[13.5px] text-mist-100/85">
-                  {b.points.map((t) => <li key={t} className="flex gap-2.5"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand-300" />{t}</li>)}
-                </ul>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Categories() {
   return (
     <section className="py-16 lg:py-24" id="categories">
@@ -435,52 +287,9 @@ function Categories() {
   );
 }
 
-const ORG_POINTS: Record<string, string[]> = {
-  NGO: ['Listed in Find Support for every service you register', 'Receive verified referrals matched to your services', 'Accept, decline or ask for details, then record outcomes'],
-  CBO: ['Receive reports from your area and verify them in person', 'Send one support request to many NGOs at once', 'Be found by families in the districts you serve'],
-  REHABILITATION_CENTRE: ['Register with your facility licence, not an NGO Bureau number', 'Appear in searches for rehabilitation and counselling', 'Show availability so people know when you have space'],
-};
-
-function Organisations() {
-  return (
-    <section className="bg-white py-16 lg:py-24" id="organisations">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <Reveal className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div className="max-w-2xl">
-            <p className="eyebrow">For NGOs, CBOs and rehabilitation centres</p>
-            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-[2rem] sm:leading-tight">Be found by the people who need you</h2>
-            <p className="mt-4 text-ink-muted">Register once and choose the services you provide. After a Mirembe administrator verifies your organisation, those services make you discoverable in Find Support and eligible for referrals.</p>
-          </div>
-          <Button asChild><Link to="/register">Register your organisation <ArrowRight /></Link></Button>
-        </Reveal>
-        <div className="mt-10 grid gap-5 lg:grid-cols-3">
-          {ORGANISATION_TYPES.map((t, i) => {
-            const dark = i === 1;
-            return (
-              <Reveal key={t.value} delay={i * 120} className={`grain group flex flex-col overflow-hidden rounded-[1.5rem] p-7 transition-transform duration-300 hover:-translate-y-1 ${dark ? 'bg-brand-800 text-white shadow-overlay' : 'bg-mist-50 ring-1 ring-mist-300'}`}>
-                <div className="relative z-[2] flex flex-1 flex-col">
-                  <span className={`grid size-12 place-items-center rounded-2xl transition-transform duration-300 group-hover:rotate-6 ${dark ? 'bg-white text-brand-800' : 'bg-brand-600 text-white'}`}><t.icon className="size-6" /></span>
-                  <h3 className={`mt-6 text-xl font-semibold ${dark ? 'text-white' : ''}`}>{t.label}s</h3>
-                  <p className={`mt-2 text-[15px] ${dark ? 'text-white/70' : 'text-ink-muted'}`}>{t.description}</p>
-                  <ul className={`mt-5 flex-1 space-y-2 text-sm ${dark ? 'text-white/90' : 'text-ink'}`}>
-                    {ORG_POINTS[t.value]!.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className={`mt-0.5 size-4 shrink-0 ${dark ? 'text-brand-300' : 'text-brand-500'}`} />{p}</li>)}
-                  </ul>
-                  <Link to={`/register?type=${t.value}`} className={`mt-7 inline-flex items-center gap-1 text-sm font-semibold hover:underline ${dark ? 'text-brand-200' : 'text-brand-700'}`}>Register as {t.short === 'Rehabilitation centre' ? 'a rehabilitation centre' : `an ${t.short}`} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" /></Link>
-                </div>
-              </Reveal>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 const FAQS: [string, string][] = [
   ['Do I need an account to find support or report a need?', 'No. Anyone can search the directory and report a need without signing in. Accounts are only for organisations and Mirembe administrators.'],
   ['Which organisations appear in Find Support?', 'Only NGOs, community-based organisations and rehabilitation centres that a Mirembe administrator has verified. Organisations that are still waiting for verification, or were rejected, are never listed.'],
-  ['How does an organisation appear under a support category?', 'When an organisation registers, it chooses the services it actually provides. It appears in searches only for those services, in the districts it serves.'],
-  ['How does Mirembe verify an organisation?', 'An administrator reviews the registration details and supporting documents the organisation submits, such as its certificate of registration or operating licence, before approving it.'],
   ['What happens after I report a need?', 'An administrator reviews the report and passes it to a local community-based organisation, which checks the need in person and coordinates NGOs that can help. You get a reference number to follow progress.'],
   ['Is my information kept private?', 'Yes. Details in a report are only seen by the administrator and the organisations working on it. Tracking a report shows its progress, not personal details, and organisation profiles never show information about the people they support.'],
   ['Does Mirembe provide support itself?', 'No. Mirembe connects people and communities with organisations that provide support, and keeps track of each request until it is resolved.'],
@@ -523,12 +332,12 @@ function Contact() {
   const details = [
     SITE.contactEmail && { icon: Mail, label: 'Email', value: <a href={`mailto:${SITE.contactEmail}`} className="hover:underline">{SITE.contactEmail}</a> },
     SITE.contactPhone && { icon: Phone, label: 'Phone', value: <a href={`tel:${SITE.contactPhone.replace(/\s/g, '')}`} className="hover:underline">{SITE.contactPhone}</a> },
-    SITE.contactAddress && { icon: MapPin, label: 'Address', value: SITE.contactAddress },
+    SITE.contactAddress && !/^https?:\/\//i.test(SITE.contactAddress) && { icon: MapPin, label: 'Address', value: SITE.contactAddress },
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: React.ReactNode }[];
   const routes = [
     { icon: Compass, text: 'Search verified organisations by service and district.', to: '/find-support', cta: 'Find support' },
     { icon: FileText, text: 'Report it. A local organisation will follow up.', to: '/report', cta: 'Report a need' },
-    { icon: Building2, text: 'Register and list the services you provide.', to: '/register', cta: 'Register your organisation' },
+    { icon: ClipboardCheck, text: 'Use your reference number to see what has happened.', to: '/track', cta: 'Track a report' },
   ];
   return (
     <section className="scroll-mt-24 bg-white py-10 sm:py-14" id="contact">
@@ -536,7 +345,7 @@ function Contact() {
         <div>
           <p className="eyebrow">Contact</p>
           <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-[2rem] sm:leading-tight">Talk to the Mirembe team</h2>
-          <p className="mt-4 text-ink-muted">For questions about the platform, partnerships or an organisation’s verification.</p>
+          <p className="mt-4 text-ink-muted">For questions about finding help or a report you have already sent.</p>
           {details.length > 0 ? (
             <ul className="mt-7 space-y-4">
               {details.map((d) => (

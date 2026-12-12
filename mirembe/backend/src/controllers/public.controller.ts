@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import * as reports from '../services/report.service.js';
 import * as orgs from '../services/organization.service.js';
 import { publicStats } from '../services/analytics.service.js';
-import { submitReportBody, trackParams } from '../validators/report.validators.js';
+import { submitReportBody, trackCodeQuery, trackParams } from '../validators/report.validators.js';
 import { registerOrganizationBody } from '../validators/organization.validators.js';
 import { created, ipOf, ok, paged } from '../utils/http.js';
 import * as directory from '../services/directory.service.js';
@@ -10,6 +10,9 @@ import { directoryIdParams, directoryListQuery, directoryMapQuery } from '../val
 import * as publicServices from '../services/publicServices.service.js';
 import { enquiryBody, publicIdParams, publicServiceSearchQuery } from '../validators/publicServices.validators.js';
 import { sendEnquiry } from '../services/enquiry.service.js';
+import { submissionLanguage } from '../i18n/languages.js';
+
+const requestedLanguage = (req: Request) => submissionLanguage(req.header('accept-language') ?? undefined);
 
 export async function submitReport(req: Request, res: Response) {
   created(res, await reports.submitReport(submitReportBody.parse(req.body), ipOf(req)));
@@ -17,7 +20,7 @@ export async function submitReport(req: Request, res: Response) {
 
 export async function trackReport(req: Request, res: Response) {
   const { referenceNumber } = trackParams.parse(req.params);
-  ok(res, await reports.trackReport(referenceNumber));
+  ok(res, await reports.trackReport(referenceNumber, trackCodeQuery.parse(req.query).code));
 }
 
 export async function stats(_req: Request, res: Response) {
@@ -31,7 +34,7 @@ export async function registerOrganization(req: Request, res: Response) {
 // ---- Public support directory ----
 
 export async function directoryList(req: Request, res: Response) {
-  paged(res, await directory.listDirectory(directoryListQuery.parse(req.query)));
+  paged(res, await directory.listDirectory(directoryListQuery.parse(req.query), requestedLanguage(req)));
 }
 
 export async function directoryMap(req: Request, res: Response) {
@@ -39,7 +42,7 @@ export async function directoryMap(req: Request, res: Response) {
 }
 
 export async function directoryOrganisation(req: Request, res: Response) {
-  ok(res, await directory.getDirectoryOrganisation(directoryIdParams.parse(req.params).id));
+  ok(res, await directory.getDirectoryOrganisation(directoryIdParams.parse(req.params).id, requestedLanguage(req)));
 }
 
 // ---- Find Support (read-only; never creates a report, request or referral) ----

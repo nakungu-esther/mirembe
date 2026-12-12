@@ -1,6 +1,7 @@
 import {
   Accessibility, Baby, Droplets, GraduationCap, HeartHandshake, HeartPulse, Home, LifeBuoy, MessageCircleHeart, Siren, Sprout, Users, Wheat, type LucideIcon, CircleHelp,
 } from 'lucide-react';
+import { translateText } from '@/i18n/translate';
 import type { SupportCategory } from '@/types/api';
 
 export interface CategoryInfo {
@@ -32,4 +33,5 @@ export const CATEGORIES: CategoryInfo[] = [
 
 const byValue = new Map(CATEGORIES.map((c) => [c.value, c]));
 export const categoryInfo = (value: SupportCategory): CategoryInfo => byValue.get(value) ?? CATEGORIES[CATEGORIES.length - 1]!;
-export const categoryLabel = (value: SupportCategory) => categoryInfo(value).label;
+export const categoryLabel = (value: SupportCategory) => translateText(categoryInfo(value).label);
+export const categoryShort = (value: SupportCategory) => translateText(categoryInfo(value).short);

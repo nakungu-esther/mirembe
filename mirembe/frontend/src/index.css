@@ -44,8 +44,8 @@
   --color-ink-muted: #6b6472;
   --color-ink-subtle: #6f6876;
 
-  --shadow-card: 0 1px 2px rgb(23 19 29 / 0.04);
-  --shadow-raised: 0 1px 2px rgb(23 19 29 / 0.05), 0 8px 24px -12px rgb(61 23 109 / 0.18);
+  --shadow-card: 0 1px 2px rgb(23 19 29 / 0.04), 0 12px 32px -20px rgb(61 23 109 / 0.28);
+  --shadow-raised: 0 1px 2px rgb(23 19 29 / 0.05), 0 18px 40px -16px rgb(61 23 109 / 0.32);
   --shadow-overlay: 0 24px 64px -16px rgb(29 10 55 / 0.32);
 
   --text-display: 3.25rem;
@@ -258,6 +258,10 @@
   /* Small uppercase label above a heading */
   .eyebrow {
     @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-600;
+  }
+  /* Shared card: white panel, quiet border, lift off the lavender page. */
+  .surface {
+    @apply rounded-2xl border border-mist-300/90 bg-white shadow-card;
   }
   /* Faint dotted texture for hero and empty areas */
   .bg-dots {

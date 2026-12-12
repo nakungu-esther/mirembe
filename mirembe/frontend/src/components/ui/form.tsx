@@ -13,6 +13,8 @@ import {
 } from "react-hook-form"
 
 import { Label } from "@/components/ui/label"
+import { useLanguage } from "@/i18n/LanguageProvider"
+import { translateText } from "@/i18n/translate"
 
 const Form = FormProvider
 
@@ -137,6 +139,7 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   const { error, formMessageId } = useFormField()
   const body = error ? String(error?.message ?? "") : props.children
 
+  useLanguage()
   if (!body) {
     return null
   }
@@ -148,7 +151,7 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
       className={cn("text-sm text-destructive", className)}
       {...props}
     >
-      {body}
+      {typeof body === "string" ? translateText(body) : body}
     </p>
   )
 }

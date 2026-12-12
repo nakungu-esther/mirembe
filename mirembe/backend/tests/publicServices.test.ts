@@ -272,7 +272,7 @@ describe('Public ids', () => {
     const admin = await createAdmin();
     const token = await login(admin.email);
     const cbo = await prisma.organization.create({ data: { id: NON_RFC_ID, name: 'Imported CBO', type: 'CBO', email: 'cbo@imported.test', district: 'Kampala', verificationStatus: 'VERIFIED' } });
-    const ref = (await api().post('/api/reports').send({ category: 'FOOD', district: 'Kampala', community: 'Kawempe', description: 'Family of five with no food for the past week.', peopleAffected: 5 }).expect(201)).body.data.referenceNumber;
+    const ref = (await api().post('/api/reports').send({ category: 'FOOD', district: 'Kampala', community: 'Kawempe', description: 'Family of five with no food for the past week.', peopleAffected: 5, consent: true }).expect(201)).body.data.referenceNumber;
     const report = await prisma.publicReport.findUniqueOrThrow({ where: { referenceNumber: ref } });
     await api().patch(`/api/admin/reports/${report.id}/review`).set(bearer(token)).send({ action: 'START_REVIEW' }).expect(200);
     await api().patch(`/api/admin/reports/${report.id}/assign`).set(bearer(token)).send({ cboId: cbo.id }).expect(200);

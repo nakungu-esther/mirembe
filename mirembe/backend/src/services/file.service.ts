@@ -7,6 +7,7 @@ import { env } from '../config/env.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import type { CboPermission } from './permissions.js';
 import { audit } from './audit.service.js';
+import { flagDuplicateDocument } from './trust.service.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
 
 /** Accepted document types, recognised from the file's own bytes, never from its name or the client's claim. */
@@ -74,6 +75,7 @@ export async function saveUpload(
   }
 
   // The stored name is random: nothing the client sends ends up in a path.
+  const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   const storageKey = `${crypto.randomUUID()}${TYPES[kind].ext[0]}`;
   await fs.mkdir(uploadRoot(), { recursive: true });
   const target = path.join(uploadRoot(), storageKey);
@@ -83,11 +85,12 @@ export async function saveUpload(
       data: {
         organizationId: user.organizationId, uploadedById: user.id, purpose: input.purpose, label: input.label,
         originalName: name, mimeType: TYPES[kind].mime, sizeBytes: buf.length, storageKey,
-        sha256: crypto.createHash('sha256').update(buf).digest('hex'),
+        sha256,
       },
       select: fileSelect,
     });
     await audit(prisma, { actorId: user.id, action: 'file.uploaded', entityType: 'StoredFile', entityId: file.id, ipAddress: ip, metadata: { purpose: input.purpose, sizeBytes: buf.length } });
+    if (input.purpose === 'VERIFICATION_EVIDENCE') await flagDuplicateDocument({ id: file.id, organizationId: user.organizationId, sha256 });
     return file;
   } catch (err) {
     await fs.rm(target, { force: true });
