@@ -262,3 +262,37 @@ If `services` is missing from the response, the confirmation screen tells the or
 Directory search would benefit from indexes on `Service(category, isActive)` (already present) and on `Organization(verificationStatus, district)`.
 
 Organisations should be able to edit their services, delivery details and availability after registration, so the public listing stays current. Today's `/api/services` endpoints are the place to extend.
+
+---
+
+## Find Support (service search)
+
+Public, read-only, no authentication. Rate limited per IP (`RATE_LIMIT_PUBLIC_SEARCH`, default 300 per 15 minutes).
+Searching never creates a report, support request or referral; "Report a need" (`POST /api/reports`) is a separate journey.
+
+A service is public when it is active, `isPubliclyListed` is true, and its organisation is `VERIFIED` with a verification that has not lapsed.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/public/services` | Search public services. Paged: `{ data, meta: { page, pageSize, total, totalPages } }` |
+| `GET /api/public/services/categories` | Directory categories with `serviceCount` of public services |
+| `GET /api/public/services/:id` | One public service (404 for unknown, inactive, unlisted or unverified alike) |
+| `GET /api/public/organizations/:id` | Public organisation profile with its publicly listed services |
+| `GET /api/public/locations/districts` | Districts with at least one public service, with `serviceCount` |
+
+Query parameters of `GET /api/public/services` (all optional; unknown parameters are rejected with 400):
+
+| Parameter | Values |
+| --- | --- |
+| `category` | A `SupportCategory`, case-insensitive (`education`, `WOMEN_FAMILY`) |
+| `district` | District name. Matches the service's districts, or its organisation's when the service lists none |
+| `subCounty` | Matched against the communities the organisation says it serves (no structured sub-county data exists) |
+| `keyword` | 120 chars max. Service name, description, assistance type, eligibility, organisation name, category label |
+| `beneficiary` | `myself`, `child`, `family`, `disability`, `community`, `someone_else`. Matched against the structured target beneficiaries; "Anyone in need" matches every group; `myself` and `someone_else` do not restrict |
+| `urgency` | `urgent`, `soon`, `not_sure`. Ordering only: `urgent` lists services with a stated number of open places first. Never filters, never changes availability |
+| `type`, `availability` | As in the directory |
+| `page`, `limit` | Default 1 and 10; `limit` max 50 (`pageSize` is accepted as an alias) |
+
+Each result carries the service fields of `PublicService`, plus `availabilityUpdatedAt`, `requiresReferral`, `howToAccess` and
+`organization: { id, name, type, verificationStatus, verifiedAt, district, acceptsPublicEnquiries, operatingHours, contact: { email, phone, website } }`.
+`availability` is as reported by the organisation; `availableCapacity` is `null` when no number of places was given, and the UI then says so instead of implying capacity.

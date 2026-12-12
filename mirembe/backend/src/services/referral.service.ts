@@ -8,7 +8,7 @@ import { audit } from './audit.service.js';
 import { notifyOrganization } from './notification.service.js';
 import { syncRequestStatus } from './supportRequest.service.js';
 import type { OrgUser } from '../types/auth.js';
-import type { referralListQuery } from '../validators/supportRequest.validators.js';
+import type { adminReferralListQuery, referralListQuery } from '../validators/supportRequest.validators.js';
 
 /**
  * What an NGO may see about a support request. Reporter identity and contact details stay with
@@ -96,4 +96,50 @@ export async function respond(id: string, response: Response, user: OrgUser, ip?
     await audit(tx, { actorId: user.id, action: `referral.${response.kind.replace('-', '_')}`, entityType: 'Referral', entityId: id, ipAddress: ip, metadata: { status: updated.status } });
     return updated;
   });
+}
+
+/**
+ * Administrator referral monitoring: every referral's state and timing across the platform.
+ * Carries the support request's reference and routing only, not the report's reporter details.
+ */
+export async function adminListReferrals(q: z.infer<typeof adminReferralListQuery>) {
+  const and: Prisma.ReferralWhereInput[] = [];
+  if (q.status) and.push({ status: { in: q.status } });
+  if (q.ngoId) and.push({ ngoId: q.ngoId });
+  if (q.cboId) and.push({ supportRequest: { cboId: q.cboId } });
+  if (q.category) and.push({ supportRequest: { category: q.category } });
+  if (q.overdue) and.push({ status: { in: ['PENDING', 'MORE_INFORMATION_REQUIRED'] }, supportRequest: { responseDeadline: { lt: new Date() } } });
+  if (q.search) {
+    const s = { contains: q.search, mode: 'insensitive' as const };
+    and.push({ OR: [{ supportRequest: { referenceNumber: s } }, { supportRequest: { title: s } }, { ngo: { name: s } }, { supportRequest: { cbo: { name: s } } }] });
+  }
+  const where: Prisma.ReferralWhereInput = { AND: and };
+  const [items, total, byStatus] = await Promise.all([
+    prisma.referral.findMany({
+      where,
+      orderBy: { [q.sortBy]: q.sortOrder },
+      ...pageArgs(q),
+      select: {
+        id: true, status: true, createdAt: true, updatedAt: true, respondedAt: true, declineReason: true, informationRequest: true,
+        ngo: { select: { id: true, name: true, type: true } },
+        supportRequest: {
+          select: {
+            id: true, referenceNumber: true, title: true, category: true, urgency: true, district: true, status: true, responseDeadline: true,
+            cbo: { select: { id: true, name: true } },
+          },
+        },
+        intervention: { select: { id: true, status: true, progress: true } },
+      },
+    }),
+    prisma.referral.count({ where }),
+    prisma.referral.groupBy({ by: ['status'], _count: { _all: true } }),
+  ]);
+  const now = Date.now();
+  return {
+    items: items.map((r) => ({
+      ...r,
+      overdue: (r.status === 'PENDING' || r.status === 'MORE_INFORMATION_REQUIRED') && !!r.supportRequest.responseDeadline && r.supportRequest.responseDeadline.getTime() < now,
+    })),
+    meta: { ...pageMeta(q, total), countsByStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])) as Partial<Record<ReferralStatus, number>> },
+  };
 }

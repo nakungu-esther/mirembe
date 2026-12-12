@@ -276,6 +276,7 @@ model Organization {
   referrals             Referral[]
   interventions         Intervention[]
   counsellors           Counsellor[]
+  enquiries             SupportEnquiryRecipient[]
 
   @@index([type, verificationStatus])
   @@index([district])
@@ -300,11 +301,15 @@ model Service {
   counsellingTypes        CounsellingType[]   @default([])
   deliveryModes           DeliveryMode[]      @default([])
   isActive                Boolean             @default(true)
+  // Whether the service may appear in public Find Support results and public organisation profiles.
+  // An organisation can keep a service for referrals only by turning this off.
+  isPubliclyListed        Boolean             @default(true)
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
 
   @@unique([organizationId, name])
   @@index([category, isActive])
+  @@index([isActive, isPubliclyListed])
 }
 
 // ---------- Case flow ----------
@@ -617,4 +622,52 @@ model CounsellingNote {
   createdAt     DateTime           @default(now())
 
   @@index([sessionId, createdAt])
+}
+
+// ---------- Find Support enquiries ----------
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+/**
+ * Contact details a member of the public leaves on Find Support, with explicit consent, so that the
+ * organisations matching their search can get back to them. Not a report: it never enters the
+ * admin/CBO case workflow, and creates no support request or referral.
+ */
+model SupportEnquiry {
+  id          String   @id @default(uuid())
+  name        String?
+  phone       String?
+  email       String?
+  message     String?
+  // The search it was sent with (category, district, beneficiary, urgency, keyword).
+  criteria    Json
+  consentedAt DateTime
+  createdAt   DateTime @default(now())
+
+  recipients SupportEnquiryRecipient[]
+
+  @@index([createdAt])
+}
+
+/** One organisation's copy of an enquiry. Each organisation sees and updates only its own. */
+model SupportEnquiryRecipient {
+  id             String         @id @default(uuid())
+  enquiryId      String
+  enquiry        SupportEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // The organisation's services that matched the search, so it knows why it received the enquiry.
+  serviceIds     String[]
+  status         EnquiryStatus  @default(NEW)
+  note           String?
+  respondedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([enquiryId, organizationId])
+  @@index([organizationId, status, createdAt])
 }

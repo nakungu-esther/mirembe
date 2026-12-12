@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CountUp, Reveal } from '@/components/common/Reveal';
 import { FindSupportSearch, type SupportSearchValues } from '@/components/directory/FindSupportSearch';
+import { directorySearch, SEARCHED } from '@/hooks/useDirectoryQuery';
 import { ORGANISATION_TYPES, SERVICE_CATEGORIES } from '@/constants/directory';
 import { SITE } from '@/constants/site';
 import { reportService } from '@/services/reportService';
@@ -153,11 +154,9 @@ function HeroPhotos() {
 function FindSupport() {
   const navigate = useNavigate();
   const go = (v: SupportSearchValues) => {
-    const p = new URLSearchParams();
-    if (v.search) p.set('q', v.search);
-    if (v.category) p.set('category', v.category);
-    if (v.district) p.set('district', v.district);
-    navigate(`/find-support${p.size ? `?${p}` : ''}`);
+    const p = new URLSearchParams(directorySearch(v));
+    p.set(SEARCHED, '1');
+    navigate(`/find-support?${p}`);
   };
   return (
     <section className="relative scroll-mt-20 px-5 pb-12 sm:px-8 lg:pb-16" id="find-support">
@@ -178,7 +177,7 @@ function FindSupport() {
           </div>
           <FindSupportSearch className="mt-9" onSearch={go} />
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Link to="/find-support" className="mr-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-200 hover:text-white">Browse all organisations <ArrowRight className="size-3.5" /></Link>
+            <Link to={`/find-support?${SEARCHED}=1`} className="mr-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-200 hover:text-white">Browse all organisations <ArrowRight className="size-3.5" /></Link>
             <span className="mr-1 text-sm text-mist-100/60">Popular:</span>
             {SERVICE_CATEGORIES.filter((c) => ['EDUCATION', 'FOOD', 'HEALTH', 'REHABILITATION', 'COUNSELLING'].includes(c.value)).map((c) => (
               <Link key={c.value} to={`/find-support?category=${c.value}`} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm text-white ring-1 ring-white/15 transition-colors hover:bg-white/20">

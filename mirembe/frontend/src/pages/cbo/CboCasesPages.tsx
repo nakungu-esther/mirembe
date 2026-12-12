@@ -18,7 +18,7 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { CategoryTag } from '@/components/common/CategoryTag';
 import { DetailList } from '@/components/common/DetailList';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { Pipeline } from '@/components/dashboard/Metrics';
+import { MetricStrip, Pipeline } from '@/components/dashboard/Metrics';
 import { DashboardTrends } from '@/components/dashboard/Trends';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
@@ -88,6 +88,13 @@ export function CboOverviewPage() {
               { label: 'Accepted by NGOs', value: s.acceptedReferrals, to: '/cbo/interventions', hint: `of ${formatNumber(s.totalReferrals)} referrals sent` },
             ]} />
 
+            <MetricStrip title="Outcomes" items={[
+              { label: 'Declined referrals', value: s.declinedReferrals, to: '/cbo/referral-tracking?status=DECLINED' },
+              { label: 'Interventions in progress', value: s.interventionsInProgress, to: '/cbo/interventions' },
+              { label: 'Completed cases', value: s.completedCases, to: '/cbo/case-outcomes' },
+              { label: 'Unresolved', value: s.unresolvedRequests, to: '/cbo/escalations' },
+            ]} />
+
             <DashboardTrends queryKey={[...cboKeys.dashboard, 'analytics']} load={cboService.analytics} variant="reports" analyticsPath="/cbo/reports" />
 
             <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -119,11 +126,17 @@ export function CboOverviewPage() {
 }
 
 // ---------------------------------------------------------------- Reports
-export function CboReportsPage() {
+/** /cbo/case-verification — assigned reports still waiting for the CBO to verify them. */
+export function CboCaseVerificationPage() {
+  return <CboReportsPage verificationOnly />;
+}
+
+export function CboReportsPage({ verificationOnly = false }: { verificationOnly?: boolean }) {
   const list = useListState(['status'] as const);
+  const status = verificationOnly ? 'ASSIGNED' : ((list.filters.status || undefined) as ReportStatus | undefined);
   const q = useQuery({
-    queryKey: [...cboKeys.reports, list.page, list.search, list.filters],
-    queryFn: () => cboService.listReports({ page: list.page, pageSize: list.pageSize, search: list.search || undefined, status: (list.filters.status || undefined) as ReportStatus | undefined }),
+    queryKey: [...cboKeys.reports, list.page, list.search, status],
+    queryFn: () => cboService.listReports({ page: list.page, pageSize: list.pageSize, search: list.search || undefined, status }),
     placeholderData: (prev) => prev,
   });
   const columns = useMemo<ColumnDef<ReportListItem, unknown>[]>(() => [
@@ -137,12 +150,15 @@ export function CboReportsPage() {
   const statuses: ReportStatus[] = ['ASSIGNED', 'VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'];
   return (
     <>
-      <PageHeader title="Assigned reports" description="Reports the administrator has asked you to verify." />
+      <PageHeader title={verificationOnly ? 'Case verification' : 'Assigned reports'}
+        description={verificationOnly ? 'Visit each household or community, then open the report to record what you found.' : 'Reports the administrator has asked you to verify.'} />
       <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search reference or community' }} hasFilters={list.hasFilters} onClear={list.clear}
-        filters={[{ key: 'status', label: 'Statuses', value: list.filters.status, options: statuses.map((s) => ({ value: s, label: REPORT_STATUS[s].label })), onChange: (v) => list.setFilter('status', v) }]} />
+        filters={verificationOnly ? [] : [{ key: 'status', label: 'Statuses', value: list.filters.status, options: statuses.map((s) => ({ value: s, label: REPORT_STATUS[s].label })), onChange: (v) => list.setFilter('status', v) }]} />
       <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
         rowHref={(r) => `/cbo/assigned-reports/${r.id}`}
-        empty={<EmptyState icon={Inbox} title={list.hasFilters ? 'No reports match' : 'No reports assigned yet'} description={list.hasFilters ? 'Try a different filter.' : 'The administrator will assign reports from your area.'} />} />
+        empty={verificationOnly
+          ? <EmptyState icon={Inbox} title="Nothing waiting for verification" description="Every report assigned to you has been verified or followed up." />
+          : <EmptyState icon={Inbox} title={list.hasFilters ? 'No reports match' : 'No reports assigned yet'} description={list.hasFilters ? 'Try a different filter.' : 'The administrator will assign reports from your area.'} />} />
     </>
   );
 }

@@ -3,6 +3,7 @@ import * as counselling from '../services/counselling.service.js';
 import { currentOrgUser, currentUser } from '../middleware/auth.js';
 import { idParam } from '../validators/common.js';
 import {
+  sessionListQuery,
   adminCounsellorListQuery, assignCounsellorBody, counsellingCaseListQuery, counsellorListQuery, createCounsellorBody, createNoteBody,
   createSessionBody, reviewCredentialBody, updateCounsellorBody, updateSessionBody,
 } from '../validators/counselling.validators.js';
@@ -46,3 +47,4 @@ export const credentialQueue = async (req: Request, res: Response) => { paged(re
 export const reviewCredential = async (req: Request, res: Response) => {
   ok(res, await counselling.reviewCredential(id(req), reviewCredentialBody.parse(req.body), currentUser(req), ipOf(req)));
 };
+export const listSessions = async (req: Request, res: Response) => { paged(res, await counselling.listSessions(sessionListQuery.parse(req.query), currentOrgUser(req))); };

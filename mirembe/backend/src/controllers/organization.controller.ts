@@ -7,6 +7,8 @@ import { currentOrgUser, currentUser } from '../middleware/auth.js';
 import { idParam } from '../validators/common.js';
 import { createServiceBody, organizationListQuery, serviceListQuery, updateOrganizationBody, updateServiceBody, verificationDocumentBody } from '../validators/organization.validators.js';
 import { paginationQuery } from '../utils/pagination.js';
+import * as enquiries from '../services/enquiry.service.js';
+import { enquiryListQuery, enquiryUpdateBody } from '../validators/enquiry.validators.js';
 import { created, ipOf, ok, paged } from '../utils/http.js';
 
 const id = (req: Request) => idParam.parse(req.params).id;
@@ -60,4 +62,13 @@ export const readNotification = async (req: Request, res: Response) => {
 };
 export const readAllNotifications = async (req: Request, res: Response) => {
   ok(res, { updated: await notifications.markAllRead(currentUser(req).id) });
+};
+
+// Find Support enquiries addressed to the caller's organisation
+export const listEnquiries = async (req: Request, res: Response) => {
+  const r = await enquiries.listEnquiries(enquiryListQuery.parse(req.query), currentOrgUser(req));
+  res.json({ data: r.items, meta: r.meta });
+};
+export const updateEnquiry = async (req: Request, res: Response) => {
+  ok(res, await enquiries.updateEnquiry(id(req), enquiryUpdateBody.parse(req.body), currentOrgUser(req), ipOf(req)));
 };

@@ -25,9 +25,12 @@ const cboRequests = () => import('@/pages/cbo/CboRequestsPages');
 const cboCoordination = () => import('@/pages/cbo/CboCoordinationPages');
 const cboOutcomes = () => import('@/pages/cbo/CboOutcomePages');
 const providerPages = () => import('@/pages/provider/ProviderPages');
+const counsellingPages = () => import('@/pages/provider/CounsellingPages');
+const adminMonitoring = () => import('@/pages/admin/AdminMonitoringPages');
 const workspacePages = () => import('@/pages/shared/WorkspacePages');
 const shared = () => import('@/pages/shared/SharedPages');
 const verification = () => import('@/pages/shared/VerificationPage');
+const enquiries = () => import('@/pages/shared/EnquiriesPage');
 
 const Fallback = ({ children }: { children: ReactNode }) => <Suspense fallback={<FullPageLoader />}>{children}</Suspense>;
 
@@ -70,22 +73,25 @@ const routes: RouteObject[] = [
   { path: '/register', element: <GuestOnly><Fallback>{page(() => import('@/pages/auth/Register'), 'RegisterPage')}</Fallback></GuestOnly> },
 
   workspace('ADMIN', '/admin', [
-    r('reports', 'Reports', page(adminReports, 'AdminReportsPage'), [r(':id', 'Report', page(adminReports, 'AdminReportDetailPage'))]),
-    r('assign-reports', 'Assign reports', page(adminReports, 'AdminAssignQueuePage')),
+    r('reports', 'Public reports', page(adminReports, 'AdminReportsPage'), [r(':id', 'Report', page(adminReports, 'AdminReportDetailPage'))]),
+    r('assign-reports', 'Report triage', page(adminReports, 'AdminAssignQueuePage')),
     r('support-requests', 'Support requests', page(adminRequests, 'AdminSupportRequestsPage'), [r(':id', 'Support request', page(adminRequests, 'AdminSupportRequestPage'))]),
+    r('referral-monitoring', 'Referral monitoring', page(adminMonitoring, 'AdminReferralMonitoringPage')),
     r('escalations', 'Escalations', page(adminRequests, 'AdminEscalationsPage')),
     r('unresolved', 'Unresolved requests', page(adminRequests, 'AdminUnresolvedPage')),
     r('organisations', 'Organisations', page(adminOrgs, 'AdminAllOrganisationsPage'), [r(':id', 'Organisation', page(adminOrgs, 'AdminOrganizationDetailPage'))]),
     r('cbo-management', 'CBO management', page(adminOrgs, 'AdminCboDirectoryPage')),
     r('ngo-management', 'NGO management', page(adminOrgs, 'AdminNgoDirectoryPage')),
-    r('rehabilitation-centres', 'Rehabilitation centres', page(adminOrgs, 'AdminRehabilitationCentresPage')),
+    r('rehabilitation-centres', 'Rehabilitation centre management', page(adminOrgs, 'AdminRehabilitationCentresPage')),
     r('verification-monitoring', 'Verification monitoring', page(adminOrgs, 'AdminVerificationPage')),
+    r('counsellor-credentials', 'Counsellor credentials', page(adminMonitoring, 'AdminCounsellorCredentialsPage')),
     r('service-categories', 'Service categories', page(adminOrgs, 'AdminServiceCategoriesPage')),
-    r('analytics', 'Analytics', page(adminPlatform, 'AdminAnalyticsPage')),
+    r('analytics', 'Analytics and reports', page(adminPlatform, 'AdminAnalyticsPage')),
     r('audit-logs', 'Audit logs', page(adminPlatform, 'AdminActivityPage')),
     r('users', 'Users', page(adminPlatform, 'AdminUsersPage')),
     r('notifications', 'Notifications', page(workspacePages, 'NotificationsPage')),
-    r('settings', 'Settings', page(adminPlatform, 'AdminSettingsPage')),
+    r('settings', 'Platform settings', page(adminPlatform, 'AdminSettingsPage')),
+    r('profile', 'My profile', page(workspacePages, 'MyProfilePage')),
     // Earlier addresses, still used by links in older notifications.
     moved('assign', '/admin/assign-reports'),
     moved('referrals', '/admin/support-requests'),
@@ -98,17 +104,19 @@ const routes: RouteObject[] = [
 
   workspace('CBO', '/cbo', [
     r('assigned-reports', 'Assigned reports', page(cboCases, 'CboReportsPage'), [r(':id', 'Report', page(cboCases, 'CboReportDetailPage'))]),
+    r('case-verification', 'Case verification', page(cboCases, 'CboCaseVerificationPage')),
     r('verified-cases', 'Verified cases', page(cboOutcomes, 'CboVerifiedCasesPage')),
     r('create-support-request', 'Create support request', page(cboRequests, 'CboNewSupportRequestPage')),
-    r('support-requests', 'Support requests', page(cboRequests, 'CboSupportRequestsPage'), [r(':id', 'Request', page(cboRequests, 'CboSupportRequestPage'))]),
-    r('ngo-directory', 'Provider directory', page(cboCoordination, 'CboNgoDirectoryPage')),
-    r('referral-tracking', 'Referral tracking', page(cboCoordination, 'CboReferralTrackingPage'), [r('new', 'New referral', page(cboCoordination, 'CboReferralWizardPage'))]),
-    r('interventions', 'Interventions', page(cboCoordination, 'CboInterventionsPage')),
+    r('support-requests', 'All support requests', page(cboRequests, 'CboSupportRequestsPage'), [r(':id', 'Request', page(cboRequests, 'CboSupportRequestPage'))]),
+    r('ngo-directory', 'NGO directory', page(cboCoordination, 'CboNgoDirectoryPage')),
+    r('referral-tracking', 'Referral tracking', page(cboCoordination, 'CboReferralTrackingPage'), [r('new', 'Eligible NGO search', page(cboCoordination, 'CboReferralWizardPage'))]),
+    r('interventions', 'Intervention tracking', page(cboCoordination, 'CboInterventionsPage')),
     r('case-outcomes', 'Case outcomes', page(cboOutcomes, 'CboCaseOutcomesPage')),
     r('escalations', 'Escalations', page(cboOutcomes, 'CboEscalationsPage')),
+    r('enquiries', 'Public enquiries', page(enquiries, 'EnquiriesPage')),
     r('reports', 'Reports', page(shared, 'CboAnalyticsPage')),
-    r('services', 'Services', page(workspacePages, 'ServiceManagementPage')),
-    r('profile', 'Profile', page(shared, 'OrganizationProfilePage')),
+    r('services', 'My services', page(workspacePages, 'ServiceManagementPage')),
+    r('profile', 'Organisation profile', page(shared, 'OrganizationProfilePage')),
     r('verification', 'Verification', page(verification, 'VerificationPage')),
     r('notifications', 'Notifications', page(workspacePages, 'NotificationsPage')),
     r('settings', 'Settings', page(workspacePages, 'AccountSettingsPage')),
@@ -129,6 +137,7 @@ const routes: RouteObject[] = [
     r('completed-interventions', 'Completed interventions', page(providerPages, 'NgoCompletedInterventionsPage')),
     r('service-management', 'Service management', page(workspacePages, 'ServiceManagementPage')),
     r('capacity-management', 'Capacity management', page(workspacePages, 'CapacityPage')),
+    r('enquiries', 'Public enquiries', page(enquiries, 'EnquiriesPage')),
     r('organisation-profile', 'Organisation profile', page(shared, 'OrganizationProfilePage')),
     r('verification', 'Verification', page(verification, 'VerificationPage')),
     r('reports', 'Reports', page(shared, 'ProviderReportsPage')),
@@ -145,14 +154,18 @@ const routes: RouteObject[] = [
   ], page(providerPages, 'ProviderDashboardPage')),
 
   workspace('REHABILITATION_CENTRE', '/rehabilitation', [
-    r('referrals', 'Referrals', page(providerPages, 'RehabReferralsPage'), [r(':id', 'Referral', page(providerPages, 'ProviderReferralDetailPage'))]),
+    r('referrals', 'Incoming referrals', page(providerPages, 'RehabReferralsPage'), [r(':id', 'Referral', page(providerPages, 'ProviderReferralDetailPage'))]),
     r('assessments', 'Assessments', page(providerPages, 'RehabAssessmentsPage')),
     r('accepted-referrals', 'Accepted referrals', page(providerPages, 'ProviderAcceptedReferralsPage')),
     r('recovery-programmes', 'Recovery programmes', page(providerPages, 'RehabProgrammesPage'), [r(':id', 'Programme', page(providerPages, 'ProviderInterventionDetailPage'))]),
     r('progress-tracking', 'Progress tracking', page(providerPages, 'RehabProgressTrackingPage')),
     r('completed-programmes', 'Completed programmes', page(providerPages, 'RehabCompletedProgrammesPage')),
+    r('counsellors', 'Counsellor management', page(counsellingPages, 'CounsellorsPage')),
+    r('counselling-services', 'Counselling services', page(counsellingPages, 'CounsellingCasesPage'), [r(':id', 'Case', page(counsellingPages, 'CounsellingCaseDetailPage'))]),
+    r('counselling-sessions', 'Counselling sessions', page(counsellingPages, 'CounsellingSessionsPage')),
     r('service-management', 'Service management', page(workspacePages, 'ServiceManagementPage')),
-    r('capacity', 'Capacity', page(workspacePages, 'CapacityPage')),
+    r('capacity', 'Capacity management', page(workspacePages, 'CapacityPage')),
+    r('enquiries', 'Public enquiries', page(enquiries, 'EnquiriesPage')),
     r('organisation-profile', 'Organisation profile', page(shared, 'OrganizationProfilePage')),
     r('verification', 'Verification', page(verification, 'VerificationPage')),
     r('reports', 'Reports', page(shared, 'ProviderReportsPage')),

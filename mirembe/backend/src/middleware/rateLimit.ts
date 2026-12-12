@@ -17,4 +17,7 @@ const limiter = (limit: number, message: string) =>
 export const reportSubmissionLimiter = limiter(env.RATE_LIMIT_REPORTS, 'Too many reports from this connection. Please try again later.');
 export const authLimiter = limiter(env.RATE_LIMIT_AUTH, 'Too many sign-in attempts. Please wait a few minutes and try again.');
 export const registrationLimiter = limiter(env.RATE_LIMIT_REGISTER, 'Too many registrations from this connection. Please try again later.');
+export const publicSearchLimiter = limiter(env.RATE_LIMIT_PUBLIC_SEARCH, 'Too many searches from this connection. Please wait a few minutes and try again.');
+/** Find Support contact requests: each one reaches several organisations, so it shares the report limit. */
+export const enquiryLimiter = limiter(env.RATE_LIMIT_REPORTS, 'Too many contact requests from this connection. Please try again later.');
 export const trackingLimiter = limiter(env.RATE_LIMIT_AUTH * 3, 'Too many tracking requests. Please try again later.');

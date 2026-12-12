@@ -14,6 +14,7 @@ export async function adminDashboard() {
   const [
     totalReports, awaitingReview, assignedReports, verifiedOrganizations, pendingOrganizations,
     activeRequests, unresolvedRequests, escalatedRequests, resolvedRequests, byCategory, byStatus, recentActivity, orgsByTypeStatus,
+    verifiedCases, pendingReferrals, successfulInterventions,
   ] = await Promise.all([
     prisma.publicReport.count(),
     prisma.publicReport.count({ where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW'] } } }),
@@ -28,12 +29,18 @@ export async function adminDashboard() {
     prisma.supportRequest.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 12, include: { actor: { select: { fullName: true, role: true } } } }),
     prisma.organization.groupBy({ by: ['type', 'verificationStatus'], _count: { _all: true } }),
+    prisma.publicReport.count({ where: { status: { in: ['VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'] } } }),
+    prisma.referral.count({ where: { status: { in: AWAITING_RESPONSE } } }),
+    prisma.intervention.count({ where: { status: 'COMPLETED' } }),
   ]);
 
   return {
     /** One row per organisation type and verification status that has at least one organisation. */
     organizationsByTypeAndStatus: orgsByTypeStatus.map((r) => ({ type: r.type, status: r.verificationStatus, count: r._count._all })),
-    stats: { totalReports, awaitingReview, assignedReports, verifiedOrganizations, pendingOrganizations, activeRequests, unresolvedRequests, escalatedRequests, resolvedRequests },
+    stats: {
+      totalReports, awaitingReview, assignedReports, verifiedCases, verifiedOrganizations, pendingOrganizations,
+      activeRequests, pendingReferrals, successfulInterventions, unresolvedRequests, escalatedRequests, resolvedRequests,
+    },
     reportsByCategory: toCounts(byCategory.map((r) => ({ key: r.category, count: r._count._all }))),
     requestsByStatus: toCounts(byStatus.map((r) => ({ key: r.status, count: r._count._all }))),
     recentActivity,
@@ -45,7 +52,7 @@ export async function cboDashboard(user: OrgUser) {
   const org = user.organizationId;
   const [
     assignedReports, pendingVerification, verifiedCases, activeRequests, totalReferrals, acceptedReferrals,
-    pendingResponses, unresolved, recentUpdates, byStatus,
+    pendingResponses, unresolved, recentUpdates, byStatus, declinedReferrals, interventionsInProgress, completedCases,
   ] = await Promise.all([
     prisma.publicReport.count({ where: { assignedCboId: org } }),
     prisma.publicReport.count({ where: { assignedCboId: org, status: 'ASSIGNED' } }),
@@ -61,9 +68,15 @@ export async function cboDashboard(user: OrgUser) {
     }),
     prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
     prisma.supportRequest.groupBy({ by: ['status'], where: { cboId: org }, _count: { _all: true } }),
+    prisma.referral.count({ where: { supportRequest: { cboId: org }, status: 'DECLINED' } }),
+    prisma.intervention.count({ where: { referral: { supportRequest: { cboId: org } }, status: { in: ACTIVE_INTERVENTION } } }),
+    prisma.supportRequest.count({ where: { cboId: org, status: { in: ['RESOLVED', 'CLOSED'] } } }),
   ]);
   return {
-    stats: { assignedReports, pendingVerification, verifiedCases, activeRequests, totalReferrals, acceptedReferrals, pendingResponses, unresolvedRequests: unresolved.length },
+    stats: {
+      assignedReports, pendingVerification, verifiedCases, activeRequests, totalReferrals, acceptedReferrals, declinedReferrals,
+      pendingResponses, interventionsInProgress, completedCases, unresolvedRequests: unresolved.length,
+    },
     unresolved,
     recentUpdates,
     requestsByStatus: toCounts(byStatus.map((r) => ({ key: r.status, count: r._count._all }))),
@@ -72,6 +85,7 @@ export async function cboDashboard(user: OrgUser) {
 
 export async function ngoDashboard(user: OrgUser) {
   const ngoId = user.organizationId;
+  const rehabilitation = user.role === 'REHABILITATION_CENTRE' ? rehabilitationFigures(ngoId) : null;
   const [byStatus, activeInterventions, completedInterventions, org, recentReferrals] = await Promise.all([
     prisma.referral.groupBy({ by: ['status'], where: { ngoId }, _count: { _all: true } }),
     prisma.intervention.count({ where: { ngoId, status: { in: ACTIVE_INTERVENTION } } }),
@@ -97,5 +111,41 @@ export async function ngoDashboard(user: OrgUser) {
       availableCapacity: org.availableCapacity,
     },
     recentReferrals,
+    // Rehabilitation centres only: counselling and programme figures. Counts and dates, never notes.
+    ...(rehabilitation && { rehabilitation: await rehabilitation }),
+  };
+}
+
+const UPCOMING_DAYS = 7;
+
+/** Counselling and recovery-programme figures for one rehabilitation centre. */
+async function rehabilitationFigures(centreId: string) {
+  const now = new Date();
+  const horizon = new Date(now.getTime() + UPCOMING_DAYS * 24 * 60 * 60 * 1000);
+  const ownSession = { intervention: { ngoId: centreId } };
+  const [
+    pendingAssessments, registeredCounsellors, credentialsAwaitingReview, upcomingSessions, overdueSessions,
+    activeCounsellingCases, casesWithoutCounsellor, followUpsScheduled, nextSessions,
+  ] = await Promise.all([
+    prisma.referral.count({ where: { ngoId: centreId, status: { in: AWAITING_RESPONSE } } }),
+    prisma.counsellor.count({ where: { organizationId: centreId, isActive: true } }),
+    prisma.counsellor.count({ where: { organizationId: centreId, isActive: true, credentialStatus: 'UNVERIFIED' } }),
+    prisma.counsellingSession.count({ where: { ...ownSession, status: 'SCHEDULED', scheduledAt: { gte: now, lte: horizon } } }),
+    // Scheduled sessions whose time has passed without an outcome being recorded.
+    prisma.counsellingSession.count({ where: { ...ownSession, status: 'SCHEDULED', scheduledAt: { lt: now } } }),
+    prisma.intervention.count({ where: { ngoId: centreId, status: { in: ACTIVE_INTERVENTION }, counsellorId: { not: null } } }),
+    prisma.intervention.count({ where: { ngoId: centreId, status: { in: ACTIVE_INTERVENTION }, counsellorId: null } }),
+    prisma.counsellingSession.count({ where: { ...ownSession, status: 'SCHEDULED', isFollowUp: true, scheduledAt: { gte: now } } }),
+    prisma.counsellingSession.findMany({
+      where: { ...ownSession, status: 'SCHEDULED', scheduledAt: { gte: now, lte: horizon } },
+      orderBy: { scheduledAt: 'asc' },
+      take: 6,
+      select: { id: true, scheduledAt: true, type: true, deliveryMode: true, isFollowUp: true, interventionId: true, counsellor: { select: { id: true, fullName: true } } },
+    }),
+  ]);
+  return {
+    stats: { pendingAssessments, registeredCounsellors, credentialsAwaitingReview, upcomingSessions, overdueSessions, activeCounsellingCases, casesWithoutCounsellor, followUpsScheduled },
+    upcomingWindowDays: UPCOMING_DAYS,
+    nextSessions,
   };
 }

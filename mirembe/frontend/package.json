@@ -8,7 +8,8 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "preview": "vite preview",
-    "e2e:auth": "node e2e/auth.e2e.mjs"
+    "e2e:auth": "node e2e/auth.e2e.mjs",
+    "e2e:find-support": "node e2e/find-support.e2e.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

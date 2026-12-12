@@ -2,7 +2,7 @@ import {
   Accessibility, Apple, Baby, BookOpen, Briefcase, CircleHelp, HeartHandshake, HeartPulse, Home, LifeBuoy, MessageCircleHeart, Siren,
   Building2, HandHeart, Users, type LucideIcon,
 } from 'lucide-react';
-import type { DirectoryOrganisationType, ServiceAvailability, ServiceCategoryKey } from '@/types/directory';
+import type { BeneficiaryGroup, DirectoryOrganisationType, SearchUrgency, ServiceAvailability, ServiceCategoryKey } from '@/types/directory';
 
 /**
  * Service categories used by the public directory and organisation registration.
@@ -78,3 +78,29 @@ export const TARGET_BENEFICIARIES = [
 ] as const;
 
 export const DIRECTORY_PAGE_SIZE = 12;
+
+/** Find Support results per page. */
+export const SERVICE_PAGE_SIZE = 10;
+
+/** Who the help is for. Matched on the server against the target beneficiaries above. */
+export const BENEFICIARY_GROUPS: { value: BeneficiaryGroup; label: string }[] = [
+  { value: 'MYSELF', label: 'Myself' },
+  { value: 'CHILD', label: 'A child' },
+  { value: 'FAMILY', label: 'A family' },
+  { value: 'DISABILITY', label: 'A person with a disability' },
+  { value: 'COMMUNITY', label: 'A community' },
+  { value: 'SOMEONE_ELSE', label: 'Someone else' },
+];
+const beneficiaryMap = new Map(BENEFICIARY_GROUPS.map((b) => [b.value, b]));
+export const beneficiaryGroup = (value: string) => beneficiaryMap.get(value as BeneficiaryGroup);
+export const isBeneficiaryGroup = (value: string | null | undefined): value is BeneficiaryGroup => !!value && beneficiaryMap.has(value as BeneficiaryGroup);
+
+/** How soon help is needed: a search preference that only changes the order of results. */
+export const SEARCH_URGENCY: { value: SearchUrgency; label: string }[] = [
+  { value: 'URGENT', label: 'Urgent' },
+  { value: 'SOON', label: 'Needed soon' },
+  { value: 'NOT_SURE', label: 'Not sure' },
+];
+const urgencyMap = new Map(SEARCH_URGENCY.map((u) => [u.value, u]));
+export const searchUrgency = (value: string) => urgencyMap.get(value as SearchUrgency);
+export const isSearchUrgency = (value: string | null | undefined): value is SearchUrgency => !!value && urgencyMap.has(value as SearchUrgency);

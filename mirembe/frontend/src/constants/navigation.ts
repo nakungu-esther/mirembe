@@ -1,7 +1,8 @@
 import {
   Activity, AlertTriangle, BarChart3, Bell, Building, Building2, CheckCircle2, ClipboardCheck, ClipboardList, FileBarChart, FileCheck2, FileSearch,
   Gauge, HandHeart, Inbox, LayoutDashboard, Layers, LifeBuoy, ListChecks, MessageCircleQuestion, Network, PlusCircle, ScrollText, Send, Settings,
-  ShieldCheck, Shapes, Stethoscope, TrendingUp, UserCog, Wrench, XCircle, Trophy, type LucideIcon,
+  ShieldCheck, Shapes, Stethoscope, TrendingUp, UserCog, Wrench, XCircle, Trophy, BadgeCheck, CalendarClock, CircleUser, MessageCircleHeart, MessageSquareText, Siren, Users,
+  type LucideIcon,
 } from 'lucide-react';
 import type { OrgRole, ProviderRole, Role } from '@/types/api';
 
@@ -98,38 +99,50 @@ export const PROVIDER_PATHS: Record<ProviderRole, ProviderPaths> = {
   },
 };
 
+/** Counselling pages of the rehabilitation workspace. */
+export const COUNSELLING_PATHS = {
+  counsellors: '/rehabilitation/counsellors',
+  cases: '/rehabilitation/counselling-services',
+  case: (id: string) => `/rehabilitation/counselling-services/${id}`,
+  sessions: '/rehabilitation/counselling-sessions',
+} as const;
+
 export const NAVIGATION: Record<Role, NavSection[]> = {
+  // Detail pages (report, support request, referral, intervention, programme) open from their lists.
   ADMIN: [
     { items: [{ to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
     {
       title: 'Reports and cases',
       items: [
-        { to: '/admin/reports', label: 'Reports', icon: Inbox },
-        { to: '/admin/assign-reports', label: 'Assign reports', icon: ClipboardCheck },
+        { to: '/admin/reports', label: 'Public reports', icon: Inbox },
+        { to: '/admin/assign-reports', label: 'Report triage', icon: ClipboardCheck },
         { to: '/admin/support-requests', label: 'Support requests', icon: Network },
-        { to: '/admin/escalations', label: 'Escalations', icon: Send },
-        { to: '/admin/unresolved', label: 'Unresolved requests', icon: AlertTriangle },
+        { to: '/admin/referral-monitoring', label: 'Referral monitoring', icon: Send },
+        { to: '/admin/unresolved', label: 'No request left behind', icon: AlertTriangle },
+        { to: '/admin/escalations', label: 'Escalations', icon: Siren },
       ],
     },
     {
       title: 'Organisations',
       items: [
-        { to: '/admin/organisations', label: 'All organisations', icon: Building },
+        { to: '/admin/organisations', label: 'Organisations', icon: Building },
         { to: '/admin/cbo-management', label: 'CBO management', icon: Building2 },
         { to: '/admin/ngo-management', label: 'NGO management', icon: HandHeart },
-        { to: '/admin/rehabilitation-centres', label: 'Rehabilitation centres', icon: LifeBuoy },
+        { to: '/admin/rehabilitation-centres', label: 'Rehabilitation centre management', icon: LifeBuoy },
         { to: '/admin/verification-monitoring', label: 'Verification monitoring', icon: ShieldCheck },
+        { to: '/admin/counsellor-credentials', label: 'Counsellor credentials', icon: BadgeCheck },
         { to: '/admin/service-categories', label: 'Service categories', icon: Shapes },
       ],
     },
     {
       title: 'Platform',
       items: [
-        { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+        { to: '/admin/analytics', label: 'Analytics and reports', icon: BarChart3 },
         { to: '/admin/audit-logs', label: 'Audit logs', icon: ScrollText },
-        { to: '/admin/users', label: 'Users', icon: UserCog },
         { to: '/admin/notifications', label: 'Notifications', icon: Bell },
-        { to: '/admin/settings', label: 'Settings', icon: Settings },
+        { to: '/admin/users', label: 'Users', icon: UserCog },
+        { to: '/admin/settings', label: 'Platform settings', icon: Settings },
+        { to: '/admin/profile', label: 'My profile', icon: CircleUser },
       ],
     },
   ],
@@ -139,18 +152,19 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       title: 'Cases',
       items: [
         { to: '/cbo/assigned-reports', label: 'Assigned reports', icon: Inbox },
+        { to: '/cbo/case-verification', label: 'Case verification', icon: ClipboardCheck },
         { to: '/cbo/verified-cases', label: 'Verified cases', icon: FileCheck2 },
         { to: '/cbo/create-support-request', label: 'Create support request', icon: PlusCircle },
-        { to: '/cbo/support-requests', label: 'Support requests', icon: ListChecks },
+        { to: '/cbo/support-requests', label: 'All support requests', icon: ListChecks },
       ],
     },
     {
       title: 'Coordination',
       items: [
-        { to: '/cbo/ngo-directory', label: 'Provider directory', icon: FileSearch },
+        { to: '/cbo/ngo-directory', label: 'NGO directory', icon: FileSearch },
+        { to: '/cbo/referral-tracking/new', label: 'Eligible NGO search', icon: Layers },
         { to: '/cbo/referral-tracking', label: 'Referral tracking', icon: Send, end: true },
-        { to: '/cbo/referral-tracking/new', label: 'New referral', icon: Layers },
-        { to: '/cbo/interventions', label: 'Interventions', icon: Activity },
+        { to: '/cbo/interventions', label: 'Intervention tracking', icon: Activity },
         { to: '/cbo/case-outcomes', label: 'Case outcomes', icon: Trophy },
         { to: '/cbo/escalations', label: 'Escalations', icon: AlertTriangle },
       ],
@@ -158,11 +172,12 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
     {
       title: 'Organisation',
       items: [
+        { to: '/cbo/services', label: 'My services', icon: Wrench },
+        { to: '/cbo/enquiries', label: 'Public enquiries', icon: MessageSquareText },
         { to: '/cbo/reports', label: 'Reports', icon: FileBarChart },
-        { to: '/cbo/services', label: 'Services', icon: Wrench },
-        { to: '/cbo/profile', label: 'Profile', icon: Building },
-        { to: '/cbo/verification', label: 'Verification', icon: ShieldCheck },
         { to: '/cbo/notifications', label: 'Notifications', icon: Bell },
+        { to: '/cbo/profile', label: 'Organisation profile', icon: Building },
+        { to: '/cbo/verification', label: 'Verification', icon: ShieldCheck },
         { to: '/cbo/settings', label: 'Settings', icon: Settings },
       ],
     },
@@ -173,9 +188,9 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       title: 'Referrals',
       items: [
         { to: '/ngo/incoming-referrals', label: 'Incoming referrals', icon: Inbox },
-        { to: '/ngo/information-requests', label: 'Information requests', icon: MessageCircleQuestion },
         { to: '/ngo/accepted-referrals', label: 'Accepted referrals', icon: CheckCircle2 },
         { to: '/ngo/declined-referrals', label: 'Declined referrals', icon: XCircle },
+        { to: '/ngo/information-requests', label: 'Information requests', icon: MessageCircleQuestion },
       ],
     },
     {
@@ -190,6 +205,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       items: [
         { to: '/ngo/service-management', label: 'Service management', icon: Wrench },
         { to: '/ngo/capacity-management', label: 'Capacity management', icon: Gauge },
+        { to: '/ngo/enquiries', label: 'Public enquiries', icon: MessageSquareText },
         { to: '/ngo/organisation-profile', label: 'Organisation profile', icon: Building },
         { to: '/ngo/verification', label: 'Verification', icon: ShieldCheck },
         { to: '/ngo/reports', label: 'Reports', icon: FileBarChart },
@@ -203,7 +219,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
     {
       title: 'Referrals',
       items: [
-        { to: '/rehabilitation/referrals', label: 'Referrals', icon: Inbox },
+        { to: '/rehabilitation/referrals', label: 'Incoming referrals', icon: Inbox },
         { to: '/rehabilitation/assessments', label: 'Assessments', icon: Stethoscope },
         { to: '/rehabilitation/accepted-referrals', label: 'Accepted referrals', icon: CheckCircle2 },
       ],
@@ -217,10 +233,19 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       ],
     },
     {
+      title: 'Counselling',
+      items: [
+        { to: COUNSELLING_PATHS.counsellors, label: 'Counsellor management', icon: Users },
+        { to: COUNSELLING_PATHS.cases, label: 'Counselling services', icon: MessageCircleHeart },
+        { to: COUNSELLING_PATHS.sessions, label: 'Counselling sessions', icon: CalendarClock },
+      ],
+    },
+    {
       title: 'Facility',
       items: [
         { to: '/rehabilitation/service-management', label: 'Service management', icon: Wrench },
-        { to: '/rehabilitation/capacity', label: 'Capacity', icon: Gauge },
+        { to: '/rehabilitation/capacity', label: 'Capacity management', icon: Gauge },
+        { to: '/rehabilitation/enquiries', label: 'Public enquiries', icon: MessageSquareText },
         { to: '/rehabilitation/organisation-profile', label: 'Organisation profile', icon: Building },
         { to: '/rehabilitation/verification', label: 'Verification', icon: ShieldCheck },
         { to: '/rehabilitation/reports', label: 'Reports', icon: FileBarChart },

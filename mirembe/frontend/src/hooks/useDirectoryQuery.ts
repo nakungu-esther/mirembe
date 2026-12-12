@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { DIRECTORY_PAGE_SIZE, isAvailability, isOrganisationType, isServiceCategory } from '@/constants/directory';
+import { DIRECTORY_PAGE_SIZE, isAvailability, isBeneficiaryGroup, isOrganisationType, isSearchUrgency, isServiceCategory } from '@/constants/directory';
 import { DISTRICTS } from '@/constants/districts';
 import type { DirectoryQuery } from '@/types/directory';
 
@@ -12,6 +12,8 @@ export function directorySearch(q: Partial<DirectoryQuery>): string {
   if (q.district) p.set('district', q.district);
   if (q.type) p.set('type', q.type);
   if (q.availability) p.set('availability', q.availability);
+  if (q.beneficiary) p.set('for', q.beneficiary.toLowerCase());
+  if (q.urgency) p.set('urgency', q.urgency.toLowerCase());
   return p.size ? `?${p}` : '';
 }
 
@@ -21,6 +23,8 @@ export function parseDirectoryQuery(params: URLSearchParams): DirectoryQuery {
   const type = params.get('type');
   const availability = params.get('availability');
   const district = params.get('district');
+  const beneficiary = params.get('for')?.toUpperCase();
+  const urgency = params.get('urgency')?.toUpperCase();
   const page = Number(params.get('page'));
   return {
     search: params.get('q')?.trim().slice(0, 100) || undefined,
@@ -28,6 +32,8 @@ export function parseDirectoryQuery(params: URLSearchParams): DirectoryQuery {
     district: district && DISTRICTS.includes(district) ? district : undefined,
     type: isOrganisationType(type) ? type : undefined,
     availability: isAvailability(availability) ? availability : undefined,
+    beneficiary: isBeneficiaryGroup(beneficiary) ? beneficiary : undefined,
+    urgency: isSearchUrgency(urgency) ? urgency : undefined,
     page: Number.isInteger(page) && page > 1 ? page : 1,
     pageSize: DIRECTORY_PAGE_SIZE,
   };
@@ -41,6 +47,8 @@ export function parseDirectoryQuery(params: URLSearchParams): DirectoryQuery {
 export function useDirectoryQuery() {
   const [params, setParams] = useSearchParams();
   const query = useMemo(() => parseDirectoryQuery(params), [params]);
+  // Find Support asks the server only once the visitor has searched (or arrived with filters).
+  const searched = params.get(SEARCHED) === '1' || hasFilters(query);
 
   const update = (patch: Partial<DirectoryQuery>) => {
     const live = new URLSearchParams(window.location.search);
@@ -49,7 +57,16 @@ export function useDirectoryQuery() {
     const view = live.get('view');
     if (view) p.set('view', view);
     if (next.page && next.page > 1) p.set('page', String(next.page));
+    // Every update is a visitor's action (a search, a filter, a page), so results should show.
+    p.set(SEARCHED, '1');
     setParams(p);
   };
-  return { query, update };
+  return { query, update, searched };
+}
+
+/** URL flag: the visitor has run a search, even one without filters. */
+export const SEARCHED = 'searched';
+
+export function hasFilters(q: Partial<DirectoryQuery>): boolean {
+  return !!(q.search || q.category || q.district || q.type || q.availability || q.beneficiary || q.urgency);
 }

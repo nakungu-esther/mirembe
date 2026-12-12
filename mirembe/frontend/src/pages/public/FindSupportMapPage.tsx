@@ -74,7 +74,7 @@ export function FindSupportMapPage() {
             </div>
             <ViewToggle view={view} onChange={setView} />
           </div>
-          <FindSupportSearch variant="bar" className="mt-4" initial={query} onSearch={(v) => update(v)} />
+          <FindSupportSearch variant="bar" preferences={false} className="mt-4" initial={query} onSearch={(v) => update(v)} />
           <div className="mt-3 hidden flex-wrap items-center gap-x-6 gap-y-3 md:flex">
             <OrganisationTypeFilter value={query.type} onChange={(type) => update({ type })} />
             <AvailabilityFilter className="w-56" value={query.availability} onChange={(availability) => update({ availability })} />

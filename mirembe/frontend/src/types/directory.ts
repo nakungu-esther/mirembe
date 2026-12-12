@@ -88,9 +88,57 @@ export interface DirectoryQuery {
   district?: string;
   type?: DirectoryOrganisationType;
   availability?: ServiceAvailability;
+  /** Find Support only: who the help is for, and how soon it is needed (ordering only). */
+  beneficiary?: BeneficiaryGroup;
+  urgency?: SearchUrgency;
   page?: number;
   pageSize?: number;
 }
+
+// ---------------- Find Support (service search) ----------------
+
+/** Who the visitor is looking for help for. */
+export type BeneficiaryGroup = 'MYSELF' | 'CHILD' | 'FAMILY' | 'DISABILITY' | 'COMMUNITY' | 'SOMEONE_ELSE';
+
+/** A search preference only: it orders results and never creates a report or request. */
+export type SearchUrgency = 'URGENT' | 'SOON' | 'NOT_SURE';
+
+/** Query of GET /api/public/services. */
+export interface ServiceSearchQuery {
+  category?: ServiceCategoryKey;
+  district?: string;
+  subCounty?: string;
+  keyword?: string;
+  beneficiary?: BeneficiaryGroup;
+  urgency?: SearchUrgency;
+  type?: DirectoryOrganisationType;
+  availability?: ServiceAvailability;
+  page?: number;
+  limit?: number;
+}
+
+/** One Find Support result: a publicly listed service of a verified organisation. */
+export interface PublicServiceResult extends PublicService {
+  /** When the organisation last updated the service, availability included. */
+  availabilityUpdatedAt: string;
+  requiresReferral: boolean;
+  /** The service's own instructions, else the organisation's general ones. */
+  howToAccess: string | null;
+  organization: {
+    id: string;
+    name: string;
+    type: DirectoryOrganisationType;
+    verificationStatus: PublicVerificationStatus;
+    verifiedAt: string | null;
+    district: string;
+    acceptsPublicEnquiries: boolean;
+    operatingHours: string | null;
+    contact: { email: string | null; phone: string | null; website: string | null };
+  };
+}
+
+export interface PublicCategoryCount { value: ServiceCategoryKey; label: string; serviceCount: number }
+export interface PublicDistrictCount { district: string; serviceCount: number }
 
 // ---------------- Registration ----------------
 
@@ -157,4 +205,35 @@ export interface OrganisationRegistrationResponse {
     /** Present once the API stores registered services. */
     services?: { id: string; name: string; category: ServiceCategoryKey }[];
   };
+}
+
+// ---------------- Find Support enquiries ----------------
+
+/** Contact details a visitor leaves so matching organisations can get back to them. */
+export interface EnquiryInput {
+  name?: string;
+  phone?: string;
+  email?: string;
+  message?: string;
+  consent: true;
+  search: Omit<ServiceSearchQuery, 'page' | 'limit'>;
+}
+
+export interface EnquiryResult { id: string | null; sentTo: number; organisations: { id: string; name: string }[] }
+
+export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'CLOSED';
+
+/** An organisation's copy of an enquiry, in its inbox. */
+export interface OrganisationEnquiry {
+  id: string;
+  status: EnquiryStatus;
+  note: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  enquiry: {
+    name: string | null; phone: string | null; email: string | null; message: string | null;
+    criteria: Omit<ServiceSearchQuery, 'page' | 'limit'>; consentedAt: string;
+  };
+  services: { id: string; name: string; category: ServiceCategoryKey }[];
 }

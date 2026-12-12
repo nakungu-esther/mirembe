@@ -20,6 +20,8 @@ const schema = z.object({
   RATE_LIMIT_REPORTS: z.coerce.number().int().positive().default(10),
   RATE_LIMIT_AUTH: z.coerce.number().int().positive().default(20),
   RATE_LIMIT_REGISTER: z.coerce.number().int().positive().default(5),
+  // Public Find Support searches and profile views, per IP per 15 minutes.
+  RATE_LIMIT_PUBLIC_SEARCH: z.coerce.number().int().positive().default(300),
   // Interactive transaction limits (ms). Prisma's defaults (2s wait, 5s run) are too tight for a
   // database in a distant region (~300ms per round trip to Neon us-east-2 from East Africa).
   DB_TRANSACTION_MAX_WAIT_MS: z.coerce.number().int().positive().default(10000),

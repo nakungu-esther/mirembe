@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import { InterventionStatus, ReferralStatus, SupportRequestStatus, Urgency } from '@prisma/client';
-import { category, csv, district, optionalText } from './common.js';
+import { category, csv, district, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 
 const ngoIds = z
-  .array(z.uuid('Invalid NGO id'))
+  .array(recordId('Invalid NGO id'))
   .min(1, 'Select at least one NGO')
   .max(20, 'Select at most 20 NGOs at once');
 
 export const createSupportRequestBody = z.object({
-  reportId: z.uuid('Choose a verified report'),
+  reportId: recordId('Choose a verified report'),
   title: z.string().trim().min(5, 'Give the request a short title').max(150),
   description: z.string().trim().min(20, 'Describe the need in at least 20 characters').max(4000),
   urgency: z.enum(Urgency),
@@ -51,7 +51,7 @@ export const escalateBody = z.object({
 });
 
 export const eligibleNgoQuery = z.object({
-  supportRequestId: z.uuid().optional(),
+  supportRequestId: recordId().optional(),
   category: category.optional(),
   district: z.string().trim().max(80).optional(),
   service: z.string().trim().max(80).optional(),
@@ -106,4 +106,13 @@ export const interventionListQuery = listQuery(['createdAt', 'updatedAt', 'statu
     .union([z.enum(InterventionStatus), csv.pipe(z.array(z.enum(InterventionStatus)))])
     .transform((v) => (Array.isArray(v) ? v : [v]))
     .optional(),
+});
+
+/** Administrator referral monitoring across all organisations. */
+export const adminReferralListQuery = referralListQuery.extend({
+  ngoId: recordId().optional(),
+  cboId: recordId().optional(),
+  /** true: still awaiting a response after the support request's response deadline. */
+  overdue: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  search: z.string().trim().max(120).optional().transform((v) => v || undefined),
 });

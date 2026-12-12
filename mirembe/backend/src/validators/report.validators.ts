@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CaseVerificationStatus, ReportStatus } from '@prisma/client';
-import { category, csv, district, optionalText } from './common.js';
+import { category, csv, district, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 import { REFERENCE_PATTERN } from '../utils/reference.js';
 
@@ -25,7 +25,7 @@ export const reportListQuery = listQuery(['createdAt', 'updatedAt', 'status', 'c
   status: csv.pipe(z.array(z.enum(ReportStatus)).min(1)).optional(),
   category: category.optional(),
   district: z.string().optional(),
-  assignedCboId: z.uuid().optional(),
+  assignedCboId: recordId().optional(),
   search: z.string().trim().max(100).optional(),
 });
 
@@ -35,7 +35,7 @@ export const reviewReportBody = z.discriminatedUnion('action', [
 ]);
 
 export const assignReportBody = z.object({
-  cboId: z.uuid('Choose a CBO'),
+  cboId: recordId('Choose a CBO'),
   notes: optionalText(2000),
 });
 

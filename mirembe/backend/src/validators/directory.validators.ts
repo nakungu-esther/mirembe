@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordId } from './common.js';
 
 const text = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
 
@@ -18,4 +19,4 @@ export const directoryListQuery = directoryMapQuery.extend({
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
 });
 
-export const directoryIdParams = z.object({ id: z.string().uuid() });
+export const directoryIdParams = z.object({ id: recordId() });

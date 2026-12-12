@@ -4,10 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AVAILABILITY, ORGANISATION_TYPES, SERVICE_CATEGORIES } from '@/constants/directory';
+import { AVAILABILITY, BENEFICIARY_GROUPS, ORGANISATION_TYPES, SEARCH_URGENCY, SERVICE_CATEGORIES } from '@/constants/directory';
 import { DISTRICTS_BY_REGION } from '@/constants/districts';
 import { cn } from '@/lib/utils';
-import type { DirectoryOrganisationType, ServiceAvailability, ServiceCategoryKey } from '@/types/directory';
+import type { BeneficiaryGroup, DirectoryOrganisationType, SearchUrgency, ServiceAvailability, ServiceCategoryKey } from '@/types/directory';
 
 const ALL = '__all__';
 
@@ -110,6 +110,32 @@ export function AvailabilityFilter({ value, onChange, className, id }: { value?:
       <SelectContent>
         <SelectItem value={ALL}>Any availability</SelectItem>
         {AVAILABILITY.filter((a) => a.value !== 'UNAVAILABLE').map((a) => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Who the support is for. */
+export function BeneficiaryFilter({ value, onChange, className, id }: { value?: BeneficiaryGroup; onChange: (v: BeneficiaryGroup | undefined) => void; className?: string; id?: string }) {
+  return (
+    <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? undefined : (v as BeneficiaryGroup))}>
+      <SelectTrigger id={id} className={cn('w-full', className)} aria-label="Who is the support for"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>Anyone</SelectItem>
+        {BENEFICIARY_GROUPS.map((b) => <SelectItem key={b.value} value={b.value}>{b.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** How soon support is needed. Orders results only; it never sends a request. */
+export function UrgencyFilter({ value, onChange, className, id }: { value?: SearchUrgency; onChange: (v: SearchUrgency | undefined) => void; className?: string; id?: string }) {
+  return (
+    <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? undefined : (v as SearchUrgency))}>
+      <SelectTrigger id={id} className={cn('w-full', className)} aria-label="How soon is support needed"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>Any time</SelectItem>
+        {SEARCH_URGENCY.map((u) => <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>)}
       </SelectContent>
     </Select>
   );

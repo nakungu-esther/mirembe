@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CounsellingType, DeliveryMode, LocationVisibility, OrganizationType, OrganizationVerificationStatus, Role, ServiceAvailability, VerificationDocumentType } from '@prisma/client';
-import { category, district, optionalText } from './common.js';
+import { category, district, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 
 export const password = z
@@ -172,7 +172,8 @@ export const verificationDocumentBody = z.object({
 
 // ---- Services offered ----
 
-export const createServiceBody = z.object({ ...serviceFields, isActive: z.boolean().default(true) });
+// isPubliclyListed: whether the service appears in public Find Support results and public profiles.
+export const createServiceBody = z.object({ ...serviceFields, isActive: z.boolean().default(true), isPubliclyListed: z.boolean().default(true) });
 
 export const updateServiceBody = z
   .object({
@@ -180,11 +181,12 @@ export const updateServiceBody = z
     name: serviceFields.name.optional(),
     category: category.optional(),
     isActive: z.boolean().optional(),
+    isPubliclyListed: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to update');
 
 export const serviceListQuery = z.object({
-  organizationId: z.uuid().optional(),
+  organizationId: recordId().optional(),
   category: category.optional(),
   includeInactive: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
 });
@@ -202,7 +204,7 @@ export const createUserBody = z
     fullName: z.string().trim().min(2).max(120),
     password,
     role: z.enum(Role),
-    organizationId: z.uuid().optional(),
+    organizationId: recordId().optional(),
   })
   .refine((v) => (v.role === 'ADMIN') === !v.organizationId, {
     message: 'CBO and NGO users need an organisation; administrators must not have one',
@@ -215,7 +217,7 @@ export const updateUserBody = z
 
 export const userListQuery = listQuery(['createdAt', 'fullName', 'email', 'lastLoginAt'], 'createdAt').extend({
   role: z.enum(Role).optional(),
-  organizationId: z.uuid().optional(),
+  organizationId: recordId().optional(),
   search: z.string().trim().max(100).optional(),
   isActive: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
 });

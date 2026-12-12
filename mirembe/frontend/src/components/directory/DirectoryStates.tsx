@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Construction, FileText, SearchX } from 'lucide-react';
+import { Construction, FileText, Search, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -18,12 +18,12 @@ export function DirectoryLoadingState({ count = 6 }: { count?: number }) {
   );
 }
 
-/** No organisation matches. Offers to widen the search, and the report route as an alternative. */
-export function EmptySearchState({ filtered, onClear }: { filtered: boolean; onClear?: () => void }) {
+/** No organisation (or service) matches. Offers to widen the search, and the report route as an alternative. */
+export function EmptySearchState({ filtered, onClear, noun = 'organisations' }: { filtered: boolean; onClear?: () => void; noun?: 'organisations' | 'services' }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-mist-400 bg-white/60 px-6 py-12 text-center">
+    <div role="status" className="flex flex-col items-center rounded-xl border border-dashed border-mist-400 bg-white/60 px-6 py-12 text-center">
       <span className="grid size-14 place-items-center rounded-xl bg-white text-brand-500 shadow-raised ring-1 ring-mist-300"><SearchX className="size-6" /></span>
-      <h3 className="mt-4 text-lg font-semibold text-ink">{filtered ? 'No organisations match your search' : 'No organisations are listed yet'}</h3>
+      <h3 className="mt-4 text-lg font-semibold text-ink">{filtered ? `No ${noun} match your search` : `No ${noun} are listed yet`}</h3>
       <p className="mt-2 max-w-md text-sm text-ink-muted">
         {filtered
           ? 'Try another district, a broader category, or fewer words. Organisations appear here only for the services they have registered.'
@@ -51,6 +51,22 @@ export function DirectoryUnavailableState({ what = 'The organisation directory' 
       <div className="mt-6 flex flex-col gap-2 sm:flex-row">
         <Button asChild><Link to="/report"><FileText /> Report a need</Link></Button>
         <Button asChild variant="outline"><Link to="/">Back to home</Link></Button>
+      </div>
+    </div>
+  );
+}
+
+/** Find Support before the visitor has searched: nothing is requested from the server yet. */
+export function SearchPromptState({ onBrowseAll }: { onBrowseAll: () => void }) {
+  return (
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-mist-400 bg-white/60 px-6 py-12 text-center">
+      <span className="grid size-14 place-items-center rounded-xl bg-white text-brand-500 shadow-raised ring-1 ring-mist-300"><Search className="size-6" /></span>
+      <h3 className="mt-4 text-lg font-semibold text-ink">Search for support near you</h3>
+      <p className="mt-2 max-w-md text-sm text-ink-muted">
+        Choose the kind of support, a district, or describe what you need, then select Find available support. Every field is optional. Searching does not send a request or share your details.
+      </p>
+      <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+        <Button variant="outline" onClick={onBrowseAll}>Show all services</Button>
       </div>
     </div>
   );

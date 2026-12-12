@@ -463,8 +463,8 @@ export interface CountByKey<K extends string = string> { key: K; count: number }
 
 export interface AdminDashboard {
   stats: {
-    totalReports: number; awaitingReview: number; assignedReports: number; verifiedOrganizations: number; pendingOrganizations: number;
-    activeRequests: number; unresolvedRequests: number; escalatedRequests: number; resolvedRequests: number;
+    totalReports: number; awaitingReview: number; assignedReports: number; verifiedCases: number; verifiedOrganizations: number; pendingOrganizations: number;
+    activeRequests: number; pendingReferrals: number; successfulInterventions: number; unresolvedRequests: number; escalatedRequests: number; resolvedRequests: number;
   };
   reportsByCategory: CountByKey<SupportCategory>[];
   requestsByStatus: CountByKey<SupportRequestStatus>[];
@@ -475,7 +475,8 @@ export interface AdminDashboard {
 export interface CboDashboard {
   stats: {
     assignedReports: number; pendingVerification: number; verifiedCases: number; activeRequests: number;
-    totalReferrals: number; acceptedReferrals: number; pendingResponses: number; unresolvedRequests: number;
+    totalReferrals: number; acceptedReferrals: number; declinedReferrals: number; pendingResponses: number;
+    interventionsInProgress: number; completedCases: number; unresolvedRequests: number;
   };
   unresolved: Pick<SupportRequest, 'id' | 'referenceNumber' | 'title' | 'status' | 'unresolvedReason' | 'unresolvedAt' | 'community' | 'district'>[];
   recentUpdates: Notification[];
@@ -488,6 +489,36 @@ export interface NgoDashboard {
     moreInformationRequired: number; activeInterventions: number; completedInterventions: number; availableCapacity: number;
   };
   recentReferrals: { id: string; status: ReferralStatus; createdAt: ISODate; supportRequest: Pick<SupportRequest, 'referenceNumber' | 'title' | 'urgency' | 'district'> }[];
+  /** Rehabilitation centres only. Counts and dates; never note content. */
+  rehabilitation?: {
+    stats: {
+      pendingAssessments: number; registeredCounsellors: number; credentialsAwaitingReview: number; upcomingSessions: number; overdueSessions: number;
+      activeCounsellingCases: number; casesWithoutCounsellor: number; followUpsScheduled: number;
+    };
+    upcomingWindowDays: number;
+    nextSessions: {
+      id: string; scheduledAt: ISODate; type: import('./counselling').CounsellingType; deliveryMode: import('./counselling').DeliveryMode;
+      isFollowUp: boolean; interventionId: string; counsellor: PersonRef;
+    }[];
+  };
+}
+
+/** One row of administrator referral monitoring. */
+export interface AdminReferral {
+  id: string;
+  status: ReferralStatus;
+  createdAt: ISODate;
+  updatedAt: ISODate;
+  respondedAt: ISODate | null;
+  declineReason: string | null;
+  informationRequest: string | null;
+  overdue: boolean;
+  ngo: { id: string; name: string; type: OrganizationType };
+  supportRequest: {
+    id: string; referenceNumber: string; title: string; category: SupportCategory; urgency: Urgency; district: string;
+    status: SupportRequestStatus; responseDeadline: ISODate | null; cbo: Ref;
+  };
+  intervention: { id: string; status: InterventionStatus; progress: number } | null;
 }
 
 // ---------- Analytics ----------

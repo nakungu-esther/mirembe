@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CounsellingSessionStatus, CounsellingType, CredentialStatus, DeliveryMode, ServiceAvailability } from '@prisma/client';
-import { booleanQuery, optionalText } from './common.js';
+import { booleanQuery, optionalText, recordId } from './common.js';
 import { listQuery } from '../utils/pagination.js';
 
 export const counsellingType = z.enum(CounsellingType);
@@ -63,16 +63,16 @@ export const adminCounsellorListQuery = listQuery(['createdAt', 'updatedAt', 'fu
 export const counsellingCaseListQuery = listQuery(['createdAt', 'updatedAt'], 'updatedAt').extend({
   /** true: only cases with no counsellor yet. */
   unassigned: booleanQuery.optional(),
-  counsellorId: z.uuid().optional(),
+  counsellorId: recordId().optional(),
 });
 
-export const assignCounsellorBody = z.object({ counsellorId: z.uuid().nullable() });
+export const assignCounsellorBody = z.object({ counsellorId: recordId().nullable() });
 
 const dateTime = z.coerce.date({ error: 'Enter a valid date and time' });
 
 export const createSessionBody = z.object({
   /** Defaults to the case's assigned counsellor. */
-  counsellorId: z.uuid().optional(),
+  counsellorId: recordId().optional(),
   type: counsellingType,
   deliveryMode: deliveryMode,
   scheduledAt: dateTime,
@@ -90,3 +90,18 @@ export const updateSessionBody = z
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to update');
 
 export const createNoteBody = z.object({ body: z.string().trim().min(3, 'Write the note').max(10000) });
+
+/** The centre's session schedule. Defaults to scheduled sessions from now on. */
+export const sessionListQuery = z.object({
+  status: z.union([z.enum(CounsellingSessionStatus), z.string().transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)).pipe(z.array(z.enum(CounsellingSessionStatus)))])
+    .transform((v) => (Array.isArray(v) ? v : [v])).optional(),
+  counsellorId: recordId().optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  /** true: only follow-up sessions. */
+  followUp: booleanQuery.optional(),
+  /** true: scheduled sessions whose time has passed with no outcome recorded. */
+  overdue: booleanQuery.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});

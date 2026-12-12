@@ -40,6 +40,17 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/directory/organizations': { get: { tag: 'Public', summary: 'Public support directory: VERIFIED organisations and their active services only. No beneficiary, case, user or registration data. Locations are the stored public point (APPROXIMATE for sensitive organisations; the address is then withheld).', paged: true, query: { ...DIRECTORY_QUERY, page: 'Page number (default 1)', pageSize: 'Items per page (default 12, max 50)' } } },
   '/directory/organizations/map': { get: { tag: 'Public', summary: 'The same filters without paging, capped at 500 results. meta: { total, withoutLocation, truncated }.', query: DIRECTORY_QUERY } },
   '/directory/organizations/{id}': { get: { tag: 'Public', summary: 'Public profile of a verified organisation. 404 alike for unknown and unverified organisations.', params: ['id'] } },
+  '/public/services': { get: { tag: 'Public', summary: 'Find Support: publicly listed, active services of verified organisations. Read-only; never creates a report, request or referral. Unknown parameters are rejected.', paged: true, query: {
+    category: 'Support category, case-insensitive (e.g. education, WOMEN_FAMILY)', district: 'District the service is offered in', subCounty: 'Sub-county or community, matched against the communities the organisation serves',
+    keyword: 'Searches service name, description, assistance type, eligibility, organisation name and category labels', beneficiary: 'myself | child | family | disability | community | someone_else',
+    urgency: 'urgent | soon | not_sure: ordering preference only (urgent puts services with stated open places first)', type: 'NGO | CBO | REHABILITATION_CENTRE', availability: 'AVAILABLE | LIMITED | WAITLIST | UNAVAILABLE',
+    page: 'Page number (default 1)', limit: 'Items per page (default 10, max 50)',
+  } } },
+  '/public/services/categories': { get: { tag: 'Public', summary: 'Directory service categories with the number of public services in each.' } },
+  '/public/services/{id}': { get: { tag: 'Public', summary: 'One public service with its organisation’s public contact details. 404 alike for unknown, inactive, unlisted and unverified.', params: ['id'] } },
+  '/public/organizations/{id}': { get: { tag: 'Public', summary: 'Public organisation profile with its publicly listed services (same as /directory/organizations/{id}).', params: ['id'] } },
+  '/public/enquiries': { post: { tag: 'Public', summary: 'Find Support: leave a phone or email (consent: true required) for the organisations matching `search` (same filters as /public/services). Sent to up to 25 verified organisations that accept public enquiries; each is notified. 200 with sentTo 0 and nothing stored when none match. Not a report.' } },
+  '/public/locations/districts': { get: { tag: 'Public', summary: 'Districts where at least one public service is offered, with service counts.' } },
 
   '/auth/login': { post: { tag: 'Auth', summary: 'Sign in. Returns an access token and sets the HttpOnly refresh cookie.', body: loginBody } },
   '/auth/refresh': { post: { tag: 'Auth', summary: 'Rotate the refresh cookie and get a new access token.' } },
@@ -67,6 +78,7 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/admin/support-requests/{id}/alternative-ngos': { get: { tag: 'Admin', summary: 'Eligible NGOs not yet referred for this request.', auth: 'ADMIN', params: ['id'] } },
   '/admin/support-requests/{id}/escalate': { patch: { tag: 'Admin', summary: 'Escalate an unresolved request, optionally referring more NGOs.', auth: 'ADMIN', params: ['id'], body: escalateBody } },
   '/admin/unresolved-requests': { get: { tag: 'Admin', summary: 'Requests flagged by No Request Left Behind (UNRESOLVED and ESCALATED).', auth: 'ADMIN' } },
+  '/admin/referrals': { get: { tag: 'Admin', summary: 'Referral monitoring: every referral with its NGO, CBO, request reference, timing and intervention state. meta.countsByStatus covers all referrals.', auth: 'ADMIN', paged: true, query: { status: 'One or more ReferralStatus values, comma-separated', ngoId: 'Receiving organisation', cboId: 'Referring CBO', category: 'Support category', overdue: 'true: awaiting a response past the deadline', search: 'Request reference or title, NGO or CBO name' } } },
   '/admin/users': {
     get: { tag: 'Admin', summary: 'List users.', auth: 'ADMIN', paged: true, query: { ...pageQuery, role: 'ADMIN | CBO | NGO', organizationId: 'Organisation id', isActive: 'true | false', search: 'Name or email' } },
     post: { tag: 'Admin', summary: 'Create a user.', auth: 'ADMIN', body: createUserBody, status: 201 },
@@ -125,6 +137,7 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   },
   '/rehabilitation/counselling/cases': { get: { tag: 'Rehabilitation', summary: 'Counselling cases (my interventions) with counsellor and session summary.', auth: 'REHABILITATION_CENTRE', paged: true, query: { ...pageQuery, unassigned: 'true: only cases without a counsellor', counsellorId: 'Counsellor id' } } },
   '/rehabilitation/counselling/cases/{id}': { get: { tag: 'Rehabilitation', summary: 'A case with its sessions (attendance only; note bodies are not included).', auth: 'REHABILITATION_CENTRE', params: ['id'] } },
+  '/rehabilitation/counselling/sessions': { get: { tag: 'Rehabilitation', summary: 'The centre’s session schedule across all cases (no note content). Default: scheduled sessions from now on.', auth: 'REHABILITATION_CENTRE', paged: true, query: { status: 'CounsellingSessionStatus values, comma-separated', counsellorId: 'Counsellor', from: 'ISO date', to: 'ISO date', followUp: 'true: follow-ups only', overdue: 'true: scheduled sessions already past' } } },
   '/rehabilitation/counselling/cases/{id}/counsellor': { patch: { tag: 'Rehabilitation', summary: 'Assign (or with null, unassign) the case\'s counsellor.', auth: 'REHABILITATION_CENTRE', params: ['id'], body: assignCounsellorBody } },
   '/rehabilitation/counselling/cases/{id}/sessions': { post: { tag: 'Rehabilitation', summary: 'Schedule a session or follow-up.', auth: 'REHABILITATION_CENTRE', params: ['id'], body: createSessionBody, status: 201 } },
   '/rehabilitation/counselling/sessions/{id}': { patch: { tag: 'Rehabilitation', summary: 'Reschedule, or record a session as completed, missed or cancelled (final).', auth: 'REHABILITATION_CENTRE', params: ['id'], body: updateSessionBody } },
@@ -142,6 +155,8 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/organizations/me/verification/documents': { post: { tag: 'Organisations', summary: 'Add a supporting document reference (not allowed once verified).', auth: 'CBO, NGO, REHABILITATION_CENTRE', body: verificationDocumentBody, status: 201 } },
   '/organizations/me/verification/documents/{id}': { delete: { tag: 'Organisations', summary: 'Remove one of my documents.', auth: 'CBO, NGO, REHABILITATION_CENTRE', params: ['id'], status: 204 } },
   '/organizations/me/verification/resubmit': { post: { tag: 'Organisations', summary: 'Ask for review again after a rejection (back to PENDING).', auth: 'CBO, NGO, REHABILITATION_CENTRE' } },
+  '/organizations/me/enquiries': { get: { tag: 'Organisations', summary: 'Find Support enquiries sent to your organisation (your copy only). Filter by status NEW, CONTACTED or CLOSED. meta.countsByStatus.', auth: 'CBO, NGO, REHABILITATION_CENTRE (verified)', paged: true } },
+  '/organizations/me/enquiries/{id}': { patch: { tag: 'Organisations', summary: 'Record whether you contacted the person: { status, note? }.', auth: 'CBO, NGO, REHABILITATION_CENTRE (verified)', params: ['id'] } },
   '/organizations/{id}': { get: { tag: 'Organisations', summary: 'An organisation.', auth: 'any', params: ['id'] } },
   '/services': {
     get: { tag: 'Services', summary: 'Services offered (my organisation\'s by default).', auth: 'any', query: { organizationId: 'Organisation id', category: 'Category', includeInactive: 'true | false (own organisation only)' } },

@@ -11,7 +11,8 @@ import { currentUser } from '../middleware/auth.js';
 import { idParam } from '../validators/common.js';
 import { assignReportBody, reportListQuery, reviewReportBody } from '../validators/report.validators.js';
 import { createUserBody, organizationListQuery, settingsBody, updateUserBody, userListQuery, verifyOrganizationBody } from '../validators/organization.validators.js';
-import { eligibleNgoQuery, escalateBody, supportRequestListQuery } from '../validators/supportRequest.validators.js';
+import { adminReferralListQuery, eligibleNgoQuery, escalateBody, supportRequestListQuery } from '../validators/supportRequest.validators.js';
+import { adminListReferrals } from '../services/referral.service.js';
 import { created, ipOf, ok, paged } from '../utils/http.js';
 
 const id = (req: Request) => idParam.parse(req.params).id;
@@ -56,3 +57,6 @@ export const updateUser = async (req: Request, res: Response) => { ok(res, await
 export const getSettings = async (_req: Request, res: Response) => { ok(res, await settings.getSettings()); };
 export const updateSettings = async (req: Request, res: Response) => { ok(res, await settings.updateSettings(settingsBody.parse(req.body), currentUser(req).id)); };
 export const auditLogs = async (req: Request, res: Response) => { paged(res, await listAuditLogs(auditListQuery.parse(req.query))); };
+
+// Referral monitoring
+export const listReferrals = async (req: Request, res: Response) => { const r = await adminListReferrals(adminReferralListQuery.parse(req.query)); res.json({ data: r.items, meta: r.meta }); };

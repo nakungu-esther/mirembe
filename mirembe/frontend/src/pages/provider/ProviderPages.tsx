@@ -26,6 +26,9 @@ import { CategoryTag } from '@/components/common/CategoryTag';
 import { DetailList } from '@/components/common/DetailList';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { StatCard, StatGrid } from '@/components/dashboard/StatCard';
+import { MetricStrip } from '@/components/dashboard/Metrics';
+import { COUNSELLING_PATHS } from '@/constants/navigation';
+import { counsellingTypeLabel, deliveryModeLabel } from '@/constants/counselling';
 import { DashboardTrends } from '@/components/dashboard/Trends';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
@@ -37,7 +40,7 @@ import { useActionMutation } from '@/hooks/useActionMutation';
 import { useListState } from '@/hooks/useListState';
 import { useProvider, type Provider } from '@/hooks/useProvider';
 import { ApiError } from '@/services/api';
-import type { Intervention, InterventionStatus, NgoInterventionListItem, NgoReferral, ReferralStatus } from '@/types/api';
+import type { Intervention, InterventionStatus, NgoDashboard, NgoInterventionListItem, NgoReferral, ReferralStatus } from '@/types/api';
 import { formatDate, formatDateTime, formatRelative, pluralize } from '@/utils/format';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +48,48 @@ const ACTIVE: InterventionStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'PARTIALLY_C
 const CLOSED: InterventionStatus[] = ['COMPLETED', 'UNSUCCESSFUL'];
 
 // ---------------------------------------------------------------- Dashboard
+/** Rehabilitation centres: counselling and assessment figures, with follow-ups that need attention. */
+function RehabilitationFigures({ data }: { data: NonNullable<NgoDashboard['rehabilitation']> }) {
+  const s = data.stats;
+  const attention = s.overdueSessions + s.casesWithoutCounsellor;
+  return (
+    <div className="space-y-5">
+      {attention > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-amber-700 ring-1 ring-amber-200"><Clock className="size-[18px]" /></span>
+          <p className="flex-1 text-sm text-amber-950">
+            {s.overdueSessions > 0 && <span className="font-semibold">{pluralize(s.overdueSessions, 'past session')} without a recorded outcome. </span>}
+            {s.casesWithoutCounsellor > 0 && <span>{pluralize(s.casesWithoutCounsellor, 'active case')} {s.casesWithoutCounsellor === 1 ? 'has' : 'have'} no counsellor yet.</span>}
+          </p>
+          <Button asChild size="sm"><Link to={s.overdueSessions > 0 ? `${COUNSELLING_PATHS.sessions}?view=overdue` : `${COUNSELLING_PATHS.cases}?unassigned=true`}>Follow up <ArrowRight /></Link></Button>
+        </div>
+      )}
+      <MetricStrip title="Counselling" items={[
+        { label: 'Pending assessments', value: s.pendingAssessments, to: '/rehabilitation/referrals?status=PENDING', icon: Stethoscope },
+        { label: 'Registered counsellors', value: s.registeredCounsellors, to: COUNSELLING_PATHS.counsellors, hint: s.credentialsAwaitingReview > 0 ? `${s.credentialsAwaitingReview} awaiting credential check` : undefined },
+        { label: `Sessions in the next ${data.upcomingWindowDays} days`, value: s.upcomingSessions, to: COUNSELLING_PATHS.sessions, hint: s.followUpsScheduled > 0 ? `${pluralize(s.followUpsScheduled, 'follow-up')} scheduled` : undefined },
+        { label: 'Active counselling cases', value: s.activeCounsellingCases, to: COUNSELLING_PATHS.cases },
+      ]} />
+      {data.nextSessions.length > 0 && (
+        <SectionCard title="Upcoming sessions" flush action={<Button asChild variant="ghost" size="sm"><Link to={COUNSELLING_PATHS.sessions}>View schedule <ArrowRight /></Link></Button>}>
+          <ul className="divide-y divide-mist-200">
+            {data.nextSessions.map((x) => (
+              <li key={x.id}>
+                <Link to={COUNSELLING_PATHS.case(x.interventionId)} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-brand-50/60 sm:px-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-ink">{formatDateTime(x.scheduledAt)}{x.isFollowUp && <span className="ml-2 text-xs font-normal text-ink-muted">Follow-up</span>}</p>
+                    <p className="text-xs text-ink-muted">{counsellingTypeLabel(x.type)} · {deliveryModeLabel(x.deliveryMode)} · {x.counsellor.fullName}</p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+    </div>
+  );
+}
+
 export function ProviderDashboardPage() {
   const user = useCurrentUser();
   const p = useProvider();
@@ -91,6 +136,8 @@ export function ProviderDashboardPage() {
                 <StatCard label="Available capacity" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : 'more cases'} />
               </>}
             </StatGrid>
+
+            {q.data.rehabilitation && <RehabilitationFigures data={q.data.rehabilitation} />}
 
             <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <SectionCard title={rehab ? 'Latest referrals' : 'Referral inbox'} flush action={<Button asChild variant="ghost" size="sm"><Link to={paths.incoming}>View all <ArrowRight /></Link></Button>}>

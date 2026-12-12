@@ -8,11 +8,10 @@ import { ServiceCard } from './ServiceCard';
 import { CategoryChip } from './OrganisationCard';
 import { organisationType, SERVICE_CATEGORIES } from '@/constants/directory';
 import { formatDate, formatNumber } from '@/utils/format';
+import { safeUrl } from '@/lib/utils';
 import type { PublicOrganisationProfile } from '@/types/directory';
 
 const LocationMiniMap = lazy(() => import('@/components/map/LocationMiniMap'));
-
-const safeUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
 /**
  * The public profile of a verified organisation. Shows only what the organisation published

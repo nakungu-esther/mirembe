@@ -397,6 +397,16 @@ export function AccountSettingsSections() {
   );
 }
 
+/** /admin/profile — the signed-in administrator's own account. */
+export function MyProfilePage() {
+  return (
+    <>
+      <PageHeader title="My profile" description="Your name, contact details and password." />
+      <AccountSettingsSections />
+    </>
+  );
+}
+
 export function AccountSettingsPage() {
   const user = useCurrentUser();
   return (

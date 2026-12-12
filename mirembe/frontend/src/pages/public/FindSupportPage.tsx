@@ -1,37 +1,69 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { directorySearch, useDirectoryQuery } from '@/hooks/useDirectoryQuery';
+import { directorySearch, hasFilters, useDirectoryQuery } from '@/hooks/useDirectoryQuery';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, BadgeCheck, FileText, Loader2, Map as MapIcon, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ErrorState } from '@/components/common/ErrorState';
-import { FindSupportSearch, type SupportSearchValues } from '@/components/directory/FindSupportSearch';
+import { FindSupportSearch, type SupportContact, type SupportSearchValues } from '@/components/directory/FindSupportSearch';
+import { toast } from 'sonner';
 import { AvailabilityFilter, DistrictFilter, OrganisationTypeFilter, ServiceCategorySelector } from '@/components/directory/Filters';
-import { OrganisationCard } from '@/components/directory/OrganisationCard';
+import { ServiceCard } from '@/components/directory/ServiceCard';
 import { OrganisationProfile } from '@/components/directory/OrganisationProfile';
-import { DirectoryLoadingState, DirectoryUnavailableState, EmptySearchState } from '@/components/directory/DirectoryStates';
+import { DirectoryLoadingState, DirectoryUnavailableState, EmptySearchState, SearchPromptState } from '@/components/directory/DirectoryStates';
 import { Skeleton } from '@/components/ui/skeleton';
-import { availabilityInfo, organisationType, serviceCategory } from '@/constants/directory';
+import { availabilityInfo, beneficiaryGroup, organisationType, searchUrgency, SERVICE_PAGE_SIZE, serviceCategory } from '@/constants/directory';
 import { directoryKeys, directoryService, isEndpointMissing } from '@/services/directoryService';
-import { ApiError } from '@/services/api';
+import { ApiError, errorMessage } from '@/services/api';
 import { formatNumber } from '@/utils/format';
-import type { DirectoryQuery } from '@/types/directory';
+import type { DirectoryQuery, ServiceSearchQuery } from '@/types/directory';
 
+/** The directory filters in the URL, as the Find Support search API expects them. */
+export function toServiceSearch(q: DirectoryQuery): ServiceSearchQuery {
+  return {
+    keyword: q.search, category: q.category, district: q.district, type: q.type, availability: q.availability,
+    beneficiary: q.beneficiary, urgency: q.urgency, page: q.page ?? 1, limit: SERVICE_PAGE_SIZE,
+  };
+}
+
+/**
+ * /find-support — public search of the services verified organisations offer. No account needed.
+ * Searching only reads: it never creates a report, support request or referral.
+ */
 export function FindSupportPage() {
-  const { query, update } = useDirectoryQuery();
+  const { query, update, searched } = useDirectoryQuery();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const serviceQuery = toServiceSearch(query);
   const q = useQuery({
-    queryKey: directoryKeys.list(query),
-    queryFn: () => directoryService.list(query),
+    queryKey: directoryKeys.services(serviceQuery),
+    queryFn: () => directoryService.searchServices(serviceQuery),
+    // Nothing is requested until the visitor searches (or arrives with filters in the link).
+    enabled: searched,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     retry: (count, err) => !isEndpointMissing(err) && !(err instanceof ApiError && err.status < 500 && err.status > 0) && count < 2,
   });
 
-  const filtered = !!(query.search || query.category || query.district || query.type || query.availability);
-  const clear = () => update({ search: undefined, category: undefined, district: undefined, type: undefined, availability: undefined });
+  const filtered = hasFilters(query);
+  const clear = () => update({ search: undefined, category: undefined, district: undefined, type: undefined, availability: undefined, beneficiary: undefined, urgency: undefined });
   const onSearch = (v: SupportSearchValues) => update(v);
+  /** Sends the visitor's contact details, once, to the organisations matching this search. */
+  const onContact = async (contact: SupportContact, v: SupportSearchValues): Promise<boolean> => {
+    const { page: _p, limit: _l, ...search } = toServiceSearch({ ...query, ...v, page: 1 });
+    try {
+      const r = await directoryService.sendEnquiry({ ...contact, consent: true, search });
+      if (r.sentTo === 0) {
+        toast.info('Your details were not sent', { description: 'No organisation matching this search accepts enquiries yet. Try a wider search, or report the need instead.' });
+        return false;
+      }
+      toast.success(`Your details were sent to ${r.sentTo === 1 ? '1 organisation' : `${r.sentTo} organisations`}`, { description: 'They may contact you directly. You can still contact them yourself using the details below.' });
+      return true;
+    } catch (err) {
+      toast.error('Your details could not be sent', { description: errorMessage(err) });
+      return false;
+    }
+  };
   const activeCount = [query.type, query.availability].filter(Boolean).length;
 
   const filterPanel = (
@@ -55,7 +87,7 @@ export function FindSupportPage() {
           <p className="eyebrow">Find support</p>
           <h1 className="mt-3 max-w-3xl text-3xl font-bold tracking-[-0.03em] text-ink sm:text-[2.5rem] sm:leading-tight">Find organisations that can help you.</h1>
           <p className="mt-4 max-w-2xl text-lg text-ink-muted">Search verified NGOs, community-based organisations and rehabilitation centres by the support they provide and the districts they serve. No account needed.</p>
-          <FindSupportSearch className="mt-8" initial={query} onSearch={onSearch} />
+          <FindSupportSearch className="mt-8" initial={query} onSearch={onSearch} onContact={onContact} />
           <div className="mt-4 flex justify-end">
             <Button asChild variant="outline" size="sm"><Link to={`/find-support/map${directorySearch(query)}`}><MapIcon /> Explore on map</Link></Button>
           </div>
@@ -70,7 +102,7 @@ export function FindSupportPage() {
 
           <div className="min-w-0">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <ResultSummary loading={q.isLoading} total={q.data?.meta.total} query={query} />
+              <ResultSummary loading={searched && q.isLoading} total={searched ? q.data?.meta.total : undefined} query={query} />
               <div className="flex items-center gap-2">
                 {q.isFetching && !q.isLoading && <Loader2 className="size-4 animate-spin text-ink-subtle" aria-label="Updating" />}
                 <Button variant="outline" size="sm" className="lg:hidden" onClick={() => setFiltersOpen(true)}>
@@ -80,13 +112,14 @@ export function FindSupportPage() {
             </div>
             <ActiveFilters query={query} update={update} clear={clear} />
 
-            {q.isError ? (isEndpointMissing(q.error) ? <DirectoryUnavailableState /> : <div className="rounded-2xl border border-mist-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} title="Organisations could not be loaded" /></div>)
+            {!searched ? <SearchPromptState onBrowseAll={() => update({})} />
+              : q.isError ? (isEndpointMissing(q.error) ? <DirectoryUnavailableState what="Find Support" /> : <div className="rounded-2xl border border-mist-300 bg-white shadow-card"><ErrorState error={q.error} onRetry={() => void q.refetch()} title="Services could not be loaded" /></div>)
               : !q.data ? <DirectoryLoadingState />
-              : q.data.data.length === 0 ? <EmptySearchState filtered={filtered} onClear={clear} />
+              : q.data.data.length === 0 ? <EmptySearchState filtered={filtered} onClear={clear} noun="services" />
               : (
                 <>
-                  <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                    {q.data.data.map((org) => <OrganisationCard key={org.id} org={org} highlightCategory={query.category} />)}
+                  <div className="grid gap-4 2xl:grid-cols-2">
+                    {q.data.data.map((service) => <ServiceCard key={service.id} service={service} />)}
                   </div>
                   <Pagination page={q.data.meta.page} totalPages={q.data.meta.totalPages} onPage={(page) => { update({ ...query, page }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
                 </>
@@ -105,7 +138,7 @@ export function FindSupportPage() {
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
         <SheetContent side="left" className="w-[88vw] max-w-sm overflow-y-auto bg-mist-50">
-          <SheetHeader><SheetTitle>Filters</SheetTitle><SheetDescription>Narrow the list of organisations.</SheetDescription></SheetHeader>
+          <SheetHeader><SheetTitle>Filters</SheetTitle><SheetDescription>Narrow the list of services.</SheetDescription></SheetHeader>
           <div className="px-4 pb-6">{filterPanel}</div>
         </SheetContent>
       </Sheet>
@@ -127,7 +160,7 @@ function ResultSummary({ loading, total, query }: { loading: boolean; total?: nu
   if (total === undefined) return <span />;
   const where = query.district ? ` in ${query.district}` : '';
   const what = query.category ? ` for ${serviceCategory(query.category).label.toLowerCase()}` : '';
-  return <p className="text-sm text-ink-muted" aria-live="polite"><strong className="tabular text-ink">{formatNumber(total)}</strong> {total === 1 ? 'organisation' : 'organisations'}{what}{where}</p>;
+  return <p className="text-sm text-ink-muted" aria-live="polite"><strong className="tabular text-ink">{formatNumber(total)}</strong> {total === 1 ? 'service' : 'services'}{what}{where}</p>;
 }
 
 function ActiveFilters({ query, update, clear }: { query: DirectoryQuery; update: (p: Partial<DirectoryQuery>) => void; clear: () => void }) {
@@ -137,6 +170,8 @@ function ActiveFilters({ query, update, clear }: { query: DirectoryQuery; update
     query.district && { label: query.district, remove: () => update({ district: undefined }) },
     query.type && { label: organisationType(query.type).short, remove: () => update({ type: undefined }) },
     query.availability && { label: availabilityInfo(query.availability).label, remove: () => update({ availability: undefined }) },
+    query.beneficiary && { label: `For: ${beneficiaryGroup(query.beneficiary)?.label.toLowerCase()}`, remove: () => update({ beneficiary: undefined }) },
+    query.urgency && { label: searchUrgency(query.urgency)!.label, remove: () => update({ urgency: undefined }) },
   ].filter(Boolean) as { label: string; remove: () => void }[];
   if (!chips.length) return null;
   return (

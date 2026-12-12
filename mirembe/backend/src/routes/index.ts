@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole, requireVerifiedOrg } from '../middleware/auth.js';
-import { authLimiter, registrationLimiter, reportSubmissionLimiter, trackingLimiter } from '../middleware/rateLimit.js';
+import { authLimiter, enquiryLimiter, publicSearchLimiter, registrationLimiter, reportSubmissionLimiter, trackingLimiter } from '../middleware/rateLimit.js';
 import * as pub from '../controllers/public.controller.js';
 import * as auth from '../controllers/auth.controller.js';
 import * as admin from '../controllers/admin.controller.js';
@@ -22,6 +22,15 @@ publicRoutes.get('/stats', trackingLimiter, pub.stats);
 publicRoutes.get('/directory/organizations', trackingLimiter, pub.directoryList);
 publicRoutes.get('/directory/organizations/map', trackingLimiter, pub.directoryMap);
 publicRoutes.get('/directory/organizations/:id', trackingLimiter, pub.directoryOrganisation);
+// Find Support: GET only, no authentication. Searching never creates a report, request or referral.
+// /categories is registered before /:id.
+publicRoutes.get('/public/services', publicSearchLimiter, pub.searchServices);
+publicRoutes.get('/public/services/categories', publicSearchLimiter, pub.serviceCategories);
+publicRoutes.get('/public/services/:id', publicSearchLimiter, pub.getService);
+publicRoutes.get('/public/organizations/:id', publicSearchLimiter, pub.publicOrganisation);
+publicRoutes.get('/public/locations/districts', publicSearchLimiter, pub.districts);
+// Contact details for the organisations matching a search, sent only with consent. Not a report.
+publicRoutes.post('/public/enquiries', enquiryLimiter, pub.enquiry);
 
 // ---------- Authentication ----------
 const authRoutes = Router();
@@ -52,6 +61,7 @@ adminRoutes.get('/support-requests/:id', admin.getSupportRequest);
 adminRoutes.get('/support-requests/:id/alternative-ngos', admin.alternativeNgos);
 adminRoutes.patch('/support-requests/:id/escalate', admin.escalate);
 adminRoutes.get('/unresolved-requests', admin.unresolvedRequests);
+adminRoutes.get('/referrals', admin.listReferrals);
 adminRoutes.get('/users', admin.listUsers);
 adminRoutes.post('/users', admin.createUser);
 adminRoutes.patch('/users/:id', admin.updateUser);
@@ -109,6 +119,7 @@ rehabilitationRoutes.get('/counsellors/:id', counselling.getCounsellor);
 rehabilitationRoutes.patch('/counsellors/:id', counselling.updateCounsellor);
 rehabilitationRoutes.get('/counselling/cases', counselling.listCases);
 rehabilitationRoutes.get('/counselling/cases/:id', counselling.getCase);
+rehabilitationRoutes.get('/counselling/sessions', counselling.listSessions);
 rehabilitationRoutes.patch('/counselling/cases/:id/counsellor', counselling.assignCounsellor);
 rehabilitationRoutes.post('/counselling/cases/:id/sessions', counselling.createSession);
 rehabilitationRoutes.patch('/counselling/sessions/:id', counselling.updateSession);
@@ -125,6 +136,9 @@ orgRoutes.get('/me/verification', requireRole(...ORG_ROLES), org.getVerification
 orgRoutes.post('/me/verification/documents', requireRole(...ORG_ROLES), org.addDocument);
 orgRoutes.delete('/me/verification/documents/:id', requireRole(...ORG_ROLES), org.removeDocument);
 orgRoutes.post('/me/verification/resubmit', requireRole(...ORG_ROLES), org.resubmit);
+// Find Support enquiries addressed to the caller's own organisation.
+orgRoutes.get('/me/enquiries', requireRole(...ORG_ROLES), requireVerifiedOrg, org.listEnquiries);
+orgRoutes.patch('/me/enquiries/:id', requireRole(...ORG_ROLES), requireVerifiedOrg, org.updateEnquiry);
 orgRoutes.get('/', org.list);
 orgRoutes.get('/:id', org.getOne);
 

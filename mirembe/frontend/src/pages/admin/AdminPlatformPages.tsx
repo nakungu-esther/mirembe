@@ -97,6 +97,13 @@ export function AdminOverviewPage() {
               { label: 'Verified organisations', value: s.verifiedOrganizations, to: '/admin/organisations?status=VERIFIED', icon: Building2 },
             ]} />
 
+            <MetricStrip title="Cases and referrals" items={[
+              { label: 'Reports with CBOs', value: s.assignedReports, to: '/admin/reports?status=ASSIGNED', icon: ClipboardList },
+              { label: 'Verified cases', value: s.verifiedCases, to: '/admin/reports?status=VERIFIED', icon: CheckCircle2 },
+              { label: 'Referrals awaiting an answer', value: s.pendingReferrals, to: '/admin/referral-monitoring?status=PENDING', icon: Network },
+              { label: 'Successful interventions', value: s.successfulInterventions, to: '/admin/referral-monitoring?status=ACCEPTED', icon: CheckCircle2 },
+            ]} />
+
             <DashboardTrends queryKey={[...adminKeys.all, 'analytics']} load={adminService.analytics} variant="reports" analyticsPath="/admin/analytics" />
 
             <div className="grid gap-5 *:min-w-0 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">

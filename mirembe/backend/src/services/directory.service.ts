@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma.js';
 import { notFound } from '../utils/errors.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { mustHideExactLocation } from '../utils/location.js';
+import { PUBLIC_SERVICE, publicOrganisationWhere } from './publicServices.service.js';
 import type { directoryListQuery, directoryMapQuery } from '../validators/directory.validators.js';
 
 export const MAP_CAP = 500;
@@ -18,25 +19,25 @@ const summarySelect = {
   description: true, eligibilityCriteria: true, availability: true, acceptsPublicEnquiries: true,
   locationVisibility: true, publicLatitude: true, publicLongitude: true,
   services: {
-    where: { isActive: true },
+    where: PUBLIC_SERVICE,
     orderBy: [{ category: 'asc' }, { name: 'asc' }],
     select: { id: true, name: true, category: true, availability: true, counsellingTypes: true, deliveryModes: true },
   },
 } satisfies Prisma.OrganizationSelect;
 
 function where(q: Filters): Prisma.OrganizationWhereInput {
-  const and: Prisma.OrganizationWhereInput[] = [{ verificationStatus: 'VERIFIED' }];
+  const and: Prisma.OrganizationWhereInput[] = [publicOrganisationWhere()];
   if (q.type) and.push({ type: q.type });
   if (q.search) {
     const s = { contains: q.search, mode: 'insensitive' as const };
-    and.push({ OR: [{ name: s }, { services: { some: { isActive: true, OR: [{ name: s }, { description: s }] } } }] });
+    and.push({ OR: [{ name: s }, { services: { some: { ...PUBLIC_SERVICE, OR: [{ name: s }, { description: s }] } } }] });
   }
   if (q.district) {
     and.push({
       OR: [
         { district: { equals: q.district, mode: 'insensitive' } },
         { districtsServed: { has: q.district } },
-        { services: { some: { isActive: true, districtsServed: { has: q.district } } } },
+        { services: { some: { ...PUBLIC_SERVICE, districtsServed: { has: q.district } } } },
       ],
     });
   }
@@ -47,7 +48,7 @@ function where(q: Filters): Prisma.OrganizationWhereInput {
     and.push({
       services: {
         some: {
-          isActive: true,
+          ...PUBLIC_SERVICE,
           category,
           ...(q.availability && { availability: q.availability }),
           ...(q.counsellingType && { counsellingTypes: { has: q.counsellingType } }),
@@ -56,7 +57,7 @@ function where(q: Filters): Prisma.OrganizationWhereInput {
       },
     });
   } else if (q.availability) {
-    and.push({ OR: [{ availability: q.availability }, { services: { some: { isActive: true, availability: q.availability } } }] });
+    and.push({ OR: [{ availability: q.availability }, { services: { some: { ...PUBLIC_SERVICE, availability: q.availability } } }] });
   }
   return { AND: and };
 }
@@ -113,16 +114,16 @@ export async function mapDirectory(q: Filters) {
   return { data, meta: { total, withoutLocation: data.filter((d) => d.location === null).length, truncated: total > rows.length } };
 }
 
-/** 404 for unknown and for unverified organisations alike. */
+/** 404 for unknown, unverified and lapsed organisations alike. Only publicly listed services are included. */
 export async function getDirectoryOrganisation(id: string) {
   const o = await prisma.organization.findFirst({
-    where: { id, verificationStatus: 'VERIFIED' },
+    where: { id, ...publicOrganisationWhere() },
     select: {
       ...summarySelect,
       email: true, phone: true, website: true, address: true, communitiesServed: true, operatingHours: true,
       availableCapacity: true, requiresReferral: true, howToRequestSupport: true,
       services: {
-        where: { isActive: true },
+        where: PUBLIC_SERVICE,
         orderBy: [{ category: 'asc' }, { name: 'asc' }],
         select: {
           id: true, name: true, category: true, availability: true, description: true, assistanceType: true, eligibility: true,

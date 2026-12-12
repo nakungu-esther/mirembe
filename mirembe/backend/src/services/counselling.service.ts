@@ -20,7 +20,7 @@ import { audit } from './audit.service.js';
 import type { AuthUser, OrgUser } from '../types/auth.js';
 import type {
   adminCounsellorListQuery, assignCounsellorBody, counsellingCaseListQuery, counsellorListQuery, createCounsellorBody, createNoteBody,
-  createSessionBody, reviewCredentialBody, updateCounsellorBody, updateSessionBody,
+  createSessionBody, reviewCredentialBody, sessionListQuery, updateCounsellorBody, updateSessionBody,
 } from '../validators/counselling.validators.js';
 
 const CLOSED_INTERVENTION: InterventionStatus[] = ['COMPLETED', 'UNSUCCESSFUL'];
@@ -304,4 +304,33 @@ export async function listNotes(sessionId: string, user: OrgUser, ip?: string) {
       return { ...n, body: null, unreadable: true as const };
     }
   });
+}
+
+/**
+ * The centre's sessions across all cases: scheduling and attendance only, never note content.
+ * Without filters: scheduled sessions from now on, soonest first.
+ */
+export async function listSessions(q: z.infer<typeof sessionListQuery>, user: OrgUser) {
+  const now = new Date();
+  const status: CounsellingSessionStatus[] = q.overdue ? ['SCHEDULED'] : (q.status ?? ['SCHEDULED']);
+  // Overdue: scheduled before now. No status given: upcoming, from now on.
+  const from = q.overdue ? undefined : (q.from ?? (q.status ? undefined : now));
+  const to = q.overdue ? now : q.to;
+  const and: Prisma.CounsellingSessionWhereInput[] = [{ intervention: { ngoId: user.organizationId } }, { status: { in: status } }];
+  if (from || to) and.push({ scheduledAt: { ...(from && { gte: from }), ...(to && { lt: to }) } });
+  if (q.counsellorId) and.push({ counsellorId: q.counsellorId });
+  if (q.followUp) and.push({ isFollowUp: true });
+  const where: Prisma.CounsellingSessionWhereInput = { AND: and };
+  const upcoming = !q.overdue && status.every((s) => s === 'SCHEDULED');
+  const [rows, total] = await Promise.all([
+    prisma.counsellingSession.findMany({
+      where,
+      orderBy: { scheduledAt: upcoming ? 'asc' : 'desc' },
+      skip: (q.page - 1) * q.pageSize,
+      take: q.pageSize,
+      select: { ...sessionSelect, intervention: { select: { id: true, status: true, referral: { select: { supportRequest: { select: { referenceNumber: true, title: true } } } } } } },
+    }),
+    prisma.counsellingSession.count({ where }),
+  ]);
+  return { items: rows.map(({ _count, ...s }) => ({ ...s, noteCount: _count.notes })), meta: pageMeta(q, total) };
 }

@@ -2,14 +2,19 @@ import { api, cleanParams, data, paged } from './api';
 import type {
   AdminDashboard, Analytics, ApiData, AuditLog, EligibleNgo, ListParams, Organization, OrganizationType, OrganizationVerificationStatus, Paged,
   PlatformSettings, ReportDetail, ServiceCategoryOverview, ReportListItem, ReportStatus, Role, SupportCategory, SupportRequestDetail, SupportRequestListItem,
-  SupportRequestStatus, UnresolvedRequest, Urgency, UserAccount,
+  SupportRequestStatus, UnresolvedRequest, Urgency, UserAccount, AdminReferral, ReferralStatus, PageMeta,
 } from '@/types/api';
+import type { CounsellorCredentialItem, CredentialStatus } from '@/types/counselling';
 
 export interface ReportFilters extends ListParams { status?: ReportStatus; category?: SupportCategory; district?: string; assignedCboId?: string }
 export interface OrganizationFilters extends ListParams { type?: OrganizationType; status?: OrganizationVerificationStatus; district?: string; category?: SupportCategory }
 export interface RequestFilters extends ListParams { status?: SupportRequestStatus[]; category?: SupportCategory; urgency?: Urgency; escalated?: boolean }
 export interface UserFilters extends ListParams { role?: Role; organizationId?: string; isActive?: boolean }
 export interface AuditFilters extends ListParams { entityType?: string; entityId?: string; actorId?: string; action?: string }
+
+export interface ReferralFilters extends ListParams { status?: ReferralStatus[]; ngoId?: string; cboId?: string; category?: SupportCategory; overdue?: boolean }
+export interface AdminReferralPage { data: AdminReferral[]; meta: PageMeta & { countsByStatus: Partial<Record<ReferralStatus, number>> } }
+export interface CounsellorCredentialFilters extends ListParams { credentialStatus?: CredentialStatus }
 
 export type ReviewAction = { action: 'START_REVIEW'; notes?: string } | { action: 'REJECT'; reason: string; notes?: string };
 
@@ -37,6 +42,16 @@ export const adminService = {
   alternativeNgos: async (id: string) => data(await api.get<ApiData<EligibleNgo[]>>(`/admin/support-requests/${id}/alternative-ngos`)),
   escalate: async (id: string, notes: string, ngoIds?: string[]) =>
     data(await api.patch<ApiData<SupportRequestDetail>>(`/admin/support-requests/${id}/escalate`, { notes, ngoIds: ngoIds?.length ? ngoIds : undefined })),
+
+  /** Referral monitoring across every organisation. */
+  listReferrals: async (f?: ReferralFilters) =>
+    (await api.get<AdminReferralPage>('/admin/referrals', { params: cleanParams({ ...f, overdue: f?.overdue ? 'true' : undefined }) })).data,
+
+  /** Counsellors' professional registrations awaiting or past review. No case or session data. */
+  listCounsellorCredentials: async (f?: CounsellorCredentialFilters) =>
+    paged(await api.get<Paged<CounsellorCredentialItem>>('/admin/counsellors', { params: cleanParams(f) })),
+  reviewCounsellorCredential: async (id: string, status: 'VERIFIED' | 'REJECTED', note?: string) =>
+    data(await api.patch<ApiData<Pick<CounsellorCredentialItem, 'id' | 'credentialStatus' | 'credentialReviewNote' | 'credentialReviewedAt'>>>(`/admin/counsellors/${id}/credential`, { status, note })),
 
   listUsers: async (f?: UserFilters) => paged(await api.get<Paged<UserAccount>>('/admin/users', { params: cleanParams(f) })),
   createUser: async (body: { email: string; fullName: string; password: string; role: Role; organizationId?: string }) =>

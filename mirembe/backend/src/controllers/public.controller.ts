@@ -7,6 +7,9 @@ import { registerOrganizationBody } from '../validators/organization.validators.
 import { created, ipOf, ok, paged } from '../utils/http.js';
 import * as directory from '../services/directory.service.js';
 import { directoryIdParams, directoryListQuery, directoryMapQuery } from '../validators/directory.validators.js';
+import * as publicServices from '../services/publicServices.service.js';
+import { enquiryBody, publicIdParams, publicServiceSearchQuery } from '../validators/publicServices.validators.js';
+import { sendEnquiry } from '../services/enquiry.service.js';
 
 export async function submitReport(req: Request, res: Response) {
   created(res, await reports.submitReport(submitReportBody.parse(req.body), ipOf(req)));
@@ -37,4 +40,34 @@ export async function directoryMap(req: Request, res: Response) {
 
 export async function directoryOrganisation(req: Request, res: Response) {
   ok(res, await directory.getDirectoryOrganisation(directoryIdParams.parse(req.params).id));
+}
+
+// ---- Find Support (read-only; never creates a report, request or referral) ----
+
+export async function searchServices(req: Request, res: Response) {
+  paged(res, await publicServices.searchServices(publicServiceSearchQuery.parse(req.query)));
+}
+
+export async function getService(req: Request, res: Response) {
+  ok(res, await publicServices.getPublicService(publicIdParams.parse(req.params).id));
+}
+
+export async function serviceCategories(_req: Request, res: Response) {
+  ok(res, await publicServices.publicCategories());
+}
+
+export async function districts(_req: Request, res: Response) {
+  ok(res, await publicServices.publicDistricts());
+}
+
+/** Same public profile as the directory: verified organisations and their publicly listed services only. */
+export async function publicOrganisation(req: Request, res: Response) {
+  ok(res, await directory.getDirectoryOrganisation(publicIdParams.parse(req.params).id));
+}
+
+/** Contact details left on Find Support for the matching organisations (with consent). Not a report. */
+export async function enquiry(req: Request, res: Response) {
+  const result = await sendEnquiry(enquiryBody.parse(req.body));
+  if (result.sentTo === 0) ok(res, result);
+  else created(res, result);
 }
