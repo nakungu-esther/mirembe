@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useFieldArray, useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { AuthShell } from '@/components/auth/AuthShell';
+import { Logo } from '@/components/common/Logo';
 import { DistrictField, DistrictsMultiField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
 import { MultiServiceSelector } from '@/components/registration/MultiServiceSelector';
 import { ServiceRegistrationForm, emptyService, type ServiceFormValue } from '@/components/registration/ServiceRegistrationForm';
@@ -144,6 +145,8 @@ function mapServerField(path: string): string | undefined {
   if (svc) return `services.${svc[1]}.${svc[2] === 'availableCapacity' ? 'capacity' : svc[2]}`;
   return undefined;
 }
+const REVIEW_STEP = STEPS.length - 1;
+
 const stepOf = (field: string) => {
   const root = field.split('.')[0] as FieldPath<Values>;
   return Math.max(0, STEPS.findIndex((s) => s.fields.includes(root)));
@@ -203,6 +206,14 @@ export function RegisterPage() {
   const [params] = useSearchParams();
   const presetType = params.get('type');
   const [step, setStep] = useState(0);
+  const [editingReview, setEditingReview] = useState(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const stepContent = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    stepContent.current?.scrollTo({ top: 0 });
+    stepHeading.current?.focus({ preventScroll: true });
+  }, [step]);
   const [done, setDone] = useState<{ response: OrganisationRegistrationResponse; email: string; sent: number } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -234,8 +245,11 @@ export function RegisterPage() {
       }
       const mapped = err instanceof ApiError ? Object.fromEntries(Object.keys(err.fieldErrors).map((k) => [k, mapServerField(k) ?? k])) : {};
       if (applyServerErrors(form, err, mapped)) {
-        const first = Object.keys(form.formState.errors)[0];
-        if (first) setStep(stepOf(first));
+        const first = Object.values(mapped).find((field) => STEPS.some((item) => item.fields.includes(field.split('.')[0] as FieldPath<Values>)));
+        if (first) {
+          setEditingReview(true);
+          setStep(stepOf(first));
+        }
         setFormError(null);
       } else {
         setFormError(errorMessage(err));
@@ -278,229 +292,272 @@ export function RegisterPage() {
   const next = async () => {
     const fields = STEPS[step]!.fields;
     if (await form.trigger(fields, { shouldFocus: true })) {
-      setStep((s) => s + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setStep(editingReview ? REVIEW_STEP : step + 1);
+      setEditingReview(false);
       return;
     }
     // Mark the step's fields as touched so each error clears as soon as the input is valid,
     // instead of on blur (which shifts the layout under the next click).
     for (const f of fields) form.setValue(f, form.getValues(f), { shouldTouch: true });
   };
-  const back = () => { setStep((s) => s - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const submit = form.handleSubmit((x) => { setFormError(null); register.mutate(x); }, (errors) => setStep(stepOf(Object.keys(errors)[0] ?? '')));
+  const back = () => {
+    setStep(editingReview ? REVIEW_STEP : step - 1);
+    setEditingReview(false);
+  };
+  const editStep = (target: number) => {
+    setEditingReview(true);
+    setStep(target);
+  };
+  const submit = form.handleSubmit((x) => { setFormError(null); register.mutate(x); }, (errors) => editStep(stepOf(Object.keys(errors)[0] ?? '')));
 
   if (done) return <Registered done={done} />;
 
   const type = v.type ? organisationType(v.type) : null;
   return (
-    <AuthShell wide title="Register your organisation" subtitle={<>NGOs, community-based organisations and rehabilitation centres. Already registered? <Link to="/login" className="font-semibold text-brand-700 hover:underline">Sign in</Link></>} aside={ASIDE}>
-      <ol className="mb-8 grid grid-cols-6 gap-1.5" aria-label="Registration steps">
-        {STEPS.map((s, i) => (
-          <li key={s.title} aria-current={i === step ? 'step' : undefined}>
-            <span className={cn('block h-1.5 rounded-full transition-colors', i < step ? 'bg-brand-600' : i === step ? 'bg-brand-300' : 'bg-mist-300')} />
-            <span className={cn('mt-2 hidden text-[11px] font-semibold sm:block', i === step ? 'text-ink' : 'text-ink-subtle')}>{s.short}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="mb-6">
-        <p className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">Step {step + 1} of {STEPS.length}</p>
-        <h2 className="mt-1 text-xl font-semibold text-ink">{STEPS[step]!.title}</h2>
-      </div>
+    <main className="flex h-dvh flex-col overflow-hidden bg-[#fcfaf7]">
+      <header className="shrink-0 border-b border-mist-300 bg-white px-4 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 sm:py-3">
+          <Logo />
+          <div className="flex items-center gap-4 text-sm">
+            <Link to="/" className="hidden items-center gap-1.5 text-ink-muted hover:text-brand-800 sm:inline-flex"><ArrowLeft aria-hidden="true" className="size-4" /> Back to site</Link>
+            <Link to="/login" className="inline-flex min-h-10 items-center font-semibold text-brand-700 hover:underline">Sign in</Link>
+          </div>
+        </div>
+      </header>
 
-      <Form {...form}>
-        <form onSubmit={(e) => { e.preventDefault(); if (step === STEPS.length - 1) void submit(); else void next(); }} noValidate className="space-y-5">
-          {step === 0 && (
-            <>
-              <FormField control={form.control} name="type" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Organisation type</FormLabel>
-                  <div role="radiogroup" aria-label="Organisation type" className="grid gap-3 sm:grid-cols-3">
-                    {ORGANISATION_TYPES.map((t) => {
-                      const on = field.value === t.value;
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col md:flex-row md:gap-5 md:px-6 md:py-4 lg:gap-7 lg:px-8">
+        <aside className="shrink-0 border-b border-mist-300 px-4 py-3 md:relative md:isolate md:flex md:w-56 md:flex-col md:overflow-hidden md:rounded-2xl md:border-0 md:bg-brand-600 md:px-4 md:py-5 lg:w-64">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden md:block">
+            <img src="/images/login-heart-and-palms.jpg" alt="" className="absolute bottom-0 hidden w-full opacity-90 md:[@media(min-height:650px)]:block" />
+            <div className="absolute inset-0 bg-linear-to-b from-brand-600 from-45% via-brand-600/65 via-68% to-brand-600/0 to-88%" />
+          </div>
+          <h1 className="text-base font-semibold tracking-tight text-ink md:mb-5 md:text-xl md:leading-snug md:text-white">Register your organisation</h1>
+          <ol className="mt-2 grid grid-cols-6 gap-1.5 md:mt-0 md:flex md:flex-col md:gap-1" aria-label="Registration steps">
+            {STEPS.map((item, i) => (
+              <li key={item.title} aria-current={i === step ? 'step' : undefined} className={cn('rounded-lg md:flex md:items-center md:gap-3 md:px-3 md:py-2', i === step && 'md:bg-white/15 md:ring-1 md:ring-white/15')}>
+                <span aria-hidden="true" className={cn('block h-1.5 rounded-full md:grid md:size-7 md:shrink-0 md:place-items-center md:text-xs md:font-semibold', i < step ? 'bg-brand-700 text-white md:bg-white/20' : i === step ? 'bg-brand-700 text-white md:bg-[#ffdab5] md:text-[#301a45]' : 'bg-mist-300 text-ink-muted md:bg-white/10 md:text-white/75')}>
+                  <span className="hidden md:inline">{i === step || i > step ? i + 1 : <Check className="size-4" />}</span>
+                </span>
+                <span className={cn('sr-only text-sm md:not-sr-only', i === step ? 'font-semibold text-brand-800 md:text-white' : 'text-ink-muted md:text-white/80')}>{item.short}</span>
+              </li>
+            ))}
+          </ol>
+        </aside>
+
+        <Form {...form}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (register.isPending || form.formState.isValidating) return;
+              if (step === REVIEW_STEP) void submit();
+              else void next();
+            }}
+            noValidate
+            className="flex min-h-0 min-w-0 flex-1 flex-col md:overflow-hidden md:rounded-2xl md:border md:border-mist-300 md:bg-white md:shadow-sm"
+          >
+            <div className="shrink-0 border-b border-mist-300 bg-linear-to-r from-brand-50 to-[#fffaf4] px-4 py-2.5 sm:px-6 md:py-4">
+              <p className="text-xs font-semibold text-brand-700">Step {step + 1} of {STEPS.length}</p>
+              <h2 ref={stepHeading} tabIndex={-1} className="mt-0.5 text-lg font-semibold leading-tight tracking-tight text-ink sm:text-xl">{STEPS[step]!.title}</h2>
+            </div>
+
+            <div ref={stepContent} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+              <div key={step} className="space-y-5 motion-safe:animate-fade-up">
+                {formError && <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-100"><AlertCircle className="mt-0.5 size-4 shrink-0" />{formError}</p>}
+                {step === 0 && (
+                  <>
+                    <FormField control={form.control} name="type" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Organisation type</FormLabel>
+                        <div role="radiogroup" aria-label="Organisation type" className="grid gap-3 sm:grid-cols-3">
+                          {ORGANISATION_TYPES.map((t) => {
+                            const on = field.value === t.value;
+                            return (
+                              <button key={t.value} type="button" role="radio" aria-checked={on} onClick={() => field.onChange(t.value)}
+                                className={cn('group relative flex flex-col items-start rounded-xl border p-3 text-left motion-safe:transition-colors sm:p-4', on ? 'border-brand-400 bg-brand-50 ring-2 ring-brand-500/15' : 'border-mist-300 bg-[#fcfaf7] hover:border-brand-300 hover:bg-brand-50/60')}>
+                                {on && <Check className="absolute top-3.5 right-3.5 size-4 text-brand-600" />}
+                                <span className={cn('grid size-8 place-items-center rounded-lg', on ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600')}><t.icon className="size-5" /></span>
+                                <span className="mt-2 block text-sm font-semibold text-ink">{t.short === 'Rehabilitation centre' ? 'Rehabilitation centre' : t.short}</span>
+                                <span className="mt-1 block text-xs leading-relaxed text-ink-muted">{t.description}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                            <FormMessage />
+                      </FormItem>
+                    )} />
+                    <TextField control={form.control} name="name" label="Registered organisation name" autoComplete="organization" description="Exactly as it appears on your registration certificate." />
+                    <TextareaField control={form.control} name="description" label="Description" rows={4} maxLength={2000} placeholder="What your organisation does, for whom, and where." />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <TextField control={form.control} name="email" label="Official email" type="email" />
+                      <TextField control={form.control} name="phone" label="Phone number" type="tel" autoComplete="tel" placeholder="+256 …" />
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <DistrictField control={form.control} name="district" label="District" />
+                      <TextField control={form.control} name="website" label="Website" optional placeholder="www.example.org" />
+                    </div>
+                    <TextField control={form.control} name="address" label="Physical address" autoComplete="street-address" />
+                    <fieldset className="space-y-4 rounded-2xl border border-mist-300 bg-white p-4 sm:p-5">
+                      <legend className="px-1 text-sm font-semibold text-ink"><MapPin className="mr-1 inline size-4 text-brand-500" />Location on the map</legend>
+                      <p className="text-sm text-ink-muted">Place your office or facility on the map so people can find you. In step 4 you can choose to show only the general area.</p>
+                      <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-mist-200" />}>
+                        <LocationPicker
+                          address={v.address}
+                          district={v.district}
+                          type={v.type}
+                          value={coords(v.latitude, v.longitude)}
+                          onChange={(p) => {
+                            form.setValue('latitude', String(p.latitude), { shouldValidate: true, shouldTouch: true });
+                            form.setValue('longitude', String(p.longitude), { shouldValidate: true, shouldTouch: true });
+                          }}
+                        />
+                      </Suspense>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <TextField control={form.control} name="latitude" label="Latitude" inputMode="decimal" placeholder="e.g. 2.7746" />
+                        <TextField control={form.control} name="longitude" label="Longitude" inputMode="decimal" placeholder="e.g. 32.2990" />
+                      </div>
+                    </fieldset>
+                  </>
+                )}
+
+                {step === 1 && (
+                  <>
+                    <Note>Enter the numbers exactly as they appear on your documents. After registering you will be asked to add copies of the documents themselves, which an administrator checks before approving you.</Note>
+                    {v.type === 'NGO' && (
+                      <>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <TextField control={form.control} name="ngoBureauNumber" label="NGO Bureau registration number" />
+                          <TextField control={form.control} name="ursbNumber" label="URSB registration number" optional description="If registered with URSB, e.g. as a company limited by guarantee." />
+                        </div>
+                        <TextField control={form.control} name="certificateNumber" label="Certificate of Registration number" optional />
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <TextField control={form.control} name="permitNumber" label="Permit of Operation number" />
+                          <TextField control={form.control} name="permitExpiry" label="Permit expiry date" type="date" min={today()} />
+                        </div>
+                      </>
+                    )}
+                    {v.type === 'CBO' && (
+                      <>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <TextField control={form.control} name="cboRegistrationNumber" label="CBO registration number" />
+                          <DistrictField control={form.control} name="registrationDistrict" label="District of registration" />
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <TextField control={form.control} name="certificateNumber" label="Certificate of Registration number" optional />
+                          <TextField control={form.control} name="permitNumber" label="Permit to Operate number" optional description="Where your district requires one." />
+                        </div>
+                      </>
+                    )}
+                    {v.type === 'REHABILITATION_CENTRE' && (
+                      <>
+                        <p className="text-sm text-ink-muted">Rehabilitation centres are registered by their facility licence. You do not need an NGO Bureau number unless your centre is also registered as an NGO.</p>
+                        <TextField control={form.control} name="legalRegistrationNumber" label="Legal registration number" description="The registration number of the legal entity that runs the centre (company, NGO, trust or other)." />
+                        <TextField control={form.control} name="licenceType" label="Operating licence or facility approval" placeholder="e.g. Health facility operating licence" />
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <TextField control={form.control} name="licensingAuthority" label="Licensing authority" description="The body that issued the licence." />
+                          <TextField control={form.control} name="licenceNumber" label="Licence number" />
+                        </div>
+                        <TextField control={form.control} name="licenceExpiry" label="Licence expiry date" type="date" optional min={today()} className="sm:max-w-[50%]" description="If your licence expires." />
+                      </>
+                    )}
+                  </>
+                )}
+
+                {step === 2 && (
+                  <>
+                    <FormField control={form.control} name="categories" render={({ fieldState }) => (
+                      <FormItem>
+                        <FormLabel>Which services does your organisation provide?</FormLabel>
+                        <FormDescription>Select every category you genuinely provide, and only those. You will be listed in Find Support under each one.</FormDescription>
+                        <MultiServiceSelector selected={v.categories as ServiceCategoryKey[]} counts={counts} onToggle={toggleCategory} invalid={!!fieldState.error} />
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    {(v.categories as ServiceCategoryKey[]).map((category) => {
+                      const c = serviceCategory(category);
+                      const items = services.fields.map((f, index) => ({ f, index })).filter(({ f }) => f.category === category);
                       return (
-                        <button key={t.value} type="button" role="radio" aria-checked={on} onClick={() => field.onChange(t.value)}
-                          className={cn('relative rounded-2xl border bg-white p-4 text-left transition-all', on ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-mist-300 hover:border-brand-200')}>
-                          {on && <Check className="absolute top-3.5 right-3.5 size-4 text-brand-600" />}
-                          <span className={cn('grid size-10 place-items-center rounded-xl', on ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-600')}><t.icon className="size-5" /></span>
-                          <span className="mt-3 block font-semibold text-ink">{t.short === 'Rehabilitation centre' ? 'Rehabilitation centre' : t.short}</span>
-                          <span className="mt-1 block text-xs leading-relaxed text-ink-muted">{t.description}</span>
-                        </button>
+                        <section key={category} className="rounded-2xl bg-mist-200/60 p-4 ring-1 ring-mist-300 sm:p-5">
+                          <div className="mb-4 flex items-center gap-3">
+                            <span className="grid size-9 place-items-center rounded-lg bg-brand-600 text-white"><c.icon className="size-4.5" /></span>
+                            <div className="min-w-0 flex-1"><h3 className="font-semibold text-ink">{c.label}</h3><p className="text-xs text-ink-subtle">Describe each service you offer in this category.</p></div>
+                          </div>
+                          <div className="space-y-4">
+                            {items.map(({ f, index }, n) => (
+                              <ServiceRegistrationForm key={f.id} control={form.control} prefix={`services.${index}`} number={n + 1} onRemove={items.length > 1 ? () => services.remove(index) : undefined} />
+                            ))}
+                          </div>
+                          <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => addService(category)}><Plus /> Add another {c.short.toLowerCase()} service</Button>
+                        </section>
                       );
                     })}
-                  </div>
-                  <FormDescription>Administrator accounts cannot be created here.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <TextField control={form.control} name="name" label="Registered organisation name" autoComplete="organization" description="Exactly as it appears on your registration certificate." />
-              <TextareaField control={form.control} name="description" label="Description" rows={4} maxLength={2000} placeholder="What your organisation does, for whom, and where." />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextField control={form.control} name="email" label="Official email" type="email" />
-                <TextField control={form.control} name="phone" label="Phone number" type="tel" autoComplete="tel" placeholder="+256 …" />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <DistrictField control={form.control} name="district" label="District" />
-                <TextField control={form.control} name="website" label="Website" optional placeholder="www.example.org" />
-              </div>
-              <TextField control={form.control} name="address" label="Physical address" autoComplete="street-address" />
-              <fieldset className="space-y-4 rounded-2xl border border-mist-300 bg-white p-4 sm:p-5">
-                <legend className="px-1 text-sm font-semibold text-ink"><MapPin className="mr-1 inline size-4 text-brand-500" />Location on the map</legend>
-                <p className="text-sm text-ink-muted">Place your office or facility on the map so people can find you. In step 4 you can choose to show only the general area.</p>
-                <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-mist-200" />}>
-                  <LocationPicker
-                    address={v.address}
-                    district={v.district}
-                    type={v.type}
-                    value={coords(v.latitude, v.longitude)}
-                    onChange={(p) => {
-                      form.setValue('latitude', String(p.latitude), { shouldValidate: true, shouldTouch: true });
-                      form.setValue('longitude', String(p.longitude), { shouldValidate: true, shouldTouch: true });
-                    }}
-                  />
-                </Suspense>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField control={form.control} name="latitude" label="Latitude" inputMode="decimal" placeholder="e.g. 2.7746" />
-                  <TextField control={form.control} name="longitude" label="Longitude" inputMode="decimal" placeholder="e.g. 32.2990" />
-                </div>
-              </fieldset>
-            </>
-          )}
+                  </>
+                )}
 
-          {step === 1 && (
-            <>
-              <Note>Enter the numbers exactly as they appear on your documents. After registering you will be asked to add copies of the documents themselves, which an administrator checks before approving you.</Note>
-              {v.type === 'NGO' && (
-                <>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField control={form.control} name="ngoBureauNumber" label="NGO Bureau registration number" />
-                    <TextField control={form.control} name="ursbNumber" label="URSB registration number" optional description="If registered with URSB, e.g. as a company limited by guarantee." />
-                  </div>
-                  <TextField control={form.control} name="certificateNumber" label="Certificate of Registration number" optional />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField control={form.control} name="permitNumber" label="Permit of Operation number" />
-                    <TextField control={form.control} name="permitExpiry" label="Permit expiry date" type="date" min={today()} />
-                  </div>
-                </>
-              )}
-              {v.type === 'CBO' && (
-                <>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField control={form.control} name="cboRegistrationNumber" label="CBO registration number" />
-                    <DistrictField control={form.control} name="registrationDistrict" label="District of registration" />
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField control={form.control} name="certificateNumber" label="Certificate of Registration number" optional />
-                    <TextField control={form.control} name="permitNumber" label="Permit to Operate number" optional description="Where your district requires one." />
-                  </div>
-                </>
-              )}
-              {v.type === 'REHABILITATION_CENTRE' && (
-                <>
-                  <p className="text-sm text-ink-muted">Rehabilitation centres are registered by their facility licence. You do not need an NGO Bureau number unless your centre is also registered as an NGO.</p>
-                  <TextField control={form.control} name="legalRegistrationNumber" label="Legal registration number" description="The registration number of the legal entity that runs the centre (company, NGO, trust or other)." />
-                  <TextField control={form.control} name="licenceType" label="Operating licence or facility approval" placeholder="e.g. Health facility operating licence" />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField control={form.control} name="licensingAuthority" label="Licensing authority" description="The body that issued the licence." />
-                    <TextField control={form.control} name="licenceNumber" label="Licence number" />
-                  </div>
-                  <TextField control={form.control} name="licenceExpiry" label="Licence expiry date" type="date" optional min={today()} className="sm:max-w-[50%]" description="If your licence expires." />
-                </>
-              )}
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <FormField control={form.control} name="categories" render={({ fieldState }) => (
-                <FormItem>
-                  <FormLabel>Which services does your organisation provide?</FormLabel>
-                  <FormDescription>Select every category you genuinely provide, and only those. You will be listed in Find Support under each one.</FormDescription>
-                  <MultiServiceSelector selected={v.categories as ServiceCategoryKey[]} counts={counts} onToggle={toggleCategory} invalid={!!fieldState.error} />
-                  <FormMessage />
-                </FormItem>
-              )} />
-              {(v.categories as ServiceCategoryKey[]).map((category) => {
-                const c = serviceCategory(category);
-                const items = services.fields.map((f, index) => ({ f, index })).filter(({ f }) => f.category === category);
-                return (
-                  <section key={category} className="rounded-2xl bg-mist-200/60 p-4 ring-1 ring-mist-300 sm:p-5">
-                    <div className="mb-4 flex items-center gap-3">
-                      <span className="grid size-9 place-items-center rounded-lg bg-brand-600 text-white"><c.icon className="size-4.5" /></span>
-                      <div className="min-w-0 flex-1"><h3 className="font-semibold text-ink">{c.label}</h3><p className="text-xs text-ink-subtle">Describe each service you offer in this category.</p></div>
+                {step === 3 && (
+                  <>
+                    <DistrictsMultiField control={form.control} name="districtsServed" label="Districts served" description="People searching these districts will find you." />
+                    <TextareaField control={form.control} name="communitiesServed" label="Communities served" optional rows={2} maxLength={500} placeholder="e.g. Bardege and Layibi divisions, Gulu city" />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <TextField control={form.control} name="operatingHours" label="Operating hours" placeholder="e.g. Mon–Fri, 8:00–17:00" />
+                      <SelectField control={form.control} name="availability" label="Availability" options={AVAILABILITY.map((a) => ({ value: a.value, label: a.label }))} />
                     </div>
-                    <div className="space-y-4">
-                      {items.map(({ f, index }, n) => (
-                        <ServiceRegistrationForm key={f.id} control={form.control} prefix={`services.${index}`} number={n + 1} onRemove={items.length > 1 ? () => services.remove(index) : undefined} />
-                      ))}
+                    <TextField control={form.control} name="capacity" label="Capacity" optional inputMode="numeric" placeholder="How many more people you can support now" className="sm:max-w-[50%]" />
+                    <FormField control={form.control} name="locationVisibility" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>How should your location appear on the public map?</FormLabel>
+                        <div role="radiogroup" aria-label="Location on the public map" className="grid gap-2 sm:grid-cols-2">
+                          {([
+                            ['EXACT', 'Exact location', 'A pin at your office or facility, so people can find you.'],
+                            ['APPROXIMATE', 'General area only', 'A shaded area around your location. Your address is not shown on the map.'],
+                          ] as const).map(([value, label, hint]) => (
+                            <button key={value} type="button" role="radio" aria-checked={field.value === value} onClick={() => field.onChange(value)}
+                              className={cn('rounded-xl border bg-white p-4 text-left transition-all', field.value === value ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-mist-300 hover:border-brand-200')}>
+                              <span className="flex items-center justify-between font-semibold text-ink">{label}{field.value === value && <Check className="size-4 text-brand-600" />}</span>
+                              <span className="mt-1 block text-sm text-ink-muted">{hint}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {sensitive && <FormDescription className="text-amber-800">Recommended: general area only. Shelters, rehabilitation centres and child or family protection services should not reveal where the people they support stay.</FormDescription>}
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                    <YesNoField control={form.control} name="acceptsPublicEnquiries" label="Do you accept enquiries directly from the public?" hint="If yes, people who find you can contact you directly." />
+                    <YesNoField control={form.control} name="requiresReferral" label="Do people need a referral from another organisation?" hint="For example from a CBO, health centre or local leader." />
+                  </>
+                )}
+
+                {step === 4 && (
+                  <>
+                    <p className="text-sm text-ink-muted">This person manages the organisation’s Mirembe account and is the contact for verification.</p>
+                    <TextField control={form.control} name="fullName" label="Full name" autoComplete="name" />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <TextField control={form.control} name="adminEmail" label="Email" type="email" autoComplete="email" description="You will sign in with this email." />
+                      <TextField control={form.control} name="adminPhone" label="Phone number" type="tel" autoComplete="tel" />
                     </div>
-                    <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => addService(category)}><Plus /> Add another {c.short.toLowerCase()} service</Button>
-                  </section>
-                );
-              })}
-            </>
-          )}
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <PasswordField form={form} name="password" label="Password" show={showPassword} onToggle={() => setShowPassword((s) => !s)} description="8+ characters, with a letter and a number." />
+                      <PasswordField form={form} name="confirm" label="Confirm password" show={showPassword} onToggle={() => setShowPassword((s) => !s)} />
+                    </div>
+                    <PasswordStrength value={v.password} />
+                  </>
+                )}
 
-          {step === 3 && (
-            <>
-              <DistrictsMultiField control={form.control} name="districtsServed" label="Districts served" description="People searching these districts will find you." />
-              <TextareaField control={form.control} name="communitiesServed" label="Communities served" optional rows={2} maxLength={500} placeholder="e.g. Bardege and Layibi divisions, Gulu city" />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextField control={form.control} name="operatingHours" label="Operating hours" placeholder="e.g. Mon–Fri, 8:00–17:00" />
-                <SelectField control={form.control} name="availability" label="Availability" options={AVAILABILITY.map((a) => ({ value: a.value, label: a.label }))} />
+                {step === REVIEW_STEP && <ReviewStep v={v} type={type?.label ?? ''} goTo={editStep} />}
               </div>
-              <TextField control={form.control} name="capacity" label="Capacity" optional inputMode="numeric" placeholder="How many more people you can support now" className="sm:max-w-[50%]" />
-              <FormField control={form.control} name="locationVisibility" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>How should your location appear on the public map?</FormLabel>
-                  <div role="radiogroup" aria-label="Location on the public map" className="grid gap-2 sm:grid-cols-2">
-                    {([
-                      ['EXACT', 'Exact location', 'A pin at your office or facility, so people can find you.'],
-                      ['APPROXIMATE', 'General area only', 'A shaded area around your location. Your address is not shown on the map.'],
-                    ] as const).map(([value, label, hint]) => (
-                      <button key={value} type="button" role="radio" aria-checked={field.value === value} onClick={() => field.onChange(value)}
-                        className={cn('rounded-xl border bg-white p-4 text-left transition-all', field.value === value ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-mist-300 hover:border-brand-200')}>
-                        <span className="flex items-center justify-between font-semibold text-ink">{label}{field.value === value && <Check className="size-4 text-brand-600" />}</span>
-                        <span className="mt-1 block text-sm text-ink-muted">{hint}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {sensitive && <FormDescription className="text-amber-800">Recommended: general area only. Shelters, rehabilitation centres and child or family protection services should not reveal where the people they support stay.</FormDescription>}
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <YesNoField control={form.control} name="acceptsPublicEnquiries" label="Do you accept enquiries directly from the public?" hint="If yes, people who find you can contact you directly." />
-              <YesNoField control={form.control} name="requiresReferral" label="Do people need a referral from another organisation?" hint="For example from a CBO, health centre or local leader." />
-            </>
-          )}
+            </div>
 
-          {step === 4 && (
-            <>
-              <p className="text-sm text-ink-muted">This person manages the organisation’s Mirembe account and is the contact for verification.</p>
-              <TextField control={form.control} name="fullName" label="Full name" autoComplete="name" />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextField control={form.control} name="adminEmail" label="Email" type="email" autoComplete="email" description="You will sign in with this email." />
-                <TextField control={form.control} name="adminPhone" label="Phone number" type="tel" autoComplete="tel" />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <PasswordField form={form} name="password" label="Password" show={showPassword} onToggle={() => setShowPassword((s) => !s)} description="8+ characters, with a letter and a number." />
-                <PasswordField form={form} name="confirm" label="Confirm password" show={showPassword} onToggle={() => setShowPassword((s) => !s)} />
-              </div>
-              <PasswordStrength value={v.password} />
-            </>
-          )}
-
-          {step === 5 && <ReviewStep v={v} type={type?.label ?? ''} goTo={setStep} />}
-
-          {formError && <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-100"><AlertCircle className="mt-0.5 size-4 shrink-0" />{formError}</p>}
-
-          <div className="flex gap-3 pt-2">
-            {step > 0 && <Button type="button" variant="outline" size="lg" onClick={back} disabled={register.isPending}><ArrowLeft /> Back</Button>}
-            <Button type="submit" size="lg" className="flex-1" disabled={register.isPending}>
-              {register.isPending ? <><Loader2 className="animate-spin" /> Submitting registration…</> : step === STEPS.length - 1 ? <><FileText /> Submit registration</> : <>Continue <ArrowRight /></>}
-            </Button>
-          </div>
-        </form>
-      </Form>
+            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mist-300 bg-white px-4 py-3 sm:px-6">
+              {step > 0 && !editingReview && <Button type="button" variant="outline" onClick={back} disabled={register.isPending}><ArrowLeft /> Back</Button>}
+              <Button type="submit" className="min-w-36 flex-1 sm:flex-none" disabled={register.isPending || form.formState.isValidating}>
+                {register.isPending ? <><Loader2 className="motion-safe:animate-spin" /> Submitting registration…</>
+                  : step === REVIEW_STEP ? <><FileText /> Submit registration</>
+                    : editingReview || step === REVIEW_STEP - 1 ? <>Review details <ArrowRight /></>
+                      : <>Continue <ArrowRight /></>}
+              </Button>
+            </footer>
+          </form>
+        </Form>
+      </div>
 
       <ConfirmDialog
         open={!!removing}
@@ -511,7 +568,7 @@ export function RegisterPage() {
         tone="destructive"
         onConfirm={() => { if (removing) dropCategory(removing); setRemoving(null); }}
       />
-    </AuthShell>
+    </main>
   );
 }
 
@@ -590,16 +647,25 @@ function ReviewStep({ v, type, goTo }: { v: Values; type: string; goTo: (step: n
   const services = (v.services as ServiceFormValue[]).filter((s) => v.categories.includes(s.category));
   return (
     <div className="space-y-4">
-      <Review title="Organisation information" onEdit={() => goTo(0)} rows={[['Type', type], ['Name', v.name], ['District', v.district], ['Address', v.address], ['Map location', `${v.latitude}, ${v.longitude}`], ['Website', dash(v.website)]]} />
+      <Review title="Organisation information" onEdit={() => goTo(0)} rows={[['Type', type], ['Name', v.name], ['Description', v.description], ['Official email', v.email], ['Phone', v.phone], ['District', v.district], ['Address', v.address], ['Map location', `${v.latitude}, ${v.longitude}`], ['Website', dash(v.website)]]} />
       <Review title="Registration information" onEdit={() => goTo(1)} rows={registrationRows} />
       <section className="rounded-2xl border border-mist-300 bg-white p-5">
         <ReviewHeader title={`Selected services (${services.length})`} onEdit={() => goTo(2)} />
         <ul className="mt-3 space-y-2.5">
           {services.map((s, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-2 text-sm">
-              <CategoryChip category={s.category as ServiceCategoryKey} />
-              <span className="font-medium text-ink">{s.name}</span>
-              <span className="text-ink-subtle">· {availabilityInfo(s.availability).label}</span>
+            <li key={i}>
+              <details className="rounded-lg border border-mist-300 px-3 py-2 text-sm">
+                <summary className="cursor-pointer text-ink">
+                  <span className="font-medium">{s.name}</span>
+                  <span className="ml-2 inline-block"><CategoryChip category={s.category as ServiceCategoryKey} /></span>
+                </summary>
+                <ReviewDetails rows={[
+                  ['Description', s.description], ['Assistance type', s.assistanceType], ['Eligibility', s.eligibility],
+                  ['Districts', s.districtsServed.join(', ')], ['Beneficiaries', s.targetBeneficiaries.join(', ')],
+                  ['Availability', availabilityInfo(s.availability).label], ['Places available', dash(s.capacity)],
+                  ['How to apply', s.applicationInstructions], ['Referral requirements', dash(s.referralRequirements)],
+                ]} />
+              </details>
             </li>
           ))}
         </ul>
@@ -608,7 +674,7 @@ function ReviewStep({ v, type, goTo }: { v: Values; type: string; goTo: (step: n
         ['Districts', v.districtsServed.join(', ')], ['Communities', dash(v.communitiesServed)], ['Hours', v.operatingHours], ['Availability', availabilityInfo(v.availability).label],
         ['Capacity', dash(v.capacity)], ['On the public map', v.locationVisibility === 'APPROXIMATE' ? 'General area only' : 'Exact location'], ['Public enquiries', v.acceptsPublicEnquiries === 'yes' ? 'Accepted' : 'Not accepted'], ['Referral needed', v.requiresReferral === 'yes' ? 'Yes' : 'No'],
       ]} />
-      <Review title="Contact information" onEdit={() => goTo(4)} rows={[['Organisation email', v.email], ['Organisation phone', v.phone], ['Administrator', v.fullName], ['Sign-in email', v.adminEmail], ['Administrator phone', v.adminPhone]]} />
+      <Review title="Contact information" onEdit={() => goTo(4)} rows={[['Administrator', v.fullName], ['Sign-in email', v.adminEmail], ['Administrator phone', v.adminPhone]]} />
       <p className="flex gap-2.5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-100">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600" />
         <span>Your organisation will be <strong>pending verification</strong> until a Mirembe administrator approves it. It will not appear in Find Support, or receive referrals, until then.</span>
@@ -625,12 +691,24 @@ function Review({ title, rows, onEdit }: { title: string; rows: [string, ReactNo
   return (
     <section className="rounded-2xl border border-mist-300 bg-white p-5">
       <ReviewHeader title={title} onEdit={onEdit} />
-      <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[11rem_1fr]">
-        {rows.map(([k, val]) => <div key={k} className="contents"><dt className="text-ink-subtle">{k}</dt><dd className="break-words text-ink">{val}</dd></div>)}
-      </dl>
+      <ReviewDetails rows={rows} />
     </section>
   );
 }
+
+function ReviewDetails({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[minmax(8rem,11rem)_minmax(0,1fr)]">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-ink-subtle">{label}</dt>
+          <dd className="wrap-break-word whitespace-pre-line text-ink">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 
 /** Shown after the API confirms the registration. Reports only what the server confirmed. */
 function Registered({ done }: { done: { response: OrganisationRegistrationResponse; email: string; sent: number } }) {

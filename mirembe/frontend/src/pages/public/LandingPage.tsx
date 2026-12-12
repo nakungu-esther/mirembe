@@ -312,34 +312,31 @@ function Problem() {
 
 function HowItWorks() {
   return (
-    <section className="scroll-mt-20 bg-white py-16 lg:py-24" id="how">
+    <section aria-labelledby="process-heading" className="scroll-mt-24 bg-[#fcfaf7] py-10 sm:py-14" id="how">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <Reveal className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div className="max-w-2xl">
-            <p className="eyebrow">How it works</p>
-            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-[2.1rem] sm:leading-[1.15]">From a report to a confirmed outcome, in six steps</h2>
-            <p className="mt-4 text-lg text-ink-muted">When you report a need, this is what happens. If you would rather contact an organisation yourself, <Link to="/find-support" className="font-semibold text-brand-700 hover:underline">use Find Support</Link>.</p>
+        <Reveal className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div>
+            <h2 id="process-heading" className="text-2xl font-semibold tracking-tight text-ink sm:text-[2rem]">What happens after you report a need?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
+              You can also contact an organisation directly through <Link to="/find-support" className="font-semibold text-brand-700 underline-offset-4 hover:underline">Find Support</Link>.
+            </p>
           </div>
-          <Button asChild variant="outline"><Link to="/how-it-works">See the full process <ArrowRight /></Link></Button>
+          <Link to="/how-it-works" className="group inline-flex min-h-10 items-center gap-2 rounded-md text-sm font-semibold text-brand-700 underline-offset-4 hover:underline">
+            See the full process <ArrowRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+          </Link>
         </Reveal>
-        <Reveal as="ol" className="relative mt-14 grid gap-9 md:grid-cols-2 md:gap-x-10 md:gap-y-14 lg:grid-cols-3 lg:gap-x-14">
-          <span aria-hidden className="draw-y absolute top-2 bottom-2 left-6 w-0.5 bg-gradient-to-b from-brand-300 via-brand-500 to-brand-200 md:hidden" />
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="group relative flex gap-5 md:block md:pt-8">
-              <span aria-hidden className="absolute inset-x-0 top-0 hidden h-[3px] overflow-hidden rounded-full bg-mist-200 md:block">
-                <span className="draw-x block h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-300" style={{ transitionDelay: `${300 + i * 220}ms` }} />
-              </span>
-              <span className="flex shrink-0 items-center gap-3">
-                <span className="pop-in relative z-[1] grid size-12 place-items-center rounded-2xl bg-brand-600 text-white shadow-[0_8px_20px_-6px_rgb(84_37_143/0.55)] ring-[6px] ring-white transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3 md:ring-0" style={{ animationDelay: `${400 + i * 140}ms` }}>
-                  <s.icon className="size-5" />
-                </span>
-                <span className="tabular hidden text-sm font-semibold tracking-[0.12em] text-brand-400 md:block">STEP {String(i + 1).padStart(2, '0')}</span>
-              </span>
-              <span className="block md:mt-5">
-                <span className="tabular block text-xs font-semibold tracking-[0.12em] text-brand-400 md:hidden">STEP {i + 1}</span>
-                <span className="mt-1 block text-xl font-semibold text-ink md:mt-0">{s.title}</span>
-                <span className="mt-2 block max-w-sm text-[15px] leading-relaxed text-ink-muted">{s.text}</span>
-              </span>
+
+        <Reveal as="ol" className="mt-5 grid gap-px overflow-hidden rounded-2xl border border-mist-300 bg-mist-300 sm:grid-cols-2 lg:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="relative grid grid-cols-[2.25rem_minmax(0,1fr)] content-start items-start gap-x-3 bg-white px-3.5 py-3.5 sm:p-4">
+              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><step.icon className="size-4" /></span>
+              <div>
+                <h3 className="flex items-baseline gap-2 text-sm font-semibold text-ink sm:text-base">
+                  <span aria-hidden="true" className="tabular shrink-0 text-xs text-brand-700">{index + 1}.</span>
+                  {step.title}
+                </h3>
+                <p className="mt-1 max-w-[40ch] text-sm leading-snug text-ink-muted">{step.text}</p>
+              </div>
             </li>
           ))}
         </Reveal>
@@ -348,7 +345,6 @@ function HowItWorks() {
   );
 }
 
-/** Illustration of the coordination model: one request goes to several NGOs, and each answers on its own. Not real records. */
 function CoordinationDiagram() {
   const ngos = [
     { y: 34, label: 'Food NGO', answer: 'Accepts', tone: 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/30' },
@@ -500,16 +496,24 @@ const FAQS: [string, string][] = [
 
 function Faqs() {
   return (
-    <section className="mx-auto max-w-7xl scroll-mt-20 px-5 py-14 sm:px-8 lg:py-14" id="faqs">
-      <Reveal className="grid gap-8 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
+    <section className="mx-auto max-w-7xl scroll-mt-24 px-5 py-10 sm:px-8 sm:py-14" id="faqs">
+      <Reveal className="grid items-start gap-6 lg:grid-cols-[1fr_1.65fr] lg:gap-10">
         <div>
           <p className="eyebrow">FAQs</p>
           <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-[2rem] sm:leading-tight">Questions people ask</h2>
           <p className="mt-4 text-ink-muted">Something else? <Link to="/contact" className="font-semibold text-brand-700 hover:underline">Contact the Mirembe team</Link>.</p>
+          <Link to="/track" className="group mt-5 grid max-w-md grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-brand-800 p-4 text-white hover:bg-brand-700 motion-safe:transition-colors">
+            <span className="grid size-9 place-items-center rounded-lg bg-white/15 text-brand-100"><ClipboardCheck aria-hidden="true" className="size-5" /></span>
+            <span>
+              <span className="block text-sm font-semibold">Track a report</span>
+              <span className="mt-1 block text-sm text-brand-50/85">Use your reference number to check its progress.</span>
+            </span>
+            <ArrowRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+          </Link>
         </div>
         <div className="divide-y divide-mist-300 rounded-2xl border border-mist-300 bg-white px-6 shadow-card sm:px-8">
           {FAQS.map(([q, a]) => (
-            <details key={q} className="group py-5 [&_summary::-webkit-details-marker]:hidden [&[open]_p]:animate-fade-up">
+            <details key={q} className="group py-3.5 [&_summary::-webkit-details-marker]:hidden motion-safe:[&[open]_p]:animate-fade-up">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-ink marker:hidden">
                 {q}
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mist-100 text-brand-700 transition-all duration-300 group-open:rotate-45 group-open:bg-brand-600 group-open:text-white"><Plus className="size-4" /></span>
@@ -530,13 +534,13 @@ function Contact() {
     SITE.contactAddress && { icon: MapPin, label: 'Address', value: SITE.contactAddress },
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: React.ReactNode }[];
   const routes = [
-    { icon: Compass, title: 'Looking for help?', text: 'Search verified organisations by service and district.', to: '/find-support', cta: 'Find support' },
-    { icon: FileText, title: 'Know someone in need?', text: 'Report it. A local organisation will follow up.', to: '/report', cta: 'Report a need' },
-    { icon: Building2, title: 'Run an organisation?', text: 'Register and list the services you provide.', to: '/register', cta: 'Register' },
+    { icon: Compass, text: 'Search verified organisations by service and district.', to: '/find-support', cta: 'Find support' },
+    { icon: FileText, text: 'Report it. A local organisation will follow up.', to: '/report', cta: 'Report a need' },
+    { icon: Building2, text: 'Register and list the services you provide.', to: '/register', cta: 'Register your organisation' },
   ];
   return (
-    <section className="bg-white py-14 lg:py-14" id="contact">
-      <Reveal className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[1fr_1.4fr] lg:gap-10">
+    <section className="scroll-mt-24 bg-white py-10 sm:py-14" id="contact">
+      <Reveal className="mx-auto grid max-w-7xl gap-6 px-5 sm:px-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12">
         <div>
           <p className="eyebrow">Contact</p>
           <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-[2rem] sm:leading-tight">Talk to the Mirembe team</h2>
@@ -553,14 +557,20 @@ function Contact() {
           ) : (
             <Button asChild variant="outline" className="mt-7"><Link to="/contact"><MessageCircle /> Contact page</Link></Button>
           )}
+          <figure className="relative mt-5 h-28 overflow-hidden rounded-xl bg-brand-800 sm:h-36">
+            <img src="/images/community-meeting.jpg" alt="A community meeting in Uganda" loading="lazy" decoding="async" className="size-full object-cover object-[center_42%]" />
+            <div aria-hidden="true" className="absolute inset-0 bg-linear-to-r from-brand-900/35 to-transparent" />
+          </figure>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+        <div className="grid gap-2">
           {routes.map((r) => (
-            <Link key={r.to} to={r.to} className="group flex flex-col rounded-2xl border border-mist-300 bg-mist-50 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:bg-white hover:shadow-raised">
-              <r.icon className="size-6 text-brand-500" />
-              <span className="mt-4 font-semibold text-ink">{r.title}</span>
-              <span className="mt-1 flex-1 text-sm text-ink-muted">{r.text}</span>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-700">{r.cta} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+            <Link key={r.to} to={r.to} className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-mist-300 bg-mist-50 px-3.5 py-3 hover:border-brand-200 hover:bg-brand-50 motion-safe:transition-colors sm:px-4">
+              <span className="grid size-9 place-items-center rounded-lg bg-brand-100 text-brand-700"><r.icon aria-hidden="true" className="size-4.5" /></span>
+              <span>
+                <span className="block text-sm font-semibold text-ink">{r.cta}</span>
+                <span className="mt-0.5 block text-sm text-ink-muted">{r.text}</span>
+              </span>
+              <ArrowRight aria-hidden="true" className="size-4 text-brand-700 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
             </Link>
           ))}
         </div>
