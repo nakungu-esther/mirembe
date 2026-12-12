@@ -33,17 +33,23 @@ export function DashboardTrends({ queryKey, load, variant, analyticsPath, interv
   const more = <Button asChild variant="ghost" size="sm"><Link to={analyticsPath}>Analytics <ArrowRight /></Link></Button>;
 
   const rings = (
-    <div className="grid grid-cols-1 gap-4 border-t border-mist-200 pt-4 min-[420px]:grid-cols-2">
-      <RingStat label="Acceptance rate" value={rate(s.acceptanceRate)} caption="of answered referrals" />
-      <RingStat label="Resolution rate" value={rate(s.resolutionRate)} caption={`${formatNumber(s.resolvedRequests)} of ${formatNumber(s.totalRequests)} requests`} color="#2F8A5F" />
+    <div className="@container border-t border-mist-200 pt-4">
+      <div className="grid gap-4 @min-[28rem]:grid-cols-2">
+        <RingStat label="Acceptance rate" value={rate(s.acceptanceRate)} caption="of answered referrals" />
+        <RingStat label="Resolution rate" value={rate(s.resolutionRate)} caption={`${formatNumber(s.resolvedRequests)} of ${formatNumber(s.totalRequests)} requests`} color="#2F8A5F" />
+      </div>
     </div>
   );
 
   if (variant === 'reports') {
     return (
       <div className="grid gap-5 *:min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <SectionCard title="Reports over the last six months" description="New community reports each month" action={more}>
-          <AreaTrend data={a.reportsOverTime.map((m) => ({ label: monthLabel(m.month), value: m.count }))} name="Reports" emptyMessage="No reports in the last six months" />
+        <SectionCard title="Reports over the last six months" description="New community reports each month" action={more} className="flex flex-col" bodyClassName="flex flex-1">
+          <div className="relative min-h-[210px] min-w-0 flex-1">
+            <div className="absolute inset-0">
+              <AreaTrend height="100%" data={a.reportsOverTime.map((m) => ({ label: monthLabel(m.month), value: m.count }))} name="Reports" emptyMessage="No reports in the last six months" />
+            </div>
+          </div>
         </SectionCard>
         <SectionCard title="Referral outcomes" description={s.averageResponseHours !== null ? `NGOs answer in ${formatNumber(Math.round(s.averageResponseHours))} hours on average` : 'How NGOs answered referrals'}>
           <StatusBars data={byStatus(a.referralsByStatus, REFERRAL_STATUS)} emptyMessage="No referrals yet" />

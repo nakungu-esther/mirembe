@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  Activity, ArrowLeft, ArrowRight, Check, CheckCircle2, HandHeart, Layers, Mail, MapPin, Phone, Search, Send, Sparkles, Users,
+  Activity, ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, HandHeart, HeartPulse, Layers, Mail, MapPin, Phone, Search, Send, Sparkles, Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,16 +28,9 @@ import { useListState } from '@/hooks/useListState';
 import { cboReferralService, cboService } from '@/services/cboService';
 import { ApiError } from '@/services/api';
 import { cn } from '@/lib/utils';
-import type { CboInterventionListItem, EligibleNgo, InterventionStatus, ReferralStatus, SupportCategory, SupportRequestDetail, SupportRequestStatus } from '@/types/api';
-import { formatDate, formatDateTime, formatNumber, formatRelative, pluralize } from '@/utils/format';
+import type { CboInterventionListItem, EligibleNgo, InterventionStatus, NgoSummary, SupportCategory, SupportRequestDetail, SupportRequestStatus } from '@/types/api';
+import { formatNumber, formatRelative, pluralize } from '@/utils/format';
 import { cboKeys } from './CboCasesPages';
-import { CancelReferralDialog } from './CboRequestsPages';
-import { DetailList } from '@/components/common/DetailList';
-import { FileList, History, useCan } from '@/components/cbo/CboParts';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { OUTCOME_STATUS, actionLabel } from '@/constants/cbo';
-import type { CboReferralListItem } from '@/types/cbo';
 
 const DISPATCHABLE: SupportRequestStatus[] = ['OPEN', 'DISPATCHED', 'PARTIALLY_ACCEPTED', 'ACCEPTED', 'IN_PROGRESS', 'UNRESOLVED', 'ESCALATED'];
 
@@ -286,104 +279,48 @@ function Dispatched({ request, result }: { request: SupportRequestDetail; result
 }
 
 // ---------------------------------------------------------------- Referral tracking
-const REFERRAL_STATUSES = Object.keys(REFERRAL_STATUS) as ReferralStatus[];
+const TRACKED: SupportRequestStatus[] = ['DISPATCHED', 'PARTIALLY_ACCEPTED', 'ACCEPTED', 'IN_PROGRESS', 'UNRESOLVED', 'ESCALATED', 'RESOLVED'];
 
 export function CboReferralTrackingPage() {
-  const can = useCan();
-  const list = useListState(['status', 'category'] as const);
+  const list = useListState(['status'] as const, { pageSize: 10 });
   const q = useQuery({
-    queryKey: ['cbo', 'referrals', list.page, list.search, list.filters],
-    queryFn: () => cboReferralService.list({
-      page: list.page, pageSize: list.pageSize, search: list.search || undefined,
-      status: list.filters.status ? [list.filters.status as ReferralStatus] : undefined, category: (list.filters.category || undefined) as SupportCategory | undefined,
-    }),
+    queryKey: [...cboKeys.requests, 'tracking', list.page, list.search, list.filters],
+    queryFn: () => cboService.listSupportRequests({ page: list.page, pageSize: list.pageSize, search: list.search || undefined, status: list.filters.status ? [list.filters.status as SupportRequestStatus] : TRACKED, sortBy: 'updatedAt', sortOrder: 'desc' }),
     placeholderData: (prev) => prev,
   });
-  const columns = useMemo<ColumnDef<CboReferralListItem, unknown>[]>(() => [
-    { header: 'Request', cell: ({ row }) => <div className="max-w-72 min-w-0"><RefLink to={`/cbo/support-requests/${row.original.supportRequest.id}`}>{row.original.supportRequest.referenceNumber}</RefLink><p className="truncate text-xs text-ink-muted">{row.original.supportRequest.title}</p></div> },
-    { header: 'Organisation', cell: ({ row }) => <span className="text-ink">{row.original.ngo.name}</span> },
-    { header: 'Sent', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{formatRelative(row.original.createdAt)}</span> },
-    { header: 'Answered', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.respondedAt ? formatRelative(row.original.respondedAt) : '—'}</span> },
-    { header: 'Intervention', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => row.original.intervention ? <span className="tabular text-xs">{INTERVENTION_STATUS[row.original.intervention.status].label} · {row.original.intervention.progress}%</span> : <span className="text-ink-subtle">—</span> },
-    { header: 'Status', cell: ({ row }) => <StatusBadge meta={REFERRAL_STATUS[row.original.status]} size="sm" /> },
-  ], []);
   return (
     <>
-      <PageHeader title="Referral tracking" description="Every organisation you have asked, and how each one answered. Only the organisation can accept or decline."
-        actions={can('CASES_MANAGE') && <Button asChild><Link to="/cbo/referral-tracking/new"><Layers /> New multi-NGO referral</Link></Button>} />
-      <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search reference, title or organisation' }} hasFilters={list.hasFilters} onClear={list.clear}
-        filters={[
-          { key: 'status', label: 'Statuses', value: list.filters.status, options: REFERRAL_STATUSES.map((s) => ({ value: s, label: REFERRAL_STATUS[s].label })), onChange: (v) => list.setFilter('status', v) },
-          { key: 'category', label: 'Needs', value: list.filters.category, options: CATEGORIES.map((c) => ({ value: c.value, label: c.label })), onChange: (v) => list.setFilter('category', v) },
-        ]} />
-      <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
-        rowHref={(r) => `/cbo/referral-tracking/${r.id}`}
-        empty={<EmptyState icon={Send} title={list.hasFilters ? 'Nothing matches' : 'No referrals sent yet'} description={list.hasFilters ? 'Try a different filter.' : 'Send a support request to organisations to start tracking their answers.'} />} />
-    </>
-  );
-}
-
-export function CboReferralDetailPage() {
-  const { id = '' } = useParams();
-  const can = useCan();
-  const q = useQuery({ queryKey: ['cbo', 'referrals', id], queryFn: () => cboReferralService.get(id) });
-  const [cancel, setCancel] = useState(false);
-  if (q.isLoading) return <PageSkeleton />;
-  if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Referral not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
-  const r = q.data;
-  const open = r.status === 'PENDING' || r.status === 'MORE_INFORMATION_REQUIRED';
-  return (
-    <>
-      <PageHeader title={`Referral to ${r.ngo.name}`} description={`${r.supportRequest.referenceNumber} · ${r.supportRequest.title}`}
-        actions={<>
-          <Button asChild variant="outline"><Link to={`/cbo/support-requests/${r.supportRequest.id}`}>Open the request</Link></Button>
-          {open && can('CASES_MANAGE') && <Button variant="outline" onClick={() => setCancel(true)}>Withdraw referral</Button>}
-        </>} />
-      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
-        <div className="space-y-4">
-          <SectionCard title="Response">
-            <DetailList columns={2} items={[
-              { label: 'Status', value: <StatusBadge meta={REFERRAL_STATUS[r.status]} size="sm" /> },
-              { label: 'Sent', value: `${formatDateTime(r.createdAt)} by ${r.dispatchedBy.fullName}` },
-              { label: 'Answered', value: r.respondedAt ? `${formatDateTime(r.respondedAt)}${r.respondedBy ? ` by ${r.respondedBy.fullName}` : ''}` : null },
-              { label: 'Response deadline', value: r.supportRequest.responseDeadline ? formatDateTime(r.supportRequest.responseDeadline) : null },
-              ...(r.responseNote ? [{ label: 'Note from the organisation', value: r.responseNote, wide: true }] : []),
-              ...(r.declineReason ? [{ label: 'Reason for declining', value: r.declineReason, wide: true }] : []),
-              ...(r.informationRequest ? [{ label: 'Information requested', value: r.informationRequest, wide: true }] : []),
-              ...(r.informationReply ? [{ label: 'Your reply', value: r.informationReply, wide: true }] : []),
-              ...(r.cancellationReason ? [{ label: 'Why it was withdrawn', value: r.cancellationReason, wide: true }] : []),
-            ]} />
-            {r.status === 'MORE_INFORMATION_REQUIRED' && can('CASES_MANAGE') && <p className="mt-4 text-sm text-ink-muted">Reply to the organisation from the <Link className="text-brand-700 underline" to={`/cbo/support-requests/${r.supportRequest.id}`}>support request</Link>.</p>}
-          </SectionCard>
-          <SectionCard title="Intervention">
-            {r.intervention ? (
-              <>
-                <DetailList columns={2} items={[
-                  { label: 'Status', value: <StatusBadge meta={INTERVENTION_STATUS[r.intervention.status]} size="sm" /> },
-                  { label: 'Progress', value: `${r.intervention.progress}%` },
-                  { label: 'Support', value: r.intervention.assistanceProvided, wide: true },
-                  { label: 'Started', value: r.intervention.startDate ? formatDate(r.intervention.startDate) : null },
-                  { label: 'Expected completion', value: r.intervention.expectedCompletionDate ? formatDate(r.intervention.expectedCompletionDate) : null },
-                ]} />
-                <Button asChild size="sm" variant="outline" className="mt-3"><Link to={`/cbo/interventions/${r.intervention.id}`}>Intervention details</Link></Button>
-              </>
-            ) : <p className="text-sm text-ink-muted">{r.status === 'ACCEPTED' ? 'Accepted. The organisation has not started recording the intervention yet.' : 'No intervention: the organisation has not accepted this referral.'}</p>}
-          </SectionCard>
-          <SectionCard title="History">
-            <History items={r.history.map((h) => ({ id: h.id, label: actionLabel(h.action), at: h.createdAt }))} />
-          </SectionCard>
+      <PageHeader title="Referral tracking" description="Every NGO you have asked, and how each one answered." actions={<Button asChild><Link to="/cbo/referral-tracking/new"><Layers /> New multi-NGO referral</Link></Button>} />
+      <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search reference or title' }} hasFilters={list.hasFilters} onClear={list.clear}
+        filters={[{ key: 'status', label: 'Statuses', value: list.filters.status, options: TRACKED.map((s) => ({ value: s, label: REQUEST_STATUS[s].label })), onChange: (v) => list.setFilter('status', v) }]} />
+      {q.isLoading ? <PageSkeleton /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : !q.data?.data.length ? (
+        <SectionCard><EmptyState icon={Send} title={list.hasFilters ? 'Nothing matches' : 'No referrals sent yet'} description={list.hasFilters ? 'Try a different filter.' : 'Send a support request to NGOs to start tracking their answers.'} /></SectionCard>
+      ) : (
+        <div className="space-y-3">
+          {q.data.data.map((r) => (
+            <article key={r.id} className={cn('rounded-xl border bg-white p-5 shadow-card', r.status === 'UNRESOLVED' ? 'border-red-200' : 'border-mist-300')}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <RefLink to={`/cbo/support-requests/${r.id}`}>{r.referenceNumber}</RefLink>
+                  <p className="truncate font-medium text-ink">{r.title}</p>
+                  <p className="text-xs text-ink-subtle">{categoryLabel(r.category)} · {r.community} · updated {formatRelative(r.updatedAt)}</p>
+                </div>
+                <StatusBadge meta={REQUEST_STATUS[r.status]} />
+              </div>
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {r.referrals.map((ref) => (
+                  <li key={ref.id} className="flex items-center gap-2 rounded-lg bg-mist-50 py-1.5 pr-2 pl-3 text-sm ring-1 ring-mist-200">
+                    <span className="text-ink">{ref.ngo.name}</span>
+                    <StatusBadge meta={REFERRAL_STATUS[ref.status]} size="sm" />
+                    {ref.intervention && <span className="tabular text-xs text-ink-muted">{ref.intervention.progress}%</span>}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+          {q.data.meta.totalPages > 1 && <div className="overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
         </div>
-        <SectionCard title="Organisation">
-          <DetailList items={[
-            { label: 'Name', value: r.ngo.name },
-            { label: 'District', value: r.ngo.district },
-            { label: 'Email', value: <a className="text-brand-700 hover:underline" href={`mailto:${r.ngo.email}`}>{r.ngo.email}</a> },
-            { label: 'Phone', value: r.ngo.phone },
-          ]} />
-          <Button asChild size="sm" variant="outline" className="mt-3"><Link to={`/cbo/ngo-directory/${r.ngo.id}`}>Organisation details</Link></Button>
-        </SectionCard>
-      </div>
-      {cancel && <CancelReferralDialog requestId={r.supportRequest.id} referral={r} onClose={() => { setCancel(false); void q.refetch(); }} />}
+      )}
     </>
   );
 }
@@ -406,194 +343,124 @@ export function CboInterventionsPage() {
   ], []);
   return (
     <>
-      <PageHeader title="Intervention tracking" description="Support organisations are delivering on your requests. Only the responsible organisation updates its intervention; you can ask it for an update." />
+      <PageHeader title="Interventions" description="Support NGOs are delivering on your requests." />
       <TableToolbar hasFilters={list.hasFilters} onClear={list.clear}
         filters={[{ key: 'status', label: 'Statuses', value: list.filters.status, options: Object.entries(INTERVENTION_STATUS).map(([v, m]) => ({ value: v, label: m.label })), onChange: (v) => list.setFilter('status', v) }]} />
       <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
-        rowHref={(i) => `/cbo/interventions/${i.id}`}
+        rowHref={(i) => `/cbo/support-requests/${i.referral.supportRequest.id}`}
         empty={<EmptyState icon={Activity} title="No interventions yet" description="When an NGO accepts a referral and starts work, it appears here." />} />
-    </>
-  );
-}
-
-export function CboInterventionDetailPage() {
-  const { id = '' } = useParams();
-  const can = useCan();
-  const q = useQuery({ queryKey: [...cboKeys.interventions, id], queryFn: () => cboService.getIntervention(id) });
-  const [message, setMessage] = useState('');
-  const [asking, setAsking] = useState(false);
-  const ask = useActionMutation({
-    mutationFn: () => cboService.requestInterventionUpdate(id, message),
-    success: 'Update requested',
-    successDescription: 'The organisation has been notified.',
-    invalidate: [[...cboKeys.interventions, id]],
-    onSuccess: () => { setAsking(false); setMessage(''); },
-  });
-  if (q.isLoading) return <PageSkeleton />;
-  if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Intervention not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
-  const i = q.data;
-  const finished = i.status === 'COMPLETED' || i.status === 'UNSUCCESSFUL';
-  return (
-    <>
-      <PageHeader title={i.assistanceProvided} description={`${i.ngo.name} · ${i.referral.supportRequest.referenceNumber}`}
-        actions={<>
-          <Button asChild variant="outline"><Link to={`/cbo/support-requests/${i.referral.supportRequest.id}`}>Open the request</Link></Button>
-          {!finished && can('CASES_MANAGE') && <Button onClick={() => setAsking(true)}>Request an update</Button>}
-        </>} />
-      {i.updateRequestedAt && <p className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-100">Update requested {formatRelative(i.updateRequestedAt)}{i.updateRequestNote && `: “${i.updateRequestNote}”`}</p>}
-      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
-        <div className="space-y-4">
-          <SectionCard title="Intervention" description="Recorded by the organisation. Read only.">
-            <div className="mb-4 flex items-center gap-3"><Progress value={i.progress} className="h-2" /><span className="tabular text-sm font-semibold">{i.progress}%</span></div>
-            <DetailList columns={2} items={[
-              { label: 'Status', value: <StatusBadge meta={INTERVENTION_STATUS[i.status]} size="sm" /> },
-              { label: 'Started', value: i.startDate ? formatDate(i.startDate) : null },
-              { label: 'Expected completion', value: i.expectedCompletionDate ? formatDate(i.expectedCompletionDate) : null },
-              { label: 'Completed', value: i.completionDate ? formatDate(i.completionDate) : null },
-              ...(i.description ? [{ label: 'Description', value: i.description, wide: true }] : []),
-              ...(i.challenges ? [{ label: 'Challenges', value: i.challenges, wide: true }] : []),
-              ...(i.outcome ? [{ label: 'Organisation’s outcome note', value: i.outcome, wide: true }] : []),
-              ...(i.evidenceSummary ? [{ label: 'Evidence summary', value: i.evidenceSummary, wide: true }] : []),
-            ]} />
-            <div className="mt-4"><p className="mb-2 text-sm font-medium text-ink">Evidence</p><FileList files={i.files} /></div>
-          </SectionCard>
-          <SectionCard title="Progress updates">
-            <History items={i.updates.map((u) => ({ id: u.id, label: <><span className="font-medium">{INTERVENTION_STATUS[u.status].label} · {u.progress}%</span><span className="block whitespace-pre-line text-ink-muted">{u.note}</span></>, at: u.createdAt, by: u.author.fullName }))} />
-          </SectionCard>
-        </div>
-        <div className="space-y-4">
-          <SectionCard title="Organisation">
-            <DetailList items={[
-              { label: 'Name', value: i.ngo.name },
-              { label: 'Email', value: <a className="text-brand-700 hover:underline" href={`mailto:${i.ngo.email}`}>{i.ngo.email}</a> },
-              { label: 'Phone', value: i.ngo.phone },
-            ]} />
-          </SectionCard>
-          <SectionCard title="Outcomes">
-            {i.outcomes.length ? <ul className="space-y-2">{i.outcomes.map((o) => <li key={o.id}><Link to={`/cbo/case-outcomes/${o.id}`} className="flex items-center justify-between gap-2 text-sm"><StatusBadge meta={OUTCOME_STATUS[o.status]} size="sm" /><span className="text-xs text-ink-subtle">{formatDate(o.createdAt)}</span></Link></li>)}</ul>
-              : <p className="text-sm text-ink-muted">No outcome recorded for this intervention.</p>}
-          </SectionCard>
-        </div>
-      </div>
-      <ConfirmDialog open={asking} onOpenChange={setAsking} pending={ask.isPending} confirmDisabled={message.trim().length < 5} confirmLabel="Send request" onConfirm={() => ask.mutate()}
-        title={`Ask ${i.ngo.name} for an update`} description="The organisation is notified. You cannot change its intervention record.">
-        <div className="space-y-2">
-          <Label htmlFor="update-message">Message</Label>
-          <Textarea id="update-message" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1000} />
-        </div>
-      </ConfirmDialog>
     </>
   );
 }
 
 // ---------------------------------------------------------------- NGO directory
 export function CboNgoDirectoryPage() {
-  const list = useListState(['category', 'district', 'available', 'eligibility'] as const, { pageSize: 12 });
+  const list = useListState(['category', 'district', 'available'] as const, { pageSize: 12 });
   const q = useQuery({
     queryKey: [...cboKeys.ngos, 'directory', list.page, list.search, list.filters],
     queryFn: () => cboService.ngoDirectory({
       page: list.page, pageSize: list.pageSize, search: list.search || undefined, category: (list.filters.category || undefined) as SupportCategory | undefined,
-      district: list.filters.district || undefined, availableOnly: list.filters.available === 'true', eligibility: list.filters.eligibility || undefined,
+      district: list.filters.district || undefined, availableOnly: list.filters.available === 'true',
     }),
     placeholderData: (prev) => prev,
   });
+  const total = q.data?.meta.total;
   return (
-    <>
-      <PageHeader title="Provider directory" description="Verified NGOs and rehabilitation centres, the support they offer and where they work." />
-      <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search providers' }} hasFilters={list.hasFilters} onClear={list.clear}
+    <div className="@container space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-600 via-brand-700 to-brand-900 px-4 py-5 text-white shadow-card sm:px-6 sm:py-6">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/15"><Building2 aria-hidden="true" className="size-5" /></span>
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[28px]">Provider directory</h1>
+          </div>
+          <p className="mt-2 text-sm text-brand-100">Find verified NGOs and rehabilitation centres by service, district, or capacity.</p>
+        </div>
+        {total !== undefined && !q.error && (
+          <span role="status" className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">
+            {formatNumber(total)} {total === 1 ? 'provider' : 'providers'} found
+          </span>
+        )}
+      </header>
+      <TableToolbar className="mb-0" search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search providers' }} hasFilters={list.hasFilters} onClear={list.clear}
         filters={[
-          { key: 'category', label: 'Services', value: list.filters.category, options: CATEGORIES.map((c) => ({ value: c.value, label: c.label })), onChange: (v) => list.setFilter('category', v) },
+          { key: 'category', label: 'Services', value: list.filters.category, options: CATEGORIES, onChange: (v) => list.setFilter('category', v) },
           { key: 'district', label: 'Districts', value: list.filters.district, options: districtOptions, onChange: (v) => list.setFilter('district', v) },
           { key: 'available', label: 'Capacity', value: list.filters.available, options: [{ value: 'true', label: 'Has capacity now' }], onChange: (v) => list.setFilter('available', v) },
-          { key: 'eligibility', label: 'Eligibility', value: list.filters.eligibility, options: ELIGIBILITY.map((e) => ({ value: e, label: e })), onChange: (v) => list.setFilter('eligibility', v) },
         ]} />
-      {q.isLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-52 animate-pulse rounded-xl bg-white" />)}</div>
+      {q.isLoading ? <div aria-label="Loading providers" className="grid gap-3 @min-[36rem]:grid-cols-2 @min-[66rem]:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-48 rounded-xl bg-white motion-safe:animate-pulse" />)}</div>
         : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard>
         : !q.data?.data.length ? <SectionCard><EmptyState icon={Search} title="No providers found" description={list.hasFilters ? 'Try a different filter.' : 'No NGOs or rehabilitation centres have been verified yet.'} /></SectionCard>
         : (
           <>
-            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {q.data.data.map((n) => (
-                <li key={n.id} className="flex flex-col rounded-xl border border-mist-300 bg-white p-5 shadow-card">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0"><Link to={`/cbo/ngo-directory/${n.id}`} className="font-semibold text-ink hover:text-brand-700">{n.name}</Link><p className="text-[11px] font-semibold tracking-wide text-ink-subtle uppercase">{n.type === 'REHABILITATION_CENTRE' ? 'Rehabilitation centre' : 'NGO'}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3" />{n.district}{n.districtsServed.length > 0 && ` · serves ${n.districtsServed.length} districts`}</p></div>
-                    <span className={cn('tabular shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', n.availableCapacity > 0 ? 'bg-brand-50 text-brand-700 ring-brand-100' : 'bg-mist-100 text-ink-subtle ring-mist-300')}>{n.availableCapacity > 0 ? `${formatNumber(n.availableCapacity)} capacity` : 'Full'}</span>
-                  </div>
-                  {n.description && <p className="mt-3 line-clamp-2 text-sm text-ink-muted">{n.description}</p>}
-                  <ul className="mt-3 flex flex-wrap gap-1.5">{n.services.map((s) => <li key={s.id} className="rounded-md bg-mist-100 px-2 py-0.5 text-xs text-ink ring-1 ring-mist-300" title={categoryLabel(s.category)}>{s.name}</li>)}</ul>
-                  <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 border-t border-mist-200 pt-3 text-xs text-ink-muted [&:not(:first-child)]:mt-4">
-                    <a href={`mailto:${n.email}`} className="inline-flex items-center gap-1 hover:text-brand-700"><Mail className="size-3" />{n.email}</a>
-                    {n.phone && <span className="inline-flex items-center gap-1"><Phone className="size-3" />{n.phone}</span>}
-                  </div>
-                </li>
-              ))}
+            <ul aria-label="Providers" aria-busy={q.isFetching} className="grid gap-3 @min-[36rem]:grid-cols-2 @min-[66rem]:grid-cols-3">
+              {q.data.data.map((provider) => <ProviderDirectoryCard key={provider.id} provider={provider} />)}
             </ul>
-            {q.data.meta.totalPages > 1 && <div className="mt-4 overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
+            {q.data.meta.totalPages > 1 && <div className="overflow-hidden rounded-xl border border-mist-300 bg-white"><Pagination meta={q.data.meta} onPageChange={list.setPage} /></div>}
           </>
         )}
-      <p className="mt-6 text-xs text-ink-subtle">Capacity is set by each organisation and shows how many more cases it can take on. Rehabilitation centres’ exact locations are never shown.</p>
-    </>
+      <p className="text-xs text-ink-muted">Providers report their own capacity. Rehabilitation centres’ locations are shown by district.</p>
+    </div>
   );
 }
 
+function ProviderDirectoryCard({ provider }: { provider: NgoSummary }) {
+  const rehab = provider.type === 'REHABILITATION_CENTRE';
+  const Icon = rehab ? HeartPulse : HandHeart;
+  const districts = provider.districtsServed.length;
+  const visibleServices = provider.services.slice(0, 2);
+  const additionalServices = provider.services.slice(2);
 
-const ELIGIBILITY = ['Children', 'Youth', 'Women', 'Older persons', 'Persons with disabilities', 'Refugees', 'Families'];
-
-export function CboNgoDetailPage() {
-  const { id = '' } = useParams();
-  const q = useQuery({ queryKey: [...cboKeys.ngos, id], queryFn: () => cboService.getNgo(id) });
-  if (q.isLoading) return <PageSkeleton />;
-  if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Organisation not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
-  const n = q.data;
   return (
-    <>
-      <PageHeader title={n.name} description={n.type === 'REHABILITATION_CENTRE' ? 'Rehabilitation centre' : 'NGO'}
-        actions={<Button asChild variant="outline"><Link to="/cbo/ngo-directory"><ArrowLeft /> Directory</Link></Button>} />
-      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
-        <div className="space-y-4">
-          <SectionCard title="About">
-            {n.description && <p className="mb-4 text-sm text-ink">{n.description}</p>}
-            <DetailList columns={2} items={[
-              { label: 'Verification', value: n.verificationStatus === 'VERIFIED' ? 'Verified by Mirembe' : 'Not verified' },
-              { label: 'Verified on', value: n.verificationStatus === 'VERIFIED' && n.verifiedAt ? formatDate(n.verifiedAt) : null },
-              { label: 'Capacity', value: n.availableCapacity > 0 ? `${formatNumber(n.availableCapacity)} more cases` : 'Full' },
-              { label: 'District', value: n.district },
-              { label: 'Districts served', value: n.districtsServed.length ? n.districtsServed.join(', ') : null, wide: true },
-              { label: 'Communities served', value: n.communitiesServed || null, wide: true },
-              { label: 'Operating hours', value: n.operatingHours },
-            ]} />
-          </SectionCard>
-          <SectionCard title="Services">
-            {!n.services.length ? <p className="text-sm text-ink-muted">No active services listed.</p> : (
-              <ul className="space-y-3">
-                {n.services.map((s) => (
-                  <li key={s.id} className="rounded-xl border border-mist-200 p-4 text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium text-ink">{s.name}</p><CategoryTag category={s.category} short /></div>
-                    {s.description && <p className="mt-1 text-ink-muted">{s.description}</p>}
-                    <DetailList className="mt-3" columns={2} items={[
-                      { label: 'Eligibility', value: s.eligibility },
-                      { label: 'Availability', value: s.availability.toLowerCase().replaceAll('_', ' ') },
-                      { label: 'Districts', value: s.districtsServed.length ? s.districtsServed.join(', ') : null },
-                      { label: 'Subcounties', value: s.subcounties.length ? s.subcounties.join(', ') : null },
-                      { label: 'Referral requirements', value: s.referralRequirements },
-                      { label: 'How to apply', value: s.applicationInstructions },
-                      { label: 'Contact', value: [s.contactPerson, s.contactPhone, s.contactEmail].filter(Boolean).join(' · ') || null },
-                    ]} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
+    <li className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-brand-100 bg-white shadow-card">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-brand-100 bg-brand-50/75 px-4 py-3.5">
+        <div className="flex min-w-0 flex-1 basis-44 items-start gap-2.5">
+          <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-white', rehab ? 'bg-brand-700' : 'bg-brand-600')}>
+            <Icon aria-hidden="true" className="size-4.5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-brand-700">{rehab ? 'Rehabilitation centre' : 'NGO'}</p>
+            <h2 className="wrap-anywhere text-[15px] leading-snug font-semibold text-ink">{provider.name}</h2>
+          </div>
         </div>
-        <SectionCard title="Contact">
-          <DetailList items={[
-            { label: 'Email', value: <a className="text-brand-700 hover:underline" href={`mailto:${n.email}`}>{n.email}</a> },
-            { label: 'Phone', value: n.phone },
-            { label: 'Website', value: n.website },
-            { label: 'Address', value: n.type === 'REHABILITATION_CENTRE' ? null : n.address },
-          ]} />
-        </SectionCard>
+        <span className={cn('tabular rounded-full px-2 py-1 text-[11px] leading-none font-semibold whitespace-nowrap',
+          provider.availableCapacity > 0 ? 'bg-brand-100 text-brand-800' : 'bg-white text-ink-muted ring-1 ring-mist-300')}>
+          {provider.availableCapacity > 0 ? pluralize(provider.availableCapacity, 'place available', 'places available') : 'At capacity'}
+        </span>
       </div>
-    </>
+
+      <div className="flex-1 space-y-3 px-4 py-3.5">
+        <p className="flex items-start gap-1.5 text-xs text-ink-muted">
+          <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-brand-600" />
+          <span className="wrap-anywhere"><span className="font-semibold text-ink">{provider.district}</span>{districts > 0 && ` · Serves ${pluralize(districts, 'district')}`}</span>
+        </p>
+        {provider.description && <p className="line-clamp-2 wrap-anywhere text-sm leading-relaxed text-ink-muted" title={provider.description}>{provider.description}</p>}
+        {provider.services.length > 0 && (
+          <div>
+            <ul aria-label="Services offered" className="flex flex-wrap gap-1.5">
+              {visibleServices.map((service) => (
+                <li key={service.id} className="wrap-anywhere rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-800" title={categoryLabel(service.category)}>{service.name}</li>
+              ))}
+            </ul>
+            {additionalServices.length > 0 && (
+              <details className="mt-2 text-xs">
+                <summary className="w-fit cursor-pointer font-semibold text-brand-700">Show {pluralize(additionalServices.length, 'more service', 'more services')}</summary>
+                <ul className="mt-1.5 space-y-1 pl-3 text-ink-muted">
+                  {additionalServices.map((service) => <li key={service.id} className="wrap-anywhere">{service.name}</li>)}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-mist-200 bg-mist-50/70 px-4 py-3 text-xs">
+        <a href={`mailto:${provider.email}`} className="inline-flex min-w-0 items-start gap-1.5 rounded text-brand-800 underline-offset-4 hover:underline">
+          <Mail aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" /><span className="wrap-anywhere">{provider.email}</span>
+        </a>
+        {provider.phone && <a href={`tel:${provider.phone.replace(/\s/g, '')}`} className="inline-flex min-w-0 items-start gap-1.5 rounded text-brand-800 underline-offset-4 hover:underline">
+          <Phone aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" /><span className="wrap-anywhere">{provider.phone}</span>
+        </a>}
+      </div>
+    </li>
   );
 }

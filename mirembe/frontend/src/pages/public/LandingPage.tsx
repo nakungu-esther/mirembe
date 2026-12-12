@@ -1,11 +1,12 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, BadgeCheck, Building2, CheckCircle2, ClipboardCheck, FileText, HandHeart, Network, Search, ShieldCheck, Users, Lock, Eye, AlertTriangle,
+  ArrowRight, BadgeCheck, Building2, CheckCircle2, ClipboardCheck, FileText, HandHeart, Network, Search, Eye, AlertTriangle,
   Compass, Mail, Map as MapIcon, MapPin, MessageCircle, Phone, Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CountUp, Reveal } from '@/components/common/Reveal';
 import { FindSupportSearch, type SupportSearchValues } from '@/components/directory/FindSupportSearch';
 import { directorySearch, SEARCHED } from '@/hooks/useDirectoryQuery';
@@ -21,7 +22,7 @@ export const STEPS = [
   { icon: Network, title: 'NGO coordination', text: 'The CBO sends one support request to several NGOs at once. Each answers independently.' },
   { icon: HandHeart, title: 'Intervention', text: 'NGOs that accept deliver support and record their progress as they go.' },
   { icon: CheckCircle2, title: 'Outcome', text: 'The CBO confirms whether the need was met. Only then is the request resolved.' },
-];
+] as const;
 
 export function LandingPage() {
   return (
@@ -44,39 +45,41 @@ export function LandingPage() {
 
 function Hero() {
   return (
-    <section className="grain relative overflow-hidden">
+    <section className="grain relative overflow-hidden bg-linear-to-b from-brand-50/70 to-[#fcfaf7]">
       <div aria-hidden className="absolute -top-48 -right-24 size-[40rem] animate-drift rounded-full bg-brand-200/55 blur-3xl" />
       <div aria-hidden className="absolute top-1/3 -left-40 size-[28rem] animate-drift rounded-full bg-[#F7E6D8]/60 blur-3xl [animation-delay:-9s]" />
       <div aria-hidden className="absolute bottom-0 left-1/3 size-[22rem] animate-drift rounded-full bg-brand-100/70 blur-3xl [animation-delay:-5s] [animation-duration:24s]" />
       <div aria-hidden className="hero-pattern absolute inset-0 animate-pan" />
       <HeartInPalms />
-      <div className="relative z-[2] mx-auto grid max-w-7xl items-center gap-10 px-5 pt-6 pb-14 sm:px-8 md:pt-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-20">
-        <div>
-          <h1 className="animate-rise text-[2.6rem] leading-[1.02] font-bold tracking-[-0.04em] text-ink [animation-delay:80ms] sm:text-6xl lg:text-[4rem]">
-            From Vulnerability{' '}
-            <span className="relative inline-block text-brand-600">
+      <div className="relative z-[2] mx-auto grid max-w-7xl items-center gap-5 px-5 pt-4 pb-5 sm:px-8 sm:pt-5 sm:pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:gap-12 lg:pt-6 lg:pb-7">
+        <div className="min-w-0">
+          <h1 className="max-w-[13ch] motion-safe:animate-rise [animation-delay:80ms] text-[clamp(2.35rem,5vw,4rem)] leading-[1.04] font-bold tracking-[-0.045em] text-ink">
+            From Vulnerability <span className="relative inline-block text-brand-600">
               to Possibility.
               <svg aria-hidden viewBox="0 0 300 14" preserveAspectRatio="none" className="absolute -bottom-2 left-0 h-3 w-full text-brand-300">
                 <path d="M3 9.5C60 3.5 140 2 297 6.5" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" pathLength={1} strokeDasharray="1" className="animate-draw" />
               </svg>
             </span>
           </h1>
-          <p className="mt-7 max-w-xl animate-rise text-lg leading-relaxed text-ink-muted [animation-delay:160ms]">
-            When a family needs help, the right organisation is often close by, if anyone knows which one. With Mirembe you can find verified organisations yourself, or report a need and let local organisations coordinate the help.
+          <p className="mt-4 max-w-[44ch] text-base leading-relaxed text-ink-muted motion-safe:animate-rise [animation-delay:160ms] sm:text-lg">
+            Find verified organisations near you in Uganda, or report a need so a local group can follow up.
+            You don’t need an account.
           </p>
-          <div className="mt-8 flex animate-rise flex-col gap-3 [animation-delay:240ms] sm:flex-row">
-            <Button asChild size="lg" className="shadow-[0_10px_30px_-10px_rgb(84_37_143/0.6)] transition-[transform,box-shadow] hover:-translate-y-0.5"><Link to="/find-support"><Search /> Find support</Link></Button>
-            <Button asChild size="lg" variant="outline" className="bg-white/70 backdrop-blur"><Link to="/report">Report a community need <ArrowRight /></Link></Button>
+          <div className="mt-5 flex flex-wrap gap-2.5 motion-safe:animate-rise [animation-delay:240ms]">
+            <Button asChild size="lg"><Link to="/find-support"><Search aria-hidden="true" /> Find support</Link></Button>
+            <Button asChild size="lg" variant="outline" className="bg-white"><Link to="/report">Report a need <ArrowRight aria-hidden="true" /></Link></Button>
           </div>
-          <p className="mt-4 animate-rise text-sm text-ink-muted [animation-delay:300ms]">Already reported a need? <Link to="/track" className="font-semibold text-brand-700 hover:underline">Track your report</Link></p>
-          <ul className="mt-8 flex animate-rise flex-col gap-x-6 gap-y-2 border-t border-mist-300/80 pt-6 text-sm text-ink-muted [animation-delay:360ms] sm:flex-row sm:flex-wrap">
-            {[[Lock, 'No account needed'], [ShieldCheck, 'Your details stay private'], [Users, 'Followed up by local people']].map(([Icon, t]) => {
-              const I = Icon as typeof Lock;
-              return <li key={t as string} className="flex items-center gap-2"><I className="size-4 text-brand-500" />{t as string}</li>;
-            })}
-          </ul>
+          <Link to="/track" className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-md text-sm font-semibold text-brand-700 underline-offset-4 hover:underline motion-safe:animate-rise [animation-delay:300ms]">
+            Track your report <ArrowRight aria-hidden="true" className="size-3.5" />
+          </Link>
         </div>
-        <HeroPhotos />
+        <figure className="group relative isolate min-w-0 px-2 py-1 motion-safe:animate-rise [animation-delay:200ms] sm:px-4 sm:py-2">
+          <div aria-hidden="true" className="pointer-events-none absolute -inset-x-1 inset-y-[6%] -z-10 rotate-[-7deg] rounded-[29%_63%_33%_67%/62%_34%_66%_38%] bg-brand-300/55 motion-safe:transition-[border-radius,rotate] motion-safe:duration-700 motion-safe:ease-in-out motion-safe:group-hover:rotate-[-2deg] motion-safe:group-hover:rounded-[43%_57%_47%_53%/55%_42%_58%_45%]" />
+          <div className="overflow-hidden rounded-[37%_61%_59%_30%/39%_45%_55%_47%] bg-brand-100 motion-safe:transition-[border-radius,translate] motion-safe:duration-700 motion-safe:ease-in-out motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rounded-[47%_53%_47%_38%/35%_52%_48%_53%]">
+            <img src="/images/community-women.jpg" alt="Women celebrating together at a community gathering in Uganda" width={1280} height={850}
+              className="aspect-[16/11] w-full object-cover object-[50%_47%] motion-safe:animate-ken-burns lg:aspect-[6/5]" fetchPriority="high" />
+          </div>
+        </figure>
       </div>
     </section>
   );
@@ -126,30 +129,6 @@ function HeartInPalms() {
   );
 }
 
-/** Photographs of community life in Uganda (public domain, see public/images/CREDITS.md). Not Mirembe cases. */
-function HeroPhotos() {
-  return (
-    <div className="relative animate-rise pb-10 [animation-delay:200ms] sm:pl-12">
-      <div aria-hidden className="absolute top-8 right-0 bottom-2 left-16 rounded-[2rem] sm:-right-3 bg-brand-600/90 sm:left-20" />
-      <figure className="relative overflow-hidden rounded-[1.75rem] shadow-overlay">
-        <img src="/images/community-women.jpg" alt="Women celebrating together at a community gathering in Uganda" width={1280} height={850}
-          className="aspect-[4/3.3] w-full animate-ken-burns object-cover" fetchPriority="high" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/25 via-transparent to-transparent" />
-      </figure>
-      <img src="/images/classroom.jpg" alt="Children with their teacher in a Ugandan classroom" width={1280} height={853} loading="lazy"
-        className="absolute bottom-0 left-0 hidden aspect-[4/3] w-44 -rotate-3 rounded-2xl object-cover shadow-overlay ring-[5px] ring-white transition-transform duration-500 hover:rotate-0 sm:block lg:w-52" />
-      <div className="absolute top-6 right-4 flex animate-float items-center gap-2.5 rounded-2xl bg-white/90 px-3.5 py-2.5 shadow-raised ring-1 ring-white backdrop-blur-md sm:-right-4">
-        <span className="grid size-9 place-items-center rounded-xl bg-brand-600 text-white"><ShieldCheck className="size-4.5" /></span>
-        <span className="text-[13px] leading-tight"><span className="block font-semibold text-ink">Verified organisations</span><span className="text-ink-muted">checked before they are listed</span></span>
-      </div>
-      <div className="absolute right-6 bottom-16 hidden animate-float items-center gap-2.5 rounded-2xl bg-white/90 px-3.5 py-2.5 shadow-raised ring-1 ring-white backdrop-blur-md [animation-delay:-3s] sm:flex">
-        <span className="grid size-9 place-items-center rounded-xl bg-brand-100 text-brand-700"><Network className="size-4.5" /></span>
-        <span className="text-[13px] leading-tight"><span className="block font-semibold text-ink">One request, many NGOs</span><span className="text-ink-muted">coordinated by a local CBO</span></span>
-      </div>
-    </div>
-  );
-}
-
 /** The landing page's search: hands the visitor's choices to the directory page. */
 function FindSupport() {
   const navigate = useNavigate();
@@ -193,44 +172,43 @@ function FindSupport() {
 
 function About() {
   const paths = [
-    { icon: Search, title: 'Find an organisation', text: 'Search verified NGOs, CBOs and rehabilitation centres by the services they provide and the districts they serve, and contact them directly.', to: '/find-support', cta: 'Find support' },
-    { icon: FileText, title: 'Report a need', text: 'Describe a need in your community. Mirembe passes it to a local organisation that verifies it and coordinates the NGOs that can help.', to: '/report', cta: 'Report a need' },
+    { icon: Search, title: 'Find help near you', text: 'Choose the kind of help you need and your district. Then contact a local group directly.', to: '/find-support' },
+    { icon: FileText, title: 'Report a need', text: 'Tell us what someone needs and where they are. A local group checks the need and asks other groups if they can help.', to: '/report' },
   ];
   return (
-    <section className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16 sm:px-8 lg:py-24" id="about">
-      <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-        <Reveal className="relative">
-          <div aria-hidden className="absolute -top-4 -left-4 size-28 rounded-3xl bg-[radial-gradient(circle,var(--color-brand-300)_1.5px,transparent_1.5px)] [background-size:12px_12px]" />
-          <figure className="grain relative overflow-hidden rounded-[1.75rem] shadow-overlay">
-            <img src="/images/community-meeting.jpg" alt="A community meeting held outdoors in Uganda" width={1280} height={909} loading="lazy"
-              className="aspect-[4/3.4] w-full object-cover transition-transform duration-[1.5s] hover:scale-105" />
-            <figcaption className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-ink/80 to-transparent px-6 pt-16 pb-5 text-sm text-white/90">
-              Help is closer than it looks: most needs can be met by organisations already working nearby.
+    <section className="mx-auto max-w-7xl scroll-mt-24 px-5 py-10 sm:px-8 lg:py-16" id="about">
+      <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-12">
+        <Reveal>
+          <figure className="relative overflow-hidden rounded-2xl bg-brand-800 shadow-card">
+            <img src="/images/community-meeting.jpg" alt="People at an outdoor community meeting in Uganda" width={1280} height={909} loading="lazy"
+              className="aspect-[16/10] w-full object-cover object-[50%_42%]" />
+            <figcaption className="absolute inset-x-0 bottom-0 bg-linear-to-t from-brand-950/90 to-transparent px-5 pt-8 pb-3 text-xs text-white">
+              A community meeting in Uganda
             </figcaption>
           </figure>
         </Reveal>
-        <div>
-          <Reveal>
-            <p className="eyebrow">About Mirembe</p>
-            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-[2.1rem] sm:leading-[1.15]">Two ways to reach the help that already exists.</h2>
-            <p className="mt-5 text-lg text-ink-muted">Mirembe is a community support platform for Uganda. It is a public directory of verified organisations, and a coordination system that follows each reported need until it is met.</p>
-          </Reveal>
-          <div className="mt-8 divide-y divide-mist-300 border-y border-mist-300">
-            {paths.map((p, i) => (
-              <Reveal key={p.to} delay={120 + i * 120}>
-                <Link to={p.to} className="group flex gap-5 py-6 transition-colors">
-                  <span className="tabular pt-0.5 text-sm font-semibold text-brand-400">0{i + 1}</span>
+        <Reveal>
+          <p className="eyebrow">About Mirembe</p>
+          <h2 className="mt-2 text-2xl leading-tight font-bold tracking-tight sm:text-[2rem]">Need help or know someone who does?</h2>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-muted sm:text-base">
+            Mirembe helps people in Uganda find support for needs like food, school supplies or health care. You can look for help or send a report without an account.
+          </p>
+          <ul className="mt-4 divide-y divide-brand-100 overflow-hidden rounded-xl border border-brand-100 bg-white">
+            {paths.map((path) => (
+              <li key={path.to}>
+                <Link to={path.to} className="group flex items-start gap-3 p-3.5 hover:bg-brand-50 sm:p-4">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-100 text-brand-700"><path.icon aria-hidden="true" className="size-4.5" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-lg font-semibold text-ink transition-colors group-hover:text-brand-700"><p.icon className="size-5 text-brand-500" />{p.title}</span>
-                    <span className="mt-1.5 block text-[15px] text-ink-muted">{p.text}</span>
+                    <span className="block text-sm font-semibold text-ink sm:text-base">{path.title}</span>
+                    <span className="mt-0.5 block text-sm leading-relaxed text-ink-muted">{path.text}</span>
                   </span>
-                  <span className="grid size-10 shrink-0 place-items-center self-center rounded-full border border-mist-300 text-brand-700 transition-all duration-300 group-hover:border-brand-600 group-hover:bg-brand-600 group-hover:text-white"><ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
+                  <ArrowRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand-700 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
                 </Link>
-              </Reveal>
+              </li>
             ))}
-          </div>
-          <Button asChild variant="link" className="mt-4 px-0"><Link to="/about">More about Mirembe <ArrowRight /></Link></Button>
-        </div>
+          </ul>
+          <Button asChild variant="link" className="mt-2 px-0"><Link to="/about">More about Mirembe <ArrowRight /></Link></Button>
+        </Reveal>
       </div>
     </section>
   );
@@ -239,36 +217,37 @@ function About() {
 /** Figures computed by the API from the live database. */
 function LiveFigures() {
   const q = useQuery({ queryKey: ['public-stats'], queryFn: reportService.publicStats, staleTime: 60_000 });
-  const items = q.data
-    ? [
-        { value: q.data.reportsReceived, label: 'Community reports received' },
-        { value: q.data.verifiedCbos + q.data.verifiedNgos, label: 'Verified CBOs and NGOs' },
-        { value: q.data.referralsSent, label: 'Referrals sent to NGOs' },
-        { value: q.data.requestsResolved, label: 'Support requests resolved' },
-      ]
-    : [];
+  const stats = q.data;
+  const figures = [
+    { label: 'Community reports received', value: stats?.reportsReceived },
+    { label: 'Verified CBOs and NGOs', value: stats ? stats.verifiedCbos + stats.verifiedNgos : undefined },
+    { label: 'Referrals sent to NGOs', value: stats?.referralsSent },
+    { label: 'Support requests resolved', value: stats?.requestsResolved },
+  ];
+
   return (
-    <section className="border-y border-mist-300 bg-white">
-      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
-        <div className="mb-6 flex items-center gap-2">
-          <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-400 opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-brand-500" /></span>
-          <p className="text-xs font-semibold tracking-[0.12em] text-ink-subtle uppercase">Live from the Mirembe platform</p>
-        </div>
-        {q.isError ? (
-          <p className="text-sm text-ink-muted">Live figures are unavailable right now.</p>
+    <section id="impact" aria-labelledby="impact-heading" className="scroll-mt-24 bg-[#fcfaf7] py-8 sm:py-12">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <header className="text-center">
+          <h2 id="impact-heading" className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Our impact in numbers</h2>
+          <p className="mt-2 text-sm text-ink-muted">Activity recorded on Mirembe</p>
+        </header>
+        {q.isError && !stats ? (
+          <p className="mt-5 border-t border-brand-100 pt-5 text-center text-sm text-ink-muted">Figures are unavailable right now.</p>
         ) : (
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
-            {(q.isLoading ? Array.from({ length: 4 }, () => null) : items).map((it, i) => (
-              <Reveal key={i} delay={i * 90} className="border-l-2 border-brand-200 pl-5">
-                {it ? (
-                  <>
-                    <dd className="tabular text-4xl font-bold tracking-tight text-brand-800 sm:text-5xl"><span className="sr-only">{formatNumber(it.value)}</span><span aria-hidden><CountUp value={it.value} format={formatNumber} /></span></dd>
-                    <dt className="mt-1 text-sm text-ink-muted">{it.label}</dt>
-                  </>
-                ) : (
-                  <><Skeleton className="h-9 w-20" /><Skeleton className="mt-2 h-4 w-40" /></>
-                )}
-              </Reveal>
+          <dl aria-busy={q.isLoading} className="mt-5 grid grid-cols-2 border-y border-brand-200 lg:grid-cols-4">
+            {figures.map((figure) => (
+              <div key={figure.label} className="flex min-w-0 flex-col items-center gap-2 px-3 py-4 text-center odd:border-r odd:border-brand-200 max-lg:nth-[n+3]:border-t max-lg:nth-[n+3]:border-brand-200 sm:px-5 sm:py-5 lg:border-r lg:border-brand-200 lg:last:border-r-0">
+                <dt className="order-last max-w-[22ch] text-sm leading-snug font-medium text-ink-muted">{figure.label}</dt>
+                <dd className="tabular text-3xl leading-none font-bold tracking-tight text-brand-800 sm:text-4xl lg:text-5xl">
+                  {figure.value === undefined ? <Skeleton className="h-[1em] w-[1.5em] bg-brand-100" /> : (
+                    <>
+                      <span className="sr-only">{formatNumber(figure.value)}</span>
+                      <span aria-hidden="true"><CountUp value={figure.value} format={formatNumber} /></span>
+                    </>
+                  )}
+                </dd>
+              </div>
             ))}
           </dl>
         )}
@@ -317,7 +296,7 @@ function HowItWorks() {
           <div>
             <h2 id="process-heading" className="text-2xl font-semibold tracking-tight text-ink sm:text-[2rem]">What happens after you report a need?</h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
-              You can also contact an organisation directly through <Link to="/find-support" className="font-semibold text-brand-700 underline-offset-4 hover:underline">Find Support</Link>.
+              Choose a step below to see what happens next.
             </p>
           </div>
           <Link to="/how-it-works" className="group inline-flex min-h-10 items-center gap-2 rounded-md text-sm font-semibold text-brand-700 underline-offset-4 hover:underline">
@@ -325,20 +304,28 @@ function HowItWorks() {
           </Link>
         </Reveal>
 
-        <Reveal as="ol" className="mt-5 grid gap-px overflow-hidden rounded-2xl border border-mist-300 bg-mist-300 sm:grid-cols-2 lg:grid-cols-3">
+        <Tabs defaultValue={STEPS[0].title} className="mt-5 gap-3">
+          <TabsList aria-label="Report steps" className="grid w-full grid-cols-2 gap-1.5 rounded-xl border border-brand-100 bg-brand-50 p-1.5 group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3">
+            {STEPS.map((step, index) => (
+              <TabsTrigger key={step.title} value={step.title}
+                className="h-auto min-h-11 justify-start gap-2 px-2 py-2 text-left text-xs leading-snug whitespace-normal text-brand-800 hover:bg-white/75 data-[state=active]:bg-brand-700 data-[state=active]:text-white sm:px-3 sm:text-sm">
+                <span aria-hidden="true" className="tabular shrink-0">0{index + 1}</span>
+                <span>{step.title}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
           {STEPS.map((step, index) => (
-            <li key={step.title} className="relative grid grid-cols-[2.25rem_minmax(0,1fr)] content-start items-start gap-x-3 bg-white px-3.5 py-3.5 sm:p-4">
-              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><step.icon className="size-4" /></span>
-              <div>
-                <h3 className="flex items-baseline gap-2 text-sm font-semibold text-ink sm:text-base">
-                  <span aria-hidden="true" className="tabular shrink-0 text-xs text-brand-700">{index + 1}.</span>
-                  {step.title}
-                </h3>
-                <p className="mt-1 max-w-[40ch] text-sm leading-snug text-ink-muted">{step.text}</p>
+            <TabsContent key={step.title} value={step.title} className="rounded-xl border border-brand-100 bg-white p-3.5 sm:p-4">
+              <div className="flex items-start gap-3 motion-safe:animate-fade-up">
+                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-100 text-brand-700"><step.icon className="size-4.5" /></span>
+                <div>
+                  <h3 className="text-sm font-semibold text-ink sm:text-base">{index + 1}. {step.title}</h3>
+                  <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-ink-muted">{step.text}</p>
+                </div>
               </div>
-            </li>
+            </TabsContent>
           ))}
-        </Reveal>
+        </Tabs>
       </div>
     </section>
   );

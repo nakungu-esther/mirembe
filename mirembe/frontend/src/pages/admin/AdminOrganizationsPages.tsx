@@ -20,6 +20,8 @@ import { CategoryTag } from '@/components/common/CategoryTag';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
+import { TableActions } from '@/components/tables/TableActions';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TableToolbar } from '@/components/tables/TableToolbar';
 import { districtOptions } from '@/components/forms/fields';
 import { CATEGORIES, categoryLabel } from '@/constants/categories';
@@ -323,38 +325,42 @@ export function AdminServiceCategoriesPage() {
             </div>
           )}
           <SectionCard flush>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-mist-200 text-left text-xs text-ink-subtle">
-                    <th scope="col" className="px-5 py-3 font-medium sm:px-6">Category</th>
-                    <th scope="col" className="px-3 py-3 text-right font-medium">Active services</th>
-                    <th scope="col" className="hidden px-3 py-3 text-right font-medium md:table-cell">Available now</th>
-                    <th scope="col" className="px-3 py-3 text-right font-medium">Organisations</th>
-                    <th scope="col" className="px-3 py-3 text-right font-medium">Verified</th>
-                    <th scope="col" className="hidden px-3 py-3 text-right font-medium lg:table-cell">Paused services</th>
-                    <th scope="col" className="px-3 py-3 text-right font-medium">Reports</th>
-                    <th scope="col" className="hidden px-3 py-3 text-right font-medium md:table-cell">Requests</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-mist-200">
-                  {rows.map((r) => (
-                    <tr key={r.category}>
-                      <th scope="row" className="px-5 py-3 text-left font-normal sm:px-6">
-                        <Link to={`/admin/organisations?category=${r.category}`} className="hover:underline"><CategoryTag category={r.category} /></Link>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead scope="col">Category</TableHead>
+                  <TableHead scope="col" className="text-right">Active services</TableHead>
+                  <TableHead scope="col" className="hidden text-right md:table-cell">Available now</TableHead>
+                  <TableHead scope="col" className="text-right">Organisations</TableHead>
+                  <TableHead scope="col" className="text-right">Verified</TableHead>
+                  <TableHead scope="col" className="hidden text-right lg:table-cell">Paused services</TableHead>
+                  <TableHead scope="col" className="text-right">Reports</TableHead>
+                  <TableHead scope="col" className="hidden text-right md:table-cell">Requests</TableHead>
+                  <TableHead scope="col" className="w-px text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => {
+                  const href = `/admin/organisations?category=${row.category}`;
+                  const gap = row.verifiedOrganizations === 0 && row.reports + row.supportRequests > 0;
+                  return (
+                    <TableRow key={row.category}>
+                      <th scope="row" className="px-4 py-3 text-left font-normal sm:px-5">
+                        <Link to={href} className="hover:underline"><CategoryTag category={row.category} /></Link>
                       </th>
-                      <td className="tabular px-3 py-3 text-right font-semibold text-ink">{r.activeServices}</td>
-                      <td className="tabular hidden px-3 py-3 text-right text-ink-muted md:table-cell">{r.availableServices}</td>
-                      <td className="tabular px-3 py-3 text-right text-ink-muted">{r.organizations}</td>
-                      <td className={`tabular px-3 py-3 text-right ${r.verifiedOrganizations === 0 && r.reports + r.supportRequests > 0 ? 'font-semibold text-amber-700' : 'text-ink-muted'}`}>{r.verifiedOrganizations}</td>
-                      <td className="tabular hidden px-3 py-3 text-right text-ink-muted lg:table-cell">{r.inactiveServices}</td>
-                      <td className="tabular px-3 py-3 text-right text-ink-muted">{r.reports}</td>
-                      <td className="tabular hidden px-3 py-3 text-right text-ink-muted md:table-cell">{r.supportRequests}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      <TableCell className="tabular text-right font-semibold text-ink">{row.activeServices}</TableCell>
+                      <TableCell className="tabular hidden text-right text-ink-muted md:table-cell">{row.availableServices}</TableCell>
+                      <TableCell className="tabular text-right text-ink-muted">{row.organizations}</TableCell>
+                      <TableCell className={`tabular text-right ${gap ? 'font-semibold text-amber-700' : 'text-ink-muted'}`}>{row.verifiedOrganizations}</TableCell>
+                      <TableCell className="tabular hidden text-right text-ink-muted lg:table-cell">{row.inactiveServices}</TableCell>
+                      <TableCell className="tabular text-right text-ink-muted">{row.reports}</TableCell>
+                      <TableCell className="tabular hidden text-right text-ink-muted md:table-cell">{row.supportRequests}</TableCell>
+                      <TableCell className="w-px text-right"><TableActions view={href} label={`Actions for ${categoryLabel(row.category)}`} /></TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </SectionCard>
           <p className="text-xs text-ink-subtle">Categories are fixed by the platform so that reports, services and the public directory always match. Organisations manage their own services within them.</p>
         </div>

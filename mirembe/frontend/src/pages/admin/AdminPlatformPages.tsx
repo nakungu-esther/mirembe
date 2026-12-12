@@ -6,10 +6,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  AlertTriangle, ArrowRight, Building2, Globe, CheckCircle2, ClipboardList, Clock, Inbox, Loader2, Network, Plus, ScrollText, Send, ShieldCheck, UserCog,
+  AlertTriangle, ArrowRight, Building2, Globe, CheckCircle2, ClipboardList, Clock, Inbox, Loader2, Network, Power, Plus, ScrollText, Send, ShieldCheck, UserCog,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -23,13 +25,15 @@ import { MetricStrip } from '@/components/dashboard/Metrics';
 import { DashboardTrends } from '@/components/dashboard/Trends';
 import { SectionCard } from '@/components/dashboard/SectionCard';
 import { DataTable } from '@/components/tables/DataTable';
+import { TableActions } from '@/components/tables/TableActions';
+import { DetailList } from '@/components/common/DetailList';
 import { TableToolbar } from '@/components/tables/TableToolbar';
 import { DonutChart, HBarChart, TONE_COLOR } from '@/components/charts/Charts';
 import { SelectField, TextField, applyServerErrors } from '@/components/forms/fields';
 import { categoryLabel } from '@/constants/categories';
 import { ORG_STATUS, REPORT_STATUS, REQUEST_STATUS } from '@/constants/status';
 import { ROLE_LABEL } from '@/constants/navigation';
-import { AccountSettingsSections } from '@/pages/shared/WorkspacePages';
+import { AccountSettingsSections, SettingsHeader } from '@/pages/shared/WorkspacePages';
 import { useCurrentUser } from '@/contexts/AuthContext';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { useListState } from '@/hooks/useListState';
@@ -83,10 +87,10 @@ export function AdminOverviewPage() {
             <section aria-labelledby="needs-action">
               <h2 id="needs-action" className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">Needs your action</h2>
               <StatGrid>
-                <StatCard label="Reports to review" value={s.awaitingReview} icon={Inbox} tone="attention" to="/admin/reports?status=SUBMITTED" />
-                <StatCard label="Organisations to verify" value={s.pendingOrganizations} icon={ShieldCheck} tone="attention" to="/admin/verification-monitoring" />
-                <StatCard label="Requests without an NGO" value={s.unresolvedRequests} icon={AlertTriangle} tone="danger" to="/admin/unresolved" />
-                <StatCard label="Escalated requests" value={s.escalatedRequests} icon={Send} tone="danger" to="/admin/escalations" />
+                <StatCard shade="orchid" label="Reports to review" value={s.awaitingReview} icon={Inbox} tone="attention" to="/admin/reports?status=SUBMITTED" />
+                <StatCard shade="purple" label="Organisations to verify" value={s.pendingOrganizations} icon={ShieldCheck} tone="attention" to="/admin/verification-monitoring" />
+                <StatCard shade="violet" label="Requests without an NGO" value={s.unresolvedRequests} icon={AlertTriangle} tone="danger" to="/admin/unresolved" />
+                <StatCard shade="plum" label="Escalated requests" value={s.escalatedRequests} icon={Send} tone="danger" to="/admin/escalations" />
               </StatGrid>
             </section>
 
@@ -178,6 +182,7 @@ export const AdminAnalyticsPage = () => (
 const ENTITY_TYPES = ['PublicReport', 'Organization', 'SupportRequest', 'Referral', 'Intervention', 'Service', 'User', 'PlatformSetting'];
 
 export function AdminActivityPage() {
+  const [selected, setSelected] = useState<AuditLog | null>(null);
   const list = useListState(['entityType'] as const, { pageSize: 25 });
   const q = useQuery({
     queryKey: [...adminKeys.audit, list.page, list.filters],
@@ -195,7 +200,22 @@ export function AdminActivityPage() {
       <PageHeader title="Activity log" description="Every important action on the platform, newest first. Records cannot be edited." />
       <TableToolbar filters={[{ key: 'entityType', label: 'Records', value: list.filters.entityType, options: ENTITY_TYPES.map((t) => ({ value: t, label: t.replace(/([a-z])([A-Z])/g, '$1 $2') })), onChange: (v) => list.setFilter('entityType', v) }]} hasFilters={list.hasFilters} onClear={list.clear} />
       <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
+        rowActions={(entry) => <TableActions view={() => setSelected(entry)} label={`Actions for ${humanizeAction(entry.action)}`} />}
         empty={<EmptyState icon={ScrollText} title="No activity recorded" description={list.hasFilters ? 'Try another filter.' : undefined} />} />
+      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selected ? humanizeAction(selected.action) : 'Activity details'}</DialogTitle>
+            <DialogDescription>Activity log entry</DialogDescription>
+          </DialogHeader>
+          {selected && <DetailList columns={2} items={[
+            { label: 'When', value: formatDateTime(selected.createdAt) },
+            { label: 'Actor', value: selected.actor?.fullName ?? 'Public / system' },
+            { label: 'Record type', value: ENTITY_LABEL[selected.entityType] ?? humanizeAction(selected.entityType) },
+            { label: 'Record ID', value: selected.entityId ? <span className="wrap-anywhere">{selected.entityId}</span> : null },
+          ]} />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -206,6 +226,7 @@ export function AdminUsersPage() {
   const list = useListState(['role', 'active'] as const);
   const [creating, setCreating] = useState(false);
   const [toggle, setToggle] = useState<UserAccount | null>(null);
+  const [selectedUser, setSelectedUser] = useState<UserAccount | null>(null);
   const q = useQuery({
     queryKey: [...adminKeys.users, list.page, list.search, list.filters],
     queryFn: () => adminService.listUsers({
@@ -232,9 +253,6 @@ export function AdminUsersPage() {
     { header: 'Organisation', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => row.original.organization ? <Link to={`/admin/organisations/${row.original.organization.id}`} className="text-brand-700 hover:underline">{row.original.organization.name}</Link> : <span className="text-ink-subtle">—</span> },
     { header: 'Last sign-in', meta: { className: 'hidden md:table-cell' }, cell: ({ row }) => <span className="text-ink-muted">{row.original.lastLoginAt ? formatRelative(row.original.lastLoginAt) : 'Never'}</span> },
     { header: 'Status', cell: ({ row }) => <StatusBadge size="sm" meta={row.original.isActive ? { label: 'Active', tone: 'success' } : { label: 'Deactivated', tone: 'neutral' }} /> },
-    { id: 'actions', header: '', meta: { className: 'text-right' }, cell: ({ row }) => row.original.id === me.id ? null : (
-      <Button size="xs" variant={row.original.isActive ? 'destructive-outline' : 'outline'} onClick={() => setToggle(row.original)}>{row.original.isActive ? 'Deactivate' : 'Reactivate'}</Button>
-    ) },
   ], [me.id]);
 
   return (
@@ -246,7 +264,31 @@ export function AdminUsersPage() {
           { key: 'active', label: 'Statuses', value: list.filters.active, options: [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Deactivated' }], onChange: (v) => list.setFilter('active', v) },
         ]} />
       <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
+        rowActions={(user) => (
+          <TableActions view={() => setSelectedUser(user)} label={`Actions for ${user.fullName}`}>
+            {user.id !== me.id && (
+              <DropdownMenuItem variant={user.isActive ? 'destructive' : 'default'} onSelect={() => setToggle(user)}>
+                <Power /> {user.isActive ? 'Deactivate' : 'Reactivate'}
+              </DropdownMenuItem>
+            )}
+          </TableActions>
+        )}
         empty={<EmptyState icon={UserCog} title="No users found" description={list.hasFilters ? 'Try a different search or filter.' : undefined} />} />
+      <Dialog open={!!selectedUser} onOpenChange={(open) => !open && setSelectedUser(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="wrap-anywhere">{selectedUser?.fullName ?? 'User details'}</DialogTitle>
+            <DialogDescription>User account</DialogDescription>
+          </DialogHeader>
+          {selectedUser && <DetailList columns={2} items={[
+            { label: 'Email', value: <span className="wrap-anywhere">{selectedUser.email}</span>, wide: true },
+            { label: 'Role', value: ROLE_LABEL[selectedUser.role] },
+            { label: 'Status', value: selectedUser.isActive ? 'Active' : 'Deactivated' },
+            { label: 'Organisation', value: selectedUser.organization ? <Link className="wrap-anywhere text-brand-700 hover:underline" to={`/admin/organisations/${selectedUser.organization.id}`}>{selectedUser.organization.name}</Link> : null },
+            { label: 'Last sign-in', value: selectedUser.lastLoginAt ? formatDateTime(selectedUser.lastLoginAt) : 'Never' },
+          ]} />}
+        </DialogContent>
+      </Dialog>
       <CreateUserDialog open={creating} onOpenChange={setCreating} />
       <ConfirmDialog open={!!toggle} onOpenChange={(o) => !o && setToggle(null)} pending={setActive.isPending} tone={toggle?.isActive ? 'destructive' : 'default'}
         title={toggle?.isActive ? `Deactivate ${toggle.fullName}?` : `Reactivate ${toggle?.fullName}?`}
@@ -329,10 +371,11 @@ export function AdminSettingsPage() {
     onError: (err) => applyServerErrors(form, err),
   });
   return (
-    <>
-      <PageHeader title="Settings" description="Platform rules that apply to every organisation, and your own account." />
+    <div className="space-y-4">
+      <SettingsHeader platform />
       {q.isLoading ? <PageSkeleton /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : (
-        <SectionCard title="NGO response window" description="How long NGOs have to answer a referral before the request is flagged.">
+        <SectionCard title={<span className="flex items-center gap-2"><Clock aria-hidden="true" className="size-4 text-brand-600" /> Default referral response window</span>}
+          description="Used for new support requests across Mirembe." className="border-brand-200 [&>header]:bg-brand-50/80">
           <Form {...form}>
             <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="max-w-xl space-y-5">
               <div className="flex items-start gap-4 rounded-xl bg-mist-50 p-4 text-sm text-ink-muted ring-1 ring-mist-200">
@@ -345,9 +388,9 @@ export function AdminSettingsPage() {
           </Form>
         </SectionCard>
       )}
-      <h2 className="mt-10 mb-4 text-lg font-semibold text-ink">Your account</h2>
+      <h2 className="pt-2 text-base font-semibold text-ink">Your account</h2>
       <AccountSettingsSections />
-    </>
+    </div>
   );
 }
 
@@ -365,26 +408,26 @@ function OrganisationsByType({ rows }: { rows: AdminDashboard['organizationsByTy
   const count = (t: OrganizationType, st?: OrganizationVerificationStatus) => rows.filter((r) => r.type === t && (!st || r.status === st)).reduce((n, r) => n + r.count, 0);
   return (
     <SectionCard title="Organisations by type" flush action={<Button asChild variant="ghost" size="sm"><Link to="/admin/organisations">All organisations <ArrowRight /></Link></Button>}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-mist-200 bg-mist-100/70 text-left text-xs text-ink-muted">
-              <th scope="col" className="px-4 py-2 font-medium sm:px-5">Type</th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">Total</th>
-              {ORG_STATUS_COLUMNS.map((st) => <th key={st} scope="col" className="px-3 py-2 text-right font-medium whitespace-nowrap last:pr-4 sm:last:pr-5" title={ORG_STATUS[st].label}>{ORG_STATUS_SHORT[st]}</th>)}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-mist-200">
-            {ORG_TYPE_ROWS.map((r) => (
-              <tr key={r.type}>
-                <th scope="row" className="px-4 py-2.5 text-left font-medium whitespace-nowrap sm:px-5"><Link to={r.to} className="text-ink hover:text-brand-700 hover:underline">{r.label}</Link></th>
-                <td className="tabular px-3 py-2.5 text-right font-semibold text-ink">{count(r.type)}</td>
-                {ORG_STATUS_COLUMNS.map((st) => <td key={st} className="tabular px-3 py-2.5 text-right text-ink-muted last:pr-4 sm:last:pr-5">{count(r.type, st) || '—'}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead scope="col">Type</TableHead>
+            <TableHead scope="col" className="text-right">Total</TableHead>
+            {ORG_STATUS_COLUMNS.map((status) => <TableHead key={status} scope="col" className="text-right" title={ORG_STATUS[status].label}>{ORG_STATUS_SHORT[status]}</TableHead>)}
+            <TableHead scope="col" className="w-px text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ORG_TYPE_ROWS.map((row) => (
+            <TableRow key={row.type}>
+              <th scope="row" className="px-4 py-3 text-left font-medium whitespace-nowrap sm:px-5"><Link to={row.to} className="text-ink hover:text-brand-700 hover:underline">{row.label}</Link></th>
+              <TableCell className="tabular text-right font-semibold text-ink">{count(row.type)}</TableCell>
+              {ORG_STATUS_COLUMNS.map((status) => <TableCell key={status} className="tabular text-right text-ink-muted">{count(row.type, status) || '—'}</TableCell>)}
+              <TableCell className="w-px text-right"><TableActions view={row.to} label={`Actions for ${row.label}`} /></TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </SectionCard>
   );
 }

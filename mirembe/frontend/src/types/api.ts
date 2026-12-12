@@ -224,7 +224,10 @@ export interface EligibleNgo extends NgoSummary {
 }
 
 // ---------- Reports ----------
+export type CboReportVisibility = 'ACTIVE' | 'ARCHIVED' | 'REMOVED';
+
 export interface ReportListItem {
+  cboVisibility?: CboReportVisibility;
   id: string;
   referenceNumber: string;
   category: SupportCategory;

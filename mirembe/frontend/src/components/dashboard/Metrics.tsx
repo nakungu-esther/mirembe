@@ -1,8 +1,9 @@
-import { Fragment, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatNumber } from '@/utils/format';
+import { DASHBOARD_CARD_SHADES, type DashboardCardShade } from './StatCard';
 
 export interface Metric {
   label: string;
@@ -41,35 +42,45 @@ export function MetricStrip({ items, className, title }: { items: Metric[]; clas
   );
 }
 
-export interface Stage { label: string; value: number; to: string; hint?: string; attention?: boolean }
+export interface Stage {
+  label: string;
+  value: number;
+  to: string;
+  hint?: string;
+  attention?: boolean;
+  tone: DashboardCardShade;
+}
 
 /** A left-to-right workflow: where cases are right now, and the way through. */
-export function Pipeline({ stages, title, description }: { stages: Stage[]; title: string; description?: string }) {
+export function Pipeline({ stages, title, description, summary }: {
+  stages: Stage[];
+  title: string;
+  description?: string;
+  summary?: ReactNode;
+}) {
   return (
-    <section className="rounded-xl border border-mist-300 bg-white shadow-card" aria-label={title}>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-mist-200 px-4 py-2.5 sm:px-5">
+    <section className="@container" aria-label={title}>
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-3">
         <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
         {description && <p className="text-xs text-ink-muted">{description}</p>}
       </header>
-      <ol className="grid grid-cols-2 gap-2 p-3 sm:p-4 md:flex md:items-stretch md:gap-0">
-        {stages.map((s, i) => (
-          <Fragment key={s.label}>
-            {i > 0 && <li aria-hidden className="hidden items-center px-1 text-mist-400 md:flex"><ChevronRight className="size-5" /></li>}
-            <li className="min-w-0 md:flex-1">
-              <Link to={s.to}
-                className={cn('flex h-full flex-col rounded-lg border px-3 py-2.5 transition-colors',
-                  s.attention && s.value > 0 ? 'border-amber-200 bg-amber-50/70 hover:border-amber-300' : 'border-mist-200 bg-mist-50 hover:border-brand-300 hover:bg-brand-50')}>
-                <span className="flex items-center justify-between gap-2">
-                  <span className="tabular text-xl leading-7 font-bold text-ink">{formatNumber(s.value)}</span>
-                  <span aria-hidden className="tabular grid size-5 place-items-center rounded-full bg-white text-[10px] font-semibold text-brand-700 ring-1 ring-mist-300">{i + 1}</span>
-                </span>
-                <span className="text-[13px] leading-snug font-medium text-ink">{s.label}</span>
-                {s.hint && <span className="mt-0.5 text-xs text-ink-subtle">{s.hint}</span>}
-              </Link>
-            </li>
-          </Fragment>
+      <ol className="grid grid-cols-2 gap-2 sm:gap-3 @min-[40rem]:grid-cols-4">
+        {stages.map((stage, index) => (
+          <li key={stage.label} className="min-w-0">
+            <Link to={stage.to}
+              className={cn('flex h-full flex-col rounded-xl px-3 py-7 text-white motion-safe:transition-colors sm:px-4',
+                DASHBOARD_CARD_SHADES[stage.tone], stage.attention && stage.value > 0 && 'ring-1 ring-inset ring-white/45')}>
+              <span className="flex items-center justify-between gap-2">
+                <span className="tabular text-2xl leading-7 font-bold">{formatNumber(stage.value)}</span>
+                <span aria-hidden className="tabular grid size-5 shrink-0 place-items-center rounded-full bg-white/15 text-[10px] font-semibold ring-1 ring-white/25">{index + 1}</span>
+              </span>
+              <span className="mt-1 text-[13px] leading-snug font-semibold">{stage.label}</span>
+              {stage.hint && <span className="mt-0.5 text-xs text-white/90">{stage.hint}</span>}
+            </Link>
+          </li>
         ))}
       </ol>
+      {summary && <div className="mt-2">{summary}</div>}
     </section>
   );
 }

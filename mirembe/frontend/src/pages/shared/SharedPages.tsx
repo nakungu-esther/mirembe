@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Clock, Gauge, Loader2, Percent, ShieldCheck, Target } from 'lucide-react';
+import { Building2, Clock, FileText, Gauge, Layers, Loader2, Mail, MapPin, Percent, Save, ShieldCheck, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -29,8 +29,6 @@ import type { OrgRole } from '@/types/api';
 import { organizationService } from '@/services/organizationService';
 import type { Analytics, CountByKey } from '@/types/api';
 import { formatDate, formatNumber } from '@/utils/format';
-import { useCan } from '@/components/cbo/CboParts';
-import { CboProfileSections } from '@/pages/cbo/CboOrganisationPages';
 
 // ---------------------------------------------------------------- Analytics
 
@@ -149,7 +147,6 @@ export const orgKeys = { mine: ['organization', 'me'] as const };
 
 export function OrganizationProfilePage() {
   const { reload } = useAuth();
-  const can = useCan();
   const q = useQuery({ queryKey: orgKeys.mine, queryFn: organizationService.mine });
   const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema) });
   const org = q.data;
@@ -177,43 +174,80 @@ export function OrganizationProfilePage() {
   const role = org.type as OrgRole;
   const provider = isProviderRole(role);
   const paths = ORG_PATHS[role];
-  // CBO colleagues need the profile permission to edit; the API enforces the same rule.
-  const editable = role !== 'CBO' || can('PROFILE_MANAGE');
 
   return (
-    <>
-      <PageHeader title={org.name} eyebrow={`${ROLE_LABEL[role]} profile`} description="Keep these details current. Administrators and partner organisations rely on them." actions={<StatusBadge meta={ORG_STATUS[org.verificationStatus]} />} />
-      <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
-        <SectionCard title="Organisation details">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="space-y-5">
-              <fieldset disabled={!editable} className="space-y-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <TextField control={form.control} name="email" label="Email" type="email" />
-                <TextField control={form.control} name="phone" label="Phone" optional />
-                <DistrictField control={form.control} name="district" label="Head office district" />
-                <TextField control={form.control} name="address" label="Address" optional />
-                <TextField control={form.control} name="contactPerson" label="Contact person" optional />
-                <TextField control={form.control} name="website" label="Website" optional placeholder="https://" />
-                <TextField control={form.control} name="operatingHours" label="Operating hours" optional placeholder="e.g. Mon–Fri, 8am–5pm" />
-              </div>
-              <DistrictsMultiField control={form.control} name="districtsServed" label="Districts served" description={provider ? 'You receive referrals for requests in these districts.' : undefined} />
-              <TextField control={form.control} name="communitiesServed" label="Communities served" optional />
-              <TextareaField control={form.control} name="description" label="About the organisation" optional rows={4} maxLength={2000} />
-              <TextareaField control={form.control} name="howToRequestSupport" label="How people can request support" optional rows={3} maxLength={1000} description="Shown on your public directory profile once you are verified." />
-              {provider && (
-                <TextareaField control={form.control} name="eligibilityCriteria" label="Who you can support" optional rows={3} maxLength={2000} description="Eligibility criteria CBOs see before referring a case." />
-              )}
-              </fieldset>
-              {editable && <div className="flex justify-end border-t border-mist-200 pt-5">
-                <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>{save.isPending && <Loader2 className="animate-spin" />} Save changes</Button>
-              </div>}
-            </form>
-          </Form>
-        </SectionCard>
-        <div className="space-y-6">
-          <SectionCard title="Registration">
-            <DetailList columns={1} items={[
+    <div className="@container space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl bg-linear-to-br from-brand-600 via-brand-700 to-brand-900 px-4 py-5 text-white shadow-card sm:px-6 sm:py-6">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/15 sm:size-12"><Building2 aria-hidden="true" className="size-5" /></span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-brand-100">{ROLE_LABEL[role]} profile</p>
+            <h1 className="mt-1 wrap-anywhere text-xl leading-tight font-bold tracking-tight text-white sm:text-[28px]">{org.name}</h1>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-brand-100"><MapPin aria-hidden="true" className="size-4 shrink-0" />{org.district}</p>
+          </div>
+        </div>
+        <StatusBadge meta={ORG_STATUS[org.verificationStatus]} />
+      </header>
+
+      <nav aria-label="Profile sections" className="flex flex-wrap gap-x-1 gap-y-0.5 rounded-xl border border-mist-300 bg-white px-2 py-1 text-sm">
+        {[['profile-contact', 'Contact'], ['profile-coverage', 'Coverage'], ['profile-description', 'About and support'], ['profile-registration', 'Registration']].map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="inline-flex min-h-9 items-center rounded-md px-2.5 font-medium text-brand-800 hover:bg-brand-50">{label}</a>
+        ))}
+      </nav>
+
+      <div className="grid items-start gap-4 *:min-w-0 @min-[47rem]:grid-cols-[minmax(0,1.65fr)_minmax(16rem,1fr)]">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit((values) => save.mutate(values))} noValidate className="min-w-0 space-y-4">
+            <div id="profile-contact" className="scroll-mt-20">
+              <SectionCard title={<span className="flex items-center gap-2"><Mail aria-hidden="true" className="size-4 text-brand-600" /> Contact information</span>}
+                className="border-brand-200 [&>header]:bg-brand-50/80">
+                <div className="grid gap-4 @min-[32rem]:grid-cols-2">
+                  <TextField control={form.control} name="email" label="Email" type="email" />
+                  <TextField control={form.control} name="phone" label="Phone" type="tel" optional />
+                  <TextField control={form.control} name="contactPerson" label="Contact person" optional />
+                  <TextField control={form.control} name="website" label="Website" optional placeholder="https://" />
+                  <TextField control={form.control} name="operatingHours" label="Operating hours" optional placeholder="e.g. Mon–Fri, 8am–5pm" />
+                </div>
+              </SectionCard>
+            </div>
+
+            <div id="profile-coverage" className="scroll-mt-20">
+              <SectionCard title={<span className="flex items-center gap-2"><MapPin aria-hidden="true" className="size-4 text-brand-600" /> Location and coverage</span>}
+                className="border-brand-200 [&>header]:bg-brand-50/80" bodyClassName="space-y-4">
+                <div className="grid gap-4 @min-[32rem]:grid-cols-2">
+                  <DistrictField control={form.control} name="district" label="Head office district" />
+                  <TextField control={form.control} name="address" label="Address" optional />
+                </div>
+                <DistrictsMultiField control={form.control} name="districtsServed" label="Districts served" description={provider ? 'You receive referrals for requests in these districts.' : undefined} />
+                <TextField control={form.control} name="communitiesServed" label="Communities served" optional />
+              </SectionCard>
+            </div>
+
+            <div id="profile-description" className="scroll-mt-20">
+              <SectionCard title={<span className="flex items-center gap-2"><FileText aria-hidden="true" className="size-4 text-brand-600" /> About and support</span>}
+                className="border-brand-200 [&>header]:bg-brand-50/80" bodyClassName="space-y-4">
+                <TextareaField control={form.control} name="description" label="About the organisation" optional rows={4} maxLength={2000} />
+                <TextareaField control={form.control} name="howToRequestSupport" label="How people can request support" optional rows={3} maxLength={1000} description="Shown on your public directory profile once you are verified." />
+                {provider && (
+                  <TextareaField control={form.control} name="eligibilityCriteria" label="Who you can support" optional rows={3} maxLength={2000} description="Eligibility criteria CBOs see before referring a case." />
+                )}
+              </SectionCard>
+            </div>
+
+            <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 bg-white px-3 py-2 shadow-card sm:px-4">
+              <span role="status" className="text-xs font-medium text-ink-muted">{save.isPending ? 'Saving profile…' : form.formState.isDirty ? 'Unsaved changes' : 'No unsaved changes'}</span>
+              <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>
+                {save.isPending ? <Loader2 className="motion-safe:animate-spin" /> : <Save />} Save changes
+              </Button>
+            </div>
+          </form>
+        </Form>
+
+        <aside id="profile-registration" className="scroll-mt-20 space-y-4">
+          <SectionCard title={<span className="flex items-center gap-2"><ShieldCheck aria-hidden="true" className="size-4 text-brand-600" /> Registration</span>}
+            className="border-brand-200 [&>header]:bg-brand-50/80"
+            action={<Button asChild variant="ghost" size="sm"><Link to={paths.verification}>Verification</Link></Button>}>
+            <DetailList columns={1} className="wrap-anywhere" items={[
               { label: 'Type', value: ROLE_LABEL[role] },
               { label: 'Registration number', value: org.registrationNumber },
               ...registrationRows(org.registrationDetails),
@@ -222,31 +256,36 @@ export function OrganizationProfilePage() {
               { label: 'Verification valid until', value: org.verificationExpiresAt ? formatDate(org.verificationExpiresAt) : null },
               ...(org.verificationNote ? [{ label: 'Verification note', value: org.verificationNote }] : []),
             ]} />
+            {org.verificationStatus !== 'VERIFIED' && (
+              <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{ORGANISATION_STATUS_NOTE[org.verificationStatus]}</p>
+            )}
           </SectionCard>
-          {org.verificationStatus !== 'VERIFIED' && (
-            <div className="flex gap-3 rounded-xl bg-amber-50 p-5 text-sm text-amber-800 ring-1 ring-amber-100">
-              <ShieldCheck className="size-5 shrink-0" />
-              <p>{ORGANISATION_STATUS_NOTE[org.verificationStatus]}{' '}
-                <Link to={paths.verification} className="font-semibold underline">Open verification</Link></p>
-            </div>
-          )}
           {provider && (
-            <SectionCard title="Capacity">
-              <p className="text-sm text-ink-muted"><span className="tabular text-2xl font-bold text-ink">{org.availableCapacity}</span> {org.availableCapacity === 1 ? 'place' : 'places'} available now.</p>
-              <Button asChild variant="outline" size="sm" className="mt-3 w-full"><Link to={PROVIDER_PATHS[role as 'NGO'].capacity}>Manage capacity</Link></Button>
+            <SectionCard title={<span className="flex items-center gap-2"><Gauge aria-hidden="true" className="size-4 text-brand-600" /> Capacity</span>}
+              className="border-brand-200 [&>header]:bg-brand-50/80">
+              <p className="text-sm text-ink-muted"><span className="tabular text-2xl font-bold text-brand-800">{formatNumber(org.availableCapacity)}</span> {org.availableCapacity === 1 ? 'place' : 'places'} available now.</p>
+              <Button asChild variant="outline" size="sm" className="mt-3"><Link to={PROVIDER_PATHS[role].capacity}>Manage capacity</Link></Button>
             </SectionCard>
           )}
           {org.services && (
-            <SectionCard title="Services" description={`${org.services.length} listed`} action={<Button asChild variant="ghost" size="sm"><Link to={paths.services}>Manage</Link></Button>}>
+            <SectionCard title={<span className="flex items-center gap-2"><Layers aria-hidden="true" className="size-4 text-brand-600" /> Services</span>}
+              description={`${org.services.length} listed`} className="border-brand-200 [&>header]:bg-brand-50/80"
+              action={<Button asChild variant="ghost" size="sm"><Link to={paths.services}>Manage</Link></Button>}>
               {org.services.length === 0 ? <p className="text-sm text-ink-muted">No services listed yet.</p> : (
-                <ul className="space-y-2 text-sm">{org.services.map((s) => <li key={s.id} className="flex justify-between gap-2"><span className="text-ink">{s.name}</span><span className="text-ink-subtle">{categoryLabel(s.category)}</span></li>)}</ul>
+                <ul className="divide-y divide-mist-200">
+                  {org.services.map((service) => (
+                    <li key={service.id} className="py-2 text-sm first:pt-0 last:pb-0">
+                      <p className="wrap-anywhere font-medium text-ink">{service.name}</p>
+                      <p className="text-xs text-ink-muted">{categoryLabel(service.category)}</p>
+                    </li>
+                  ))}
+                </ul>
               )}
             </SectionCard>
           )}
-        </div>
+        </aside>
       </div>
-      {role === 'CBO' && <CboProfileSections org={org} />}
-    </>
+    </div>
   );
 }
 
