@@ -176,7 +176,7 @@ const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/public/organizations/{id}/membership-applications': { post: { tag: 'Public', summary: 'Apply for membership of a verified CBO (consent required). Creates a membership record only, never an account.', params: ['id'], body: publicMembershipBody, status: 201 } },
   '/cbo/referrals/{id}/information-reply': { patch: { tag: 'CBO', summary: 'Answer an NGO request for more information.', auth: 'CBO', params: ['id'], body: informationReplyBody } },
   '/cbo/ngos': { get: { tag: 'CBO', summary: 'Directory of verified NGOs.', auth: 'CBO', paged: true, query: { ...pageQuery, category: 'Category', district: 'District', search: 'Name', availableOnly: 'true | false' } } },
-  '/cbo/ngos/eligible': { get: { tag: 'CBO', summary: 'NGOs ranked by fit for a need or support request.', auth: 'CBO', query: { supportRequestId: 'Use this request\'s criteria', category: 'Category', district: 'District', service: 'Service name', availableOnly: 'true (default) | false' } } },
+  '/cbo/ngos/eligible': { get: { tag: 'CBO', summary: 'NGOs ranked by fit for a need or support request. District never excludes a match.', auth: 'CBO', query: { supportRequestId: 'Use this request\'s criteria', category: 'Category', allCategories: 'true | false', district: 'District, used only to rank', service: 'Service name', availableOnly: 'true (default) | false' } } },
 
   '/ngo/dashboard': { get: { tag: 'NGO', summary: 'NGO statistics and recent referrals.', auth: 'NGO' } },
   '/ngo/analytics': { get: { tag: 'NGO', summary: 'Analytics for referrals sent to my organisation.', auth: 'NGO' } },

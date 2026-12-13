@@ -162,8 +162,8 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
   const [includeFull, setIncludeFull] = useState(false);
   const [kind, setKind] = useState<ProviderKind>(request.category === 'REHABILITATION' || request.category === 'COUNSELLING' ? 'REHABILITATION_CENTRE' : 'NGO');
   const q = useQuery({
-    queryKey: [...cboKeys.ngos, 'eligible', request.id, category, includeFull],
-    queryFn: () => cboService.eligibleNgos({ supportRequestId: request.id, category: category || undefined, availableOnly: !includeFull }),
+    queryKey: [...cboKeys.ngos, 'eligible', request.id, category || 'all', includeFull],
+    queryFn: () => cboService.eligibleNgos({ supportRequestId: request.id, category: category || undefined, allCategories: !category, availableOnly: !includeFull }),
   });
   const toggle = (id: string) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   const matching = (q.data ?? []).filter((n) => n.type === kind);
@@ -180,15 +180,14 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
             <Button type="button" size="sm" variant={kind === 'NGO' ? 'default' : 'outline'} onClick={() => setKind('NGO')}>NGOs</Button>
             <Button type="button" size="sm" variant={kind === 'REHABILITATION_CENTRE' ? 'default' : 'outline'} onClick={() => setKind('REHABILITATION_CENTRE')}>Rehabilitation centres</Button>
           </div>
-          <p className="text-sm text-ink-muted">Choose the kind of organisation this need requires. An organisation does not have to be based in {request.district}. You can switch and add the other kind before you send.</p>
+          <p className="text-sm text-ink-muted">Choose the kind of organisation this need requires. Every verified organisation that offers the selected support is listed, wherever it is based. You can switch and add the other kind before you send.</p>
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-ink-muted">Matching on</span>
-              <select value={category} onChange={(e) => setCategory(e.target.value as SupportCategory | '')} className="h-9 rounded-lg border border-input bg-white px-2.5 text-sm" aria-label="Category">
-                <option value="">{categoryLabel(request.category)} (request)</option>
-                {CATEGORIES.filter((c) => c.value !== request.category).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              <select value={category} onChange={(e) => setCategory(e.target.value as SupportCategory | '')} className="h-9 max-w-full rounded-lg border border-input bg-white px-2.5 text-sm" aria-label="Category">
+                <option value="">All categories</option>
+                {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}{c.value === request.category ? ' (this request)' : ''}</option>)}
               </select>
-              <span className="text-ink-muted">in {request.district}</span>
             </div>
             <label className="flex items-center gap-2 text-sm text-ink-muted"><Switch checked={includeFull} onCheckedChange={setIncludeFull} /> Include organisations with no capacity</label>
           </div>
@@ -197,10 +196,9 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
         {q.isLoading ? <div className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-xl bg-white" />)}</div> : q.error ? (
           <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard>
         ) : available.length === 0 ? (
-          <SectionCard><EmptyState icon={HandHeart} title={`No eligible ${kindName} found`} description={kind === 'NGO' ? 'No verified NGO offering this support is available. Try another category, include organisations with no capacity, or switch to rehabilitation centres.' : 'No verified rehabilitation centre offering this support is available. Try another category, include organisations with no capacity, or switch to NGOs.'} /></SectionCard>
+          <SectionCard><EmptyState icon={HandHeart} title={`No eligible ${kindName} found`} description={kind === 'NGO' ? 'No verified NGO offering this support is available. Try another category, include organisations with no capacity, or switch to rehabilitation centres. Where an organisation is based does not matter.' : 'No verified rehabilitation centre offering this support is available. Try another category, include organisations with no capacity, or switch to NGOs. Where a centre is based does not matter.'} /></SectionCard>
         ) : (
           <>
-            {available.every((n) => !n.servesDistrict) && <p className="text-sm text-ink">None of these are based in {request.district}. You can still choose one.</p>}
             <ul className="grid gap-3 md:grid-cols-2">
               {available.map((n) => <NgoCard key={n.id} ngo={n} selected={selected.includes(n.id)} onToggle={() => toggle(n.id)} />)}
             </ul>
@@ -255,8 +253,8 @@ function NgoCard({ ngo, selected, onToggle }: { ngo: EligibleNgo; selected: bool
 function Review({ request, selected, onBack, onDone }: { request: SupportRequestDetail; selected: string[]; onBack: () => void; onDone: (r: { dispatched: number; names: string[] }) => void }) {
   const [confirming, setConfirming] = useState(false);
   const eligible = useQuery({
-    queryKey: [...cboKeys.ngos, 'eligible', request.id, '', true],
-    queryFn: () => cboService.eligibleNgos({ supportRequestId: request.id, availableOnly: false }),
+    queryKey: [...cboKeys.ngos, 'eligible', request.id, 'all', 'review'],
+    queryFn: () => cboService.eligibleNgos({ supportRequestId: request.id, allCategories: true, availableOnly: false }),
   });
   const chosen = useMemo(() => selected.map((id) => eligible.data?.find((n) => n.id === id)), [selected, eligible.data]);
   const names = chosen.map((item) => item?.name ?? 'Selected organisation');

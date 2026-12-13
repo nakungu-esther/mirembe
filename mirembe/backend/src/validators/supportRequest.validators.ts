@@ -43,6 +43,8 @@ export const escalateBody = z.object({
 export const eligibleNgoQuery = z.object({
   supportRequestId: recordId().optional(),
   category: category.optional(),
+  /** When true, every support category is eligible. Location is never a filter. */
+  allCategories: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
   district: z.string().trim().max(80).optional(),
   service: z.string().trim().max(80).optional(),
   eligibility: z.string().trim().max(100).optional(),

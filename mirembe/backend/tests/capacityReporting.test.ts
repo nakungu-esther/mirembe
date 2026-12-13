@@ -32,5 +32,5 @@ it('keeps closed matching services out of available results and labels an unconf
   const visible = await api().get('/api/cbo/ngos/eligible?category=FOOD&district=Jinja&availableOnly=true').set(auth).expect(200);
   expect(visible.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: available.org.id, capacityStatus: 'UNCONFIRMED' })]));
   expect(visible.body.data.map((item: { id: string }) => item.id)).not.toContain(full.org.id);
-  expect(visible.body.data.map((item: { id: string }) => item.id)).not.toContain(outside.org.id);
+  expect(visible.body.data.map((item: { id: string }) => item.id)).toContain(outside.org.id);
 });

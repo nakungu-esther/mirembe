@@ -1,5 +1,5 @@
 /* Saves pages and public listings this phone has already opened, so a later visit does not need data. */
-const CACHE = 'mirembe-offline-v1';
+const CACHE = 'mirembe-offline-v2';
 
 const PUBLIC_READ = [/^\/api\/public\//, /^\/api\/directory\//, /^\/api\/stats(?:\?|$)/];
 
@@ -39,7 +39,7 @@ async function networkFirst(request, isNavigation) {
   const cache = await caches.open(CACHE);
   try {
     const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
+    if (response.ok && cacheable(request, response)) await cache.put(request, response.clone());
     return response;
   } catch {
     const cached = (await cache.match(request)) || (isNavigation ? await cache.match('/') : undefined);
@@ -47,6 +47,14 @@ async function networkFirst(request, isNavigation) {
     if (isNavigation) return offlineDocument();
     return new Response('', { status: 503, statusText: 'Offline' });
   }
+}
+
+/** A missing script must not be saved as the homepage. Netlify can answer an old file name with HTML. */
+function cacheable(request, response) {
+  const path = new URL(request.url).pathname;
+  const type = response.headers.get('content-type') || '';
+  if (path.startsWith('/assets/') && type.includes('text/html')) return false;
+  return true;
 }
 
 function offlineDocument() {

@@ -430,13 +430,16 @@ export async function ngoDirectory(q: z.infer<typeof ngoDirectoryQuery>) {
 }
 
 /**
- * Ranks verified NGOs for a need. Category is a hard filter; district, named services and spare
- * capacity raise the score. With a supportRequestId, criteria default to the request's and each
- * NGO is marked if it has already been referred.
+ * Ranks verified NGOs for a need. Category is a hard filter unless every category was requested.
+ * District never removes an organisation: it only raises the score when the organisation serves
+ * that district. With a supportRequestId, each NGO is marked if it has already been referred.
  */
-export async function eligibleNgos(q: z.infer<typeof eligibleNgoQuery>, scope?: { cboId: string }) {
-  let category = q.category;
+type EligibleNgoQuery = Omit<z.infer<typeof eligibleNgoQuery>, 'allCategories'> & { allCategories?: boolean };
+
+export async function eligibleNgos(q: EligibleNgoQuery, scope?: { cboId: string }) {
+  let category = q.allCategories ? undefined : q.category;
   let district = q.district;
+  let requestCategory: string | undefined;
   let wanted: string[] = q.service ? [q.service] : [];
   const referred = new Map<string, string>();
 
@@ -446,7 +449,8 @@ export async function eligibleNgos(q: z.infer<typeof eligibleNgoQuery>, scope?: 
       include: { referrals: { select: { ngoId: true, status: true } } },
     });
     if (!request) throw notFound('Support request');
-    category ??= request.category;
+    requestCategory = request.category;
+    if (!q.allCategories) category ??= request.category;
     district ??= request.district;
     if (wanted.length === 0) wanted = request.requiredServices;
     for (const r of request.referrals) referred.set(r.ngoId, r.status);
@@ -474,22 +478,20 @@ export async function eligibleNgos(q: z.infer<typeof eligibleNgoQuery>, scope?: 
   const serves = (districts: string[], target: string) => districts.some((item) => lower(item) === lower(target));
   const isOpen = (availability: string) => availability === 'AVAILABLE' || availability === 'LIMITED';
   const results = ngos.flatMap((ngo) => {
-    const providerServesDistrict = !district || serves([ngo.district, ...ngo.districtsServed], district);
+    const providerServesDistrict = !!district && serves([ngo.district, ...ngo.districtsServed], district);
     const categoryServices = ngo.services.filter((service) => !category || service.category === category);
     if (category && categoryServices.length === 0) return [];
-    const localServices = !district ? categoryServices : categoryServices.filter((service) =>
-      service.districtsServed.length ? serves(service.districtsServed, district) : providerServesDistrict,
-    );
-    const matchingServices = localServices.length > 0 ? localServices : categoryServices;
+    const matchingServices = categoryServices;
     const openServices = matchingServices.filter((service) => isOpen(service.availability) && service.availableCapacity !== 0);
-    if (q.availableOnly && (!isOpen(ngo.availability) || ngo.availableCapacity <= 0 || (category && !openServices.length && localServices.length > 0))) return [];
+    if (q.availableOnly && (!isOpen(ngo.availability) || ngo.availableCapacity <= 0 || (category && matchingServices.length > 0 && !openServices.length))) return [];
     const reasons: string[] = [];
     let score = 0;
     if (category) { score += 3; reasons.push('Offers this category of support'); }
-    const servesDistrict = !!district && localServices.length > 0;
+    else if (requestCategory && ngo.services.some((service) => service.category === requestCategory)) { score += 2; reasons.push('Offers the support this request needs'); }
+    const servesDistrict = providerServesDistrict || (!!district && categoryServices.some((service) => service.districtsServed.length ? serves(service.districtsServed, district) : providerServesDistrict));
     if (servesDistrict) { score += 3; reasons.push(`Serves ${district}`); }
     else if (district) reasons.push(`Based in ${ngo.district}`);
-    const matchedServices = (q.availableOnly && localServices.length > 0 ? openServices : matchingServices).filter((s) => wanted.some((w) => lower(s.name).includes(lower(w)) || lower(w).includes(lower(s.name))));
+    const matchedServices = (q.availableOnly && openServices.length > 0 ? openServices : matchingServices).filter((s) => wanted.some((w) => lower(s.name).includes(lower(w)) || lower(w).includes(lower(s.name))));
     if (matchedServices.length > 0) { score += 2 * matchedServices.length; reasons.push(`Provides ${matchedServices.map((s) => s.name).join(', ')}`); }
     const capacityStatus = capacityFreshness(ngo.capacityReportedAt, now);
     if (ngo.availableCapacity > 0 && isOpen(ngo.availability)) {

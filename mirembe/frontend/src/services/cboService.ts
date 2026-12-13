@@ -68,7 +68,7 @@ export interface ProfileSectionsInput {
 }
 
 export interface NgoSearch extends ListParams { category?: SupportCategory; district?: string; eligibility?: string; availableOnly?: boolean }
-export interface EligibleSearch { supportRequestId?: string; category?: SupportCategory; district?: string; service?: string; eligibility?: string; availableOnly?: boolean }
+export interface EligibleSearch { supportRequestId?: string; category?: SupportCategory; allCategories?: boolean; district?: string; service?: string; eligibility?: string; availableOnly?: boolean }
 export type NgoProfile = Omit<NgoSummary, 'services'> & Pick<Organization, 'website' | 'address' | 'operatingHours' | 'communitiesServed' | 'verifiedAt'> & {
   verificationStatus: Organization['verificationStatus'];
   services: (Pick<Service, 'id' | 'name' | 'category' | 'description' | 'eligibility' | 'referralRequirements' | 'availability' | 'availableCapacity' | 'districtsServed'
@@ -103,7 +103,7 @@ export const cboService = {
 
   ngoDirectory: async (f?: NgoSearch) => paged(await api.get<Paged<NgoSummary>>('/cbo/ngos', { params: cleanParams({ ...f, availableOnly: f?.availableOnly ? 'true' : undefined }) })),
   eligibleNgos: async (f: EligibleSearch) =>
-    data(await api.get<ApiData<EligibleNgo[]>>('/cbo/ngos/eligible', { params: cleanParams({ ...f, availableOnly: f.availableOnly === false ? 'false' : 'true' }) })),
+    data(await api.get<ApiData<EligibleNgo[]>>('/cbo/ngos/eligible', { params: cleanParams({ ...f, allCategories: f.allCategories ? 'true' : undefined, availableOnly: f.availableOnly === false ? 'false' : 'true' }) })),
 };
 
 /** Referral operations from the CBO side (dispatch, tracking, answering NGO questions). */
