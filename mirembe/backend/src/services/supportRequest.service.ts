@@ -158,6 +158,7 @@ function requestWhere(q: z.infer<typeof supportRequestListQuery>): Prisma.Suppor
     status: q.status ? { in: q.status } : undefined,
     category: q.category,
     urgency: q.urgency,
+    ...(q.cboId && { cboId: q.cboId }),
     ...(q.escalated !== undefined && { escalatedAt: q.escalated ? { not: null } : null }),
     ...(q.search && {
       OR: [

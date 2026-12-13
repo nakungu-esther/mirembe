@@ -160,7 +160,7 @@ export async function adminListReferrals(q: z.infer<typeof adminReferralListQuer
       },
     }),
     prisma.referral.count({ where }),
-    prisma.referral.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.referral.groupBy({ by: ['status'], where, _count: { _all: true } }),
   ]);
   const now = Date.now();
   return {

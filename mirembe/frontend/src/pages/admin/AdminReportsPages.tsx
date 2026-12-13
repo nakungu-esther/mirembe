@@ -21,7 +21,7 @@ import { districtOptions } from '@/components/forms/fields';
 import { Note, RefLink } from '@/components/requests/RequestParts';
 import { CATEGORIES, categoryLabel } from '@/constants/categories';
 import { languageByCode } from '@/i18n/languages';
-import { REPORT_STATUS, REQUEST_STATUS, URGENCY, VERIFICATION_STATUS } from '@/constants/status';
+import { REFERRAL_STATUS, REPORT_STATUS, REQUEST_STATUS, URGENCY, VERIFICATION_STATUS } from '@/constants/status';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { useListState } from '@/hooks/useListState';
 import { adminService } from '@/services/adminService';
@@ -37,7 +37,9 @@ function useReportColumns(): ColumnDef<ReportListItem, unknown>[] {
     { header: 'Need', cell: ({ row }) => <CategoryTag category={row.original.category} short /> },
     { header: 'Location', cell: ({ row }) => <div className="min-w-0"><p className="truncate text-ink">{row.original.community}</p><p className="text-xs text-ink-subtle">{row.original.district}</p></div> },
     { header: 'People', meta: { className: 'hidden md:table-cell text-right' }, cell: ({ row }) => <span className="tabular">{formatNumber(row.original.peopleAffected)}</span> },
-    { header: 'CBO', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => row.original.assignedCbo?.name ?? <span className="text-ink-subtle">—</span> },
+    { header: 'CBO', meta: { className: 'hidden xl:table-cell' }, cell: ({ row }) => row.original.assignedCbo
+      ? <Link to={`/admin/organisations/${row.original.assignedCbo.id}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{row.original.assignedCbo.name}</Link>
+      : <span className="text-ink-subtle">—</span> },
     { header: 'Received', meta: { className: 'hidden lg:table-cell' }, cell: ({ row }) => <span className="whitespace-nowrap text-ink-muted" title={formatDateTime(row.original.createdAt)}>{formatRelative(row.original.createdAt)}</span> },
     { header: 'Status', cell: ({ row }) => <StatusBadge meta={REPORT_STATUS[row.original.status]} size="sm" /> },
   ], []);
@@ -45,13 +47,14 @@ function useReportColumns(): ColumnDef<ReportListItem, unknown>[] {
 
 // ---------------------------------------------------------------- All reports
 export function AdminReportsPage() {
-  const list = useListState(['status', 'category', 'district'] as const);
+  const list = useListState(['status', 'category', 'district', 'assignedCboId'] as const);
   const columns = useReportColumns();
   const q = useQuery({
     queryKey: [...adminKeys.reports, list.page, list.search, list.filters],
     queryFn: () => adminService.listReports({
       page: list.page, pageSize: list.pageSize, search: list.search || undefined,
       status: (list.filters.status || undefined) as ReportStatus | undefined, category: (list.filters.category || undefined) as SupportCategory | undefined, district: list.filters.district || undefined,
+      assignedCboId: list.filters.assignedCboId || undefined,
     }),
     placeholderData: (prev) => prev,
   });
@@ -173,7 +176,7 @@ export function AdminReportDetailPage() {
               <ul className="divide-y divide-mist-200">
                 {r.recipients!.map((row) => (
                   <li key={row.organizationId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                    <span className="font-medium text-ink">{row.organization.name}</span>
+                    <Link to={`/admin/organisations/${row.organization.id}`} className="font-medium text-brand-700 hover:underline">{row.organization.name}</Link>
                     {row.acceptedAt
                       ? <span className="text-emerald-800">Accepted {formatDate(row.acceptedAt)}</span>
                       : <span className="text-ink-subtle">Not accepted yet</span>}
@@ -206,6 +209,16 @@ export function AdminReportDetailPage() {
                 <div><p className="tabular text-sm font-semibold text-brand-700">{r.supportRequest.referenceNumber}</p><p className="text-sm text-ink">{r.supportRequest.title}</p></div>
                 <StatusBadge meta={REQUEST_STATUS[r.supportRequest.status]} size="sm" />
               </Link>
+              {(r.supportRequest.referrals?.length ?? 0) > 0 && (
+                <ul className="mt-3 divide-y divide-mist-200">
+                  {r.supportRequest.referrals!.map((ref) => (
+                    <li key={ref.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <Link to={`/admin/organisations/${ref.ngo.id}`} className="font-medium text-brand-700 hover:underline">{ref.ngo.name}</Link>
+                      <StatusBadge meta={REFERRAL_STATUS[ref.status]} size="sm" />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </SectionCard>
           )}
         </div>

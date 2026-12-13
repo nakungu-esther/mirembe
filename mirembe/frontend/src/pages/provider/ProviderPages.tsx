@@ -112,7 +112,7 @@ export function ProviderDashboardPage() {
         </>} />
       {q.isLoading ? <StatGridSkeleton count={4} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : q.data && (() => {
         const s = q.data.stats;
-        const waiting = s.pendingResponses;
+        const waiting = Math.max(0, s.pendingResponses - s.moreInformationRequired);
         return (
           <div className="space-y-5">
             {waiting > 0 && (
@@ -122,18 +122,18 @@ export function ProviderDashboardPage() {
                   <span className="font-semibold">{pluralize(waiting, 'referral')} waiting for your answer.</span>{' '}
                   {rehab ? 'Accept, decline or ask the CBO for assessment details.' : 'CBOs are waiting to hear whether you can help.'}
                 </p>
-                <Button asChild size="sm"><Link to={`${paths.incoming}${rehab ? '?status=PENDING' : ''}`}>Answer now <ArrowRight /></Link></Button>
+                <Button asChild size="sm"><Link to={paths.incoming}>Answer now <ArrowRight /></Link></Button>
               </div>
             )}
 
             <StatGrid>
               {rehab ? <>
-                <StatCard shade="orchid" label="New referrals" value={s.pendingResponses} icon={Inbox} tone="attention" to={`${paths.incoming}?status=PENDING`} hint={`${s.incomingReferrals} received`} />
+                <StatCard shade="orchid" label="New referrals" value={waiting} icon={Inbox} tone="attention" to={paths.incoming} hint={`${s.incomingReferrals} received`} />
                 <StatCard shade="purple" label="In assessment" value={s.moreInformationRequired} icon={Stethoscope} tone="brand" to={paths.information} />
                 <StatCard shade="violet" label="Active programmes" value={s.activeInterventions} icon={Activity} to={paths.active} />
                 <StatCard shade="plum" label="Places available" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : undefined} />
               </> : <>
-                <StatCard shade="orchid" label="Waiting for your answer" value={s.pendingResponses} icon={Clock} tone="attention" to={paths.incoming} hint={`${s.incomingReferrals} received`} />
+                <StatCard shade="orchid" label="Waiting for your answer" value={waiting} icon={Clock} tone="attention" to={paths.incoming} hint={`${s.incomingReferrals} received`} />
                 <StatCard shade="purple" label="Information requested" value={s.moreInformationRequired} icon={MessageCircleQuestion} tone="neutral" to={paths.information} />
                 <StatCard shade="violet" label="Active interventions" value={s.activeInterventions} icon={Activity} to={paths.active} />
                 <StatCard shade="plum" label="Available capacity" value={s.availableCapacity} icon={Gauge} tone={s.availableCapacity === 0 ? 'danger' : 'brand'} to={paths.capacity} hint={s.availableCapacity === 0 ? 'Shown as full' : 'more cases'} />
@@ -144,14 +144,14 @@ export function ProviderDashboardPage() {
 
             <div className="grid items-start gap-5 *:min-w-0 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <SectionCard title={rehab ? 'Latest referrals' : 'Referral inbox'} flush action={<Button asChild variant="ghost" size="sm"><Link to={paths.incoming}>View all <ArrowRight /></Link></Button>}>
-                {q.data.recentReferrals.length === 0 ? <EmptyState compact icon={Inbox} title="No referrals yet" description={rehab ? 'CBOs refer people whose needs match your programmes and districts.' : 'CBOs send you verified requests that match your services and districts.'} /> : (
+                {q.data.recentReferrals.length === 0 ? <EmptyState compact icon={Inbox} title="No referrals yet" description={rehab ? 'CBOs refer people whose needs match the help you offer.' : 'CBOs send you verified requests that match the help you offer.'} /> : (
                   <ul className="divide-y divide-mist-200">
                     {q.data.recentReferrals.map((r) => (
                       <li key={r.id}>
                         <Link to={paths.referral(r.id)} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-brand-50/60 sm:px-5">
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-ink">{(r.supportRequest ?? r.directCase)?.title}</p>
-                            <p className="tabular text-xs text-ink-muted">{(r.supportRequest ?? r.directCase)?.referenceNumber} · {(r.supportRequest ?? r.directCase)?.district} · {formatRelative(r.createdAt)}</p>
+                            <p className="tabular text-xs text-ink-muted">{(r.supportRequest ?? r.directCase)?.referenceNumber}{(r.supportRequest?.cbo ?? r.directCase?.cbo) ? ` · from ${(r.supportRequest?.cbo ?? r.directCase?.cbo)?.name}` : ''} · {(r.supportRequest ?? r.directCase)?.district} · {formatRelative(r.createdAt)}</p>
                           </div>
                           <StatusBadge meta={URGENCY[(r.supportRequest ?? r.directCase)?.urgency ?? 'MEDIUM']} size="sm" className="hidden sm:inline-flex" />
                           <StatusBadge meta={REFERRAL_STATUS[r.status]} size="sm" />

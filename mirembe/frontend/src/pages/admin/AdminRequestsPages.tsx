@@ -61,7 +61,7 @@ function useRequestColumns(base: string): ColumnDef<SupportRequestListItem, unkn
 
 // ---------------------------------------------------------------- Support requests and referrals
 export function AdminSupportRequestsPage() {
-  const list = useListState(['status', 'category', 'urgency'] as const);
+  const list = useListState(['status', 'category', 'urgency', 'cboId'] as const);
   const columns = useRequestColumns('/admin/support-requests');
   const q = useQuery({
     queryKey: [...adminKeys.requests, list.page, list.search, list.filters],
@@ -69,6 +69,7 @@ export function AdminSupportRequestsPage() {
       page: list.page, pageSize: list.pageSize, search: list.search || undefined,
       status: list.filters.status ? [list.filters.status as SupportRequestStatus] : undefined,
       category: (list.filters.category || undefined) as SupportCategory | undefined, urgency: (list.filters.urgency || undefined) as Urgency | undefined,
+      cboId: list.filters.cboId || undefined,
     }),
     placeholderData: (prev) => prev,
   });
@@ -172,7 +173,10 @@ export function AdminSupportRequestPage() {
   const r = q.data;
   return (
     <>
-      <RequestHeader request={r} actions={<Button asChild variant="outline"><Link to={`/admin/reports/${r.report.id}`}>View report {r.report.referenceNumber}</Link></Button>} />
+      <RequestHeader request={r} actions={<>
+        <Button asChild variant="outline"><Link to={`/admin/organisations/${r.cbo.id}`}>{r.cbo.name}</Link></Button>
+        <Button asChild variant="outline"><Link to={`/admin/reports/${r.report.id}`}>View report {r.report.referenceNumber}</Link></Button>
+      </>} />
       <UnresolvedBanner request={r}>
         {r.status === 'UNRESOLVED' && <Button variant="destructive" onClick={() => setEscalating(true)}><Send /> Escalate</Button>}
       </UnresolvedBanner>
@@ -181,7 +185,7 @@ export function AdminSupportRequestPage() {
         <div className="space-y-6">
           <SectionCard title="NGO responses" description="Each NGO answers independently.">
             <ReferralTally referrals={r.referrals} />
-            <div className="mt-4"><ReferralBoard referrals={r.referrals} /></div>
+            <div className="mt-4"><ReferralBoard referrals={r.referrals} ngoHref={(id) => `/admin/organisations/${id}`} /></div>
           </SectionCard>
           <RequestDetails request={r} showReporter />
         </div>

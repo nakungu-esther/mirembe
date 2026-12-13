@@ -30,7 +30,7 @@ import { adminKeys } from './AdminPlatformPages';
 
 /** /admin/referral-monitoring — every referral, its organisation's answer and how long it has waited. */
 export function AdminReferralMonitoringPage() {
-  const list = useListState(['status', 'category', 'overdue'] as const);
+  const list = useListState(['status', 'category', 'overdue', 'ngoId', 'cboId'] as const);
   const q = useQuery({
     queryKey: [...adminKeys.all, 'referrals', list.page, list.search, list.filters],
     queryFn: () => adminService.listReferrals({
@@ -38,6 +38,8 @@ export function AdminReferralMonitoringPage() {
       status: list.filters.status ? [list.filters.status as ReferralStatus] : undefined,
       category: (list.filters.category || undefined) as SupportCategory | undefined,
       overdue: list.filters.overdue === 'true',
+      ngoId: list.filters.ngoId || undefined,
+      cboId: list.filters.cboId || undefined,
     }),
     placeholderData: (prev) => prev,
   });
@@ -49,7 +51,10 @@ export function AdminReferralMonitoringPage() {
         <p className="truncate text-xs text-ink-muted">{(r.supportRequest ?? r.directCase)?.title} · {(r.supportRequest ?? r.directCase)?.district}</p>
       </div>
     ) },
-    { header: 'From CBO', cell: ({ row: { original: r } }) => (r.supportRequest ?? r.directCase)?.cbo.name },
+    { header: 'From CBO', cell: ({ row: { original: r } }) => {
+      const cbo = (r.supportRequest ?? r.directCase)?.cbo;
+      return cbo ? <Link to={`/admin/organisations/${cbo.id}`} className="hover:underline">{cbo.name}</Link> : <span className="text-ink-subtle">—</span>;
+    } },
     { header: 'To', cell: ({ row: { original: r } }) => <Link to={`/admin/organisations/${r.ngo.id}`} className="hover:underline">{r.ngo.name}</Link> },
     { header: 'Urgency', cell: ({ row: { original: r } }) => <StatusBadge meta={URGENCY[(r.supportRequest ?? r.directCase)?.urgency ?? 'MEDIUM']} size="sm" /> },
     { header: 'Answer', cell: ({ row: { original: r } }) => (

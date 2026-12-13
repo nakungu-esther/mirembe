@@ -275,7 +275,10 @@ export interface ReportDetail extends ReportListItem {
   reviewedBy: PersonRef | null;
   assignedBy: PersonRef | null;
   verifications: CaseVerification[];
-  supportRequest: { id: string; referenceNumber: string; status: SupportRequestStatus; title: string } | null;
+  supportRequest: {
+    id: string; referenceNumber: string; status: SupportRequestStatus; title: string;
+    referrals?: { id: string; status: ReferralStatus; ngo: { id: string; name: string } }[];
+  } | null;
   verificationNotes?: string | null;
   verifiedBy?: PersonRef | null;
   recipients?: { organizationId: string; acceptedAt: ISODate | null; organization: { id: string; name: string } }[];
@@ -574,7 +577,7 @@ export interface NgoDashboard {
     incomingReferrals: number; pendingResponses: number; acceptedReferrals: number; declinedReferrals: number;
     moreInformationRequired: number; activeInterventions: number; completedInterventions: number; availableCapacity: number;
   };
-  recentReferrals: { id: string; status: ReferralStatus; createdAt: ISODate; supportRequest: Pick<SupportRequest, 'referenceNumber' | 'title' | 'urgency' | 'district'> | null; directCase: DirectCaseContext | null }[];
+  recentReferrals: { id: string; status: ReferralStatus; createdAt: ISODate; supportRequest: (Pick<SupportRequest, 'referenceNumber' | 'title' | 'urgency' | 'district'> & { cbo?: { name: string } }) | null; directCase: DirectCaseContext | null }[];
   /** Rehabilitation centres only. Counts and dates; never note content. */
   rehabilitation?: {
     stats: {

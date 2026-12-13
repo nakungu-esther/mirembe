@@ -275,8 +275,15 @@ export function AdminOrganizationDetailPage() {
           {o._count && (
             <SectionCard title="Activity">
               <DetailList columns={1} items={isNgo
-                ? [{ label: 'Referrals received', value: formatNumber(o._count.referrals) }, { label: 'User accounts', value: formatNumber(o._count.users) }]
-                : [{ label: 'Reports assigned', value: formatNumber(o._count.assignedReports) }, { label: 'Support requests', value: formatNumber(o._count.supportRequests) }, { label: 'User accounts', value: formatNumber(o._count.users) }]} />
+                ? [
+                  { label: 'Referrals received', value: <Link to={`/admin/referral-monitoring?ngoId=${o.id}`} className="font-medium text-brand-700 hover:underline">{formatNumber(o._count.referrals)}</Link> },
+                  { label: 'User accounts', value: formatNumber(o._count.users) },
+                ]
+                : [
+                  { label: 'Reports assigned', value: <Link to={`/admin/reports?assignedCboId=${o.id}`} className="font-medium text-brand-700 hover:underline">{formatNumber(o._count.assignedReports)}</Link> },
+                  { label: 'Support requests', value: <Link to={`/admin/support-requests?cboId=${o.id}`} className="font-medium text-brand-700 hover:underline">{formatNumber(o._count.supportRequests)}</Link> },
+                  { label: 'User accounts', value: formatNumber(o._count.users) },
+                ]} />
             </SectionCard>
           )}
           {o.users && o.users.length > 0 && (

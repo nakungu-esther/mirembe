@@ -8,7 +8,7 @@ import type { CounsellorCredentialItem, CredentialStatus } from '@/types/counsel
 
 export interface ReportFilters extends ListParams { status?: ReportStatus; category?: SupportCategory; district?: string; assignedCboId?: string }
 export interface OrganizationFilters extends ListParams { type?: OrganizationType; status?: OrganizationVerificationStatus; district?: string; category?: SupportCategory; provider?: string }
-export interface RequestFilters extends ListParams { status?: SupportRequestStatus[]; category?: SupportCategory; urgency?: Urgency; escalated?: boolean }
+export interface RequestFilters extends ListParams { status?: SupportRequestStatus[]; category?: SupportCategory; urgency?: Urgency; escalated?: boolean; cboId?: string }
 export interface UserFilters extends ListParams { role?: Role; organizationId?: string; isActive?: boolean }
 export interface AuditFilters extends ListParams { entityType?: string; entityId?: string; actorId?: string; action?: string }
 

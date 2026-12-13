@@ -135,7 +135,7 @@ export async function ngoDashboard(user: OrgUser) {
       where: { ngoId },
       orderBy: { createdAt: 'desc' },
       take: 6,
-      select: { ...directContextSelect, status: true, createdAt: true, supportRequest: { select: { referenceNumber: true, title: true, urgency: true, district: true } } },
+      select: { ...directContextSelect, status: true, createdAt: true, supportRequest: { select: { referenceNumber: true, title: true, urgency: true, district: true, cbo: { select: { name: true } } } } },
     }),
   ]);
   const count = (s: ReferralStatus) => byStatus.find((r) => r.status === s)?._count._all ?? 0;

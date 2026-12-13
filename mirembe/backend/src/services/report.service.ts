@@ -152,7 +152,12 @@ const reportDetailInclude = {
   assignedBy: { select: { id: true, fullName: true } },
   verifiedBy: { select: { id: true, fullName: true } },
   verifications: { orderBy: { createdAt: 'desc' }, include: { verifiedBy: { select: { id: true, fullName: true } } } },
-  supportRequest: { select: { id: true, referenceNumber: true, status: true, title: true } },
+  supportRequest: {
+    select: {
+      id: true, referenceNumber: true, status: true, title: true,
+      referrals: { orderBy: { createdAt: 'asc' }, select: { id: true, status: true, ngo: { select: { id: true, name: true } } } },
+    },
+  },
   recipients: { orderBy: { createdAt: 'asc' }, select: { organizationId: true, acceptedAt: true, organization: { select: { id: true, name: true } } } },
 } satisfies Prisma.PublicReportInclude;
 

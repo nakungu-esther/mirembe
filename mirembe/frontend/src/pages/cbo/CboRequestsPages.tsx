@@ -294,7 +294,7 @@ export function CboSupportRequestPage() {
           <SectionCard title="NGO responses" description="Each NGO decides on its own. You can reply when an NGO asks for more information, or withdraw a referral it has not answered.">
             <ReferralTally referrals={r.referrals} />
             <div className="mt-4">
-              <ReferralBoard referrals={r.referrals}
+              <ReferralBoard referrals={r.referrals} ngoHref={(id) => `/cbo/ngo-directory/${id}`}
                 emptyAction={addNgos}
                 renderActions={(ref) => (
                   <>

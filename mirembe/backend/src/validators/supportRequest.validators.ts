@@ -24,6 +24,7 @@ export const supportRequestListQuery = listQuery(['createdAt', 'updatedAt', 'urg
   category: category.optional(),
   urgency: z.enum(Urgency).optional(),
   search: z.string().trim().max(100).optional(),
+  cboId: recordId().optional(),
   // Requests that were escalated at any point, including ones help was later found for.
   escalated: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
 });

@@ -81,10 +81,12 @@ export function ReferralTally({ referrals }: { referrals: { status: ReferralStat
  * One card per NGO the request was sent to. Each NGO's answer is shown independently,
  * along with any question it asked and the intervention it is delivering.
  */
-export function ReferralBoard({ referrals, renderActions, emptyAction }: {
+export function ReferralBoard({ referrals, renderActions, emptyAction, ngoHref }: {
   referrals: DetailReferral[];
   renderActions?: (r: DetailReferral) => ReactNode;
   emptyAction?: ReactNode;
+  /** Opens the organisation that received this referral. */
+  ngoHref?: (ngoId: string) => string;
 }) {
   if (referrals.length === 0) {
     return (
@@ -103,7 +105,9 @@ export function ReferralBoard({ referrals, renderActions, emptyAction }: {
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600"><HandHeart className="size-4" /></span>
               <div className="min-w-0">
-                <p className="truncate font-semibold text-ink">{r.ngo.name}</p>
+                {ngoHref
+                  ? <Link to={ngoHref(r.ngo.id)} className="truncate font-semibold text-brand-700 hover:underline">{r.ngo.name}</Link>
+                  : <p className="truncate font-semibold text-ink">{r.ngo.name}</p>}
                 <p className="text-xs text-ink-subtle">Sent {formatDate(r.createdAt)}{r.respondedAt && ` · answered ${formatRelative(r.respondedAt)}`}</p>
               </div>
             </div>
