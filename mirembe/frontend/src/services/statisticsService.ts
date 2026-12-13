@@ -1,7 +1,7 @@
 import { api, cleanParams, data } from './api';
 import type { ApiData, ListParams, PageMeta, Paged } from '@/types/api';
 import type {
-  AdminStatistic, AdminStatisticDetail, AdminStatisticSource, GeographicLevel, PlatformImpact, PublicStatistic,
+  AdminStatistic, AdminStatisticDetail, AdminStatisticSource, GeographicLevel, PlatformImpact, PublicStatistic, PublicStatisticHighlight,
   StatisticCategory, StatisticInput, StatisticReview, StatisticVerificationStatus, StatisticsOverview,
 } from '@/types/statistics';
 
@@ -15,10 +15,13 @@ export const statisticsKeys = {
   all: ['statistics'] as const,
   overview: () => [...statisticsKeys.all, 'overview'] as const,
   impact: () => [...statisticsKeys.all, 'impact'] as const,
+  highlights: () => [...statisticsKeys.all, 'highlights'] as const,
   admin: () => [...statisticsKeys.all, 'admin'] as const,
 };
 
 export const statisticsService = {
+  // A few verified national figures for the public first page: anyone.
+  highlights: async () => data(await api.get<ApiData<PublicStatisticHighlight[]>>('/public/statistics/highlights')),
   // Verified national statistics: signed-in CBOs only.
   overview: async () => data(await api.get<ApiData<StatisticsOverview>>('/cbo/statistics/overview')),
   list: async (f?: PublicStatisticFilters) => (await api.get<Paged<PublicStatistic>>('/cbo/statistics', { params: cleanParams(f) })).data,

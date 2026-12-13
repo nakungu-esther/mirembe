@@ -254,6 +254,36 @@ export function buildComparisons(stats: PublicStatistic[]) {
     });
 }
 
+export const PUBLIC_HIGHLIGHT_LIMIT = 6;
+
+/**
+ * The few national figures shown on the public first page. Verified official Uganda statistics
+ * only, overall figures (no breakdowns), headline figures first, then the most recent data.
+ * Research findings, CBO estimates, community needs and platform impact are never included.
+ */
+export async function publicStatisticHighlights() {
+  const rows = await prisma.socialStatistic.findMany({
+    where: { ...VERIFIED, classification: 'OFFICIAL_UGANDA_STATISTIC', geographicLevel: 'NATIONAL', breakdownDimension: null },
+    include: { source: true },
+    orderBy: [{ isHeadline: 'desc' }, { dataYear: 'desc' }, { title: 'asc' }],
+    take: 40,
+  });
+  const now = new Date();
+  // One figure per indicator, so the same measure never appears twice for different years.
+  const seen = new Set<string>();
+  const picked = rows.filter((r) => !isOutdated(r.dataYear, now) && !seen.has(r.indicatorCode) && seen.add(r.indicatorCode)).slice(0, PUBLIC_HIGHLIGHT_LIMIT);
+  return picked.map((s) => {
+    const v = publicView(s, now);
+    return {
+      id: v.id, title: v.title, categoryLabel: v.categoryLabel, value: v.value, valueQualifier: v.valueQualifier, unit: v.unit,
+      populationGroup: v.populationGroup, geographicArea: v.geographicArea, dataPeriod: v.dataPeriod, dataYear: v.dataYear,
+      publicationYear: v.publicationYear, caveats: v.caveats, lastVerifiedAt: v.lastVerifiedAt,
+      source: { organization: v.source.organization, title: v.source.title, url: v.source.url },
+    };
+  });
+}
+export type PublicStatisticHighlight = Awaited<ReturnType<typeof publicStatisticHighlights>>[number];
+
 /** Everything the public statistics page needs, from verified records only. */
 export async function publicStatisticsOverview() {
   const rows = await prisma.socialStatistic.findMany({

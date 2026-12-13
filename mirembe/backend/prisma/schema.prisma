@@ -7,9 +7,9 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  // Queries and migrations both use this one connection string.
+  url      = env("DATABASE_URL")
 }
 
 // ---------- Enums ----------

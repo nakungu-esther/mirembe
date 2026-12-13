@@ -1,14 +1,20 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight, BadgeCheck, CheckCircle2, ClipboardCheck, FileText, HandHeart, Network, Search, Eye,
-  Compass, Mail, Map as MapIcon, MapPin, MessageCircle, Phone, Plus,
+  Compass, ExternalLink, Mail, Map as MapIcon, MapPin, MessageCircle, Phone, Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Reveal } from '@/components/common/Reveal';
+import { CountUp, Reveal } from '@/components/common/Reveal';
+import { Skeleton } from '@/components/ui/skeleton';
+import { reportService } from '@/services/reportService';
+import { formatNumber } from '@/utils/format';
 import { FindSupportSearch, type SupportSearchValues } from '@/components/directory/FindSupportSearch';
 import { directorySearch, SEARCHED } from '@/hooks/useDirectoryQuery';
 import { SERVICE_CATEGORIES } from '@/constants/directory';
 import { SITE } from '@/constants/site';
+import { formatStatisticValue } from '@/constants/statistics';
+import { statisticsKeys, statisticsService } from '@/services/statisticsService';
 
 export const STEPS = [
   { icon: FileText, title: 'Report', text: 'Anyone can describe a need in their community. No account is required.' },
@@ -25,7 +31,9 @@ export function LandingPage() {
       <Hero />
       <Assurance />
       <FindSupport />
+      <LiveFigures />
       <About />
+      <NationalStatistics />
       <HowItWorks />
       <Categories />
       <Faqs />
@@ -168,6 +176,46 @@ function FindSupport() {
   );
 }
 
+/** Counts computed by the API from the live Mirembe database (GET /api/stats). */
+function LiveFigures() {
+  const q = useQuery({ queryKey: ['public-stats'], queryFn: reportService.publicStats, staleTime: 60_000 });
+  const stats = q.data;
+  const figures = [
+    { label: 'Verified CBOs available', value: stats?.verifiedCbos },
+    { label: 'Verified NGOs available', value: stats?.verifiedNgos },
+    { label: 'People helped', value: stats?.peopleSupported },
+  ];
+  return (
+    <section id="impact" aria-labelledby="impact-heading" className="scroll-mt-24 bg-[#fcfaf7] py-8 sm:py-12">
+      <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <header className="text-center">
+          <h2 id="impact-heading" className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Mirembe in numbers</h2>
+          <p className="mt-2 text-sm text-ink-muted">Live figures from organisations and support requests recorded on Mirembe</p>
+        </header>
+        {q.isError && !stats ? (
+          <p className="mt-5 border-t border-brand-100 pt-5 text-center text-sm text-ink-muted">Figures are unavailable right now.</p>
+        ) : (
+          <dl aria-busy={q.isLoading} className="mt-5 grid border-y border-brand-200 sm:grid-cols-3">
+            {figures.map((figure) => (
+              <div key={figure.label} className="flex min-w-0 flex-col items-center gap-2 px-3 py-4 text-center max-sm:border-t max-sm:border-brand-200 max-sm:first:border-t-0 sm:border-r sm:border-brand-200 sm:px-5 sm:py-5 sm:last:border-r-0">
+                <dt className="order-last max-w-[22ch] text-sm leading-snug font-medium text-ink-muted">{figure.label}</dt>
+                <dd className="tabular text-3xl leading-none font-bold tracking-tight text-brand-800 sm:text-4xl lg:text-5xl">
+                  {figure.value === undefined ? <Skeleton className="h-[1em] w-[1.5em] bg-brand-100" /> : (
+                    <>
+                      <span className="sr-only">{formatNumber(figure.value)}</span>
+                      <span aria-hidden="true"><CountUp value={figure.value} format={formatNumber} /></span>
+                    </>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function About() {
   const paths = [
     { icon: Search, title: 'Find help near you', text: 'Choose the kind of help you need and your district. Then contact a local group directly.', to: '/find-support' },
@@ -228,6 +276,37 @@ function Assurance() {
               <span className="block text-sm font-semibold text-ink">{point.title}</span>
               <span className="mt-0.5 block text-sm leading-relaxed text-ink-muted">{point.text}</span>
             </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Verified national figures, each with its publisher and source. Hidden until there are any. */
+function NationalStatistics() {
+  const { data: stats } = useQuery({ queryKey: statisticsKeys.highlights(), queryFn: statisticsService.highlights, staleTime: 10 * 60_000, retry: false });
+  if (!stats?.length) return null;
+  return (
+    <section aria-labelledby="statistics-heading" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-10 sm:px-8 lg:py-14" id="statistics">
+      <Reveal>
+        <p className="eyebrow">Uganda in numbers</p>
+        <h2 id="statistics-heading" className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[2rem]">Why community support matters</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
+          Official national figures from their publishers, checked by a Mirembe administrator before they are shown. Mirembe does not produce these figures.
+        </p>
+      </Reveal>
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {stats.map((s) => (
+          <li key={s.id} className="surface flex flex-col p-5">
+            <span className="tabular text-[11px] font-semibold tracking-[0.12em] text-brand-600 uppercase">{s.categoryLabel}</span>
+            <span className="tabular mt-2 text-3xl font-bold tracking-tight text-ink">{formatStatisticValue(s, { compact: true })}</span>
+            <span className="mt-1 block text-base font-semibold text-ink">{s.title}</span>
+            <span className="mt-1 block text-sm leading-relaxed text-ink-muted">{s.geographicArea} · {s.populationGroup} · {s.dataPeriod}</span>
+            <a href={s.source.url} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex items-start gap-1.5 pt-3 text-sm font-semibold text-brand-700 underline-offset-4 hover:underline">
+              <span>Source: {s.source.organization}, {s.publicationYear}</span><ExternalLink aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span className="sr-only">(opens the publisher’s page)</span>
+            </a>
           </li>
         ))}
       </ul>
@@ -394,15 +473,15 @@ function Contact() {
 
 function FinalCta() {
   return (
-    <section className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
-      <Reveal className="grain relative overflow-hidden rounded-[1.75rem] bg-brand-800 px-8 py-16 text-center shadow-overlay sm:px-16 lg:py-20">
+    <section className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
+      <Reveal className="grain relative overflow-hidden rounded-2xl bg-brand-800 px-6 py-8 text-center shadow-overlay sm:px-10 lg:py-10">
         <img aria-hidden src="/images/community-women.jpg" alt="" loading="lazy" className="absolute inset-0 size-full animate-ken-burns object-cover opacity-30 mix-blend-luminosity" />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-brand-900/90 via-brand-800/80 to-brand-700/70" />
-        <h2 className="relative text-3xl font-bold tracking-tight text-white sm:text-4xl">Do you know someone who needs support?</h2>
-        <p className="relative mx-auto mt-4 max-w-xl text-brand-50/85">It takes a few minutes. You will get a reference number to follow the report’s progress.</p>
-        <div className="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <Button asChild size="lg" variant="accent"><Link to="/report">Report a community need <ArrowRight /></Link></Button>
-          <Button asChild size="lg" variant="on-dark"><Link to="/track">Track a report</Link></Button>
+        <h2 className="relative text-xl font-bold tracking-tight text-white sm:text-2xl">Do you know someone who needs support?</h2>
+        <p className="relative mx-auto mt-2 max-w-xl text-sm text-brand-50/85 sm:text-base">It takes a few minutes. You will get a reference number to follow the report’s progress.</p>
+        <div className="relative mt-5 flex flex-col justify-center gap-3 sm:flex-row">
+          <Button asChild variant="accent"><Link to="/report">Report a community need <ArrowRight /></Link></Button>
+          <Button asChild variant="on-dark"><Link to="/track">Track a report</Link></Button>
         </div>
       </Reveal>
     </section>

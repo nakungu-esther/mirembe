@@ -9,14 +9,14 @@ You need Node 20 or later and Docker. Docker runs the local database.
 
 ```bash
 docker compose up -d               # Postgres on localhost:5433
-cp .env.example .env               # then edit DATABASE_URL, DIRECT_URL and JWT_ACCESS_SECRET
+cp .env.example .env               # then edit DATABASE_URL and JWT_ACCESS_SECRET
 npm install
 npm run db:deploy                  # apply migrations
 npm run db:seed                    # creates the initial Super Admin only (see below)
 npm run dev                        # http://localhost:5000, docs at http://localhost:5000/api/docs
 ```
 
-For local Docker, use this for both `DATABASE_URL` and `DIRECT_URL`:
+For local Docker, set `DATABASE_URL` to:
 `postgresql://mirembe:mirembe@localhost:5433/mirembe_dev`
 
 ### Initial administrator (the only seeded record)
@@ -40,8 +40,8 @@ administrator.
 ## Using Neon
 
 1. Create a Neon project and a database.
-2. Put the **pooled** connection string in `DATABASE_URL` and the **direct** one in `DIRECT_URL`. Both must end in `?sslmode=require`.
-3. Run `npm run db:deploy`. Migrations always go through `DIRECT_URL`.
+2. Put the direct connection string in `DATABASE_URL`. The host must not contain `-pooler`, and the value must end in `?sslmode=require`.
+3. Run `npm run db:deploy`.
 4. Set `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`, then run `npm run db:seed` to create the initial administrator. It adds nothing else.
 
 ## Tests

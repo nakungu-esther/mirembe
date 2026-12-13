@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import * as reports from '../services/report.service.js';
 import * as orgs from '../services/organization.service.js';
 import { publicStats } from '../services/analytics.service.js';
+import { publicStatisticHighlights } from '../services/statistics.service.js';
 import { submitReportBody, trackCodeQuery, trackParams } from '../validators/report.validators.js';
 import { registerOrganizationBody } from '../validators/organization.validators.js';
 import { created, ipOf, ok, paged } from '../utils/http.js';
@@ -73,4 +74,9 @@ export async function enquiry(req: Request, res: Response) {
   const result = await sendEnquiry(enquiryBody.parse(req.body));
   if (result.sentTo === 0) ok(res, result);
   else created(res, result);
+}
+
+// A few verified national figures for the public first page. The full statistics stay CBO-only.
+export async function statisticHighlights(_req: Request, res: Response) {
+  ok(res, await publicStatisticHighlights());
 }

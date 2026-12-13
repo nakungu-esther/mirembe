@@ -118,6 +118,27 @@ describe('Statistics validation and source integrity', () => {
   });
 });
 
+describe('Public first-page highlights', () => {
+  it('shows only verified official national figures, with their source, to anyone', async () => {
+    const token = await admin();
+    const create = async (extra: Record<string, unknown>) =>
+      (await api().post('/api/admin/statistics').set(bearer(token)).send(statistic(extra)).expect(201)).body.data.id as string;
+    const shown = await create({ title: 'Verified national figure' });
+    await create({ title: 'Pending national figure' });
+    const research = await create({ title: 'Verified study figure', geographicLevel: 'STUDY_POPULATION', geographicArea: 'Kampala study sample' });
+    const district = await create({ title: 'Verified district figure', geographicLevel: 'DISTRICT', geographicArea: 'Gulu' });
+    for (const id of [shown, research, district]) await verify(token, id).expect(200);
+
+    const res = await api().get('/api/public/statistics/highlights').expect(200);
+    expect(res.body.data.map((s: { title: string }) => s.title)).toEqual(['Verified national figure']);
+    expect(res.body.data[0]).toMatchObject({ value: 94.6, unit: 'PERCENT', dataYear: 2025, source: { organization: 'Uganda Bureau of Statistics', url: 'https://www.ubos.org/example-report.pdf' } });
+    // Nothing internal: no review notes, reviewer, methodology text or verification workflow fields.
+    for (const key of ['reviewNote', 'reviewedBy', 'verificationStatus', 'createdBy', 'rawRecord', 'validationChecks', 'sourceRecordRef']) {
+      expect(res.body.data[0]).not.toHaveProperty(key);
+    }
+  });
+});
+
 describe('Statistics are for CBOs only', () => {
   it('has no public statistics endpoints and refuses other roles', async () => {
     await api().get('/api/public/statistics').expect(404);

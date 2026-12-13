@@ -44,7 +44,8 @@ publicRoutes.get('/public/locations/districts', publicSearchLimiter, pub.distric
 publicRoutes.post('/public/enquiries', enquiryLimiter, pub.enquiry);
 // Membership application to a verified CBO. A membership record only: no account is created.
 publicRoutes.post('/public/organizations/:id/membership-applications', enquiryLimiter, ops.applyForMembership);
-// National social statistics are served to signed-in CBOs only (see /cbo/statistics).
+// A few verified national figures for the first page. Full statistics, trends and impact are CBO-only (see /cbo/statistics).
+publicRoutes.get('/public/statistics/highlights', publicSearchLimiter, pub.statisticHighlights);
 
 // ---------- Authentication ----------
 const authRoutes = Router();

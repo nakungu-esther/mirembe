@@ -145,3 +145,9 @@ export interface StatisticInput {
 }
 
 export type StatisticReview = { decision: 'VERIFY'; sourceChecked: true; note?: string } | { decision: 'REJECT'; note: string };
+
+/** A verified national figure shown on the public first page (anyone may see it). */
+export interface PublicStatisticHighlight extends Pick<PublicStatistic,
+  'id' | 'title' | 'categoryLabel' | 'value' | 'valueQualifier' | 'unit' | 'populationGroup' | 'geographicArea' | 'dataPeriod' | 'dataYear' | 'publicationYear' | 'caveats' | 'lastVerifiedAt'> {
+  source: { organization: string; title: string; url: string };
+}
