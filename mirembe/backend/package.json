@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "db:seed:admin": "prisma db seed",
     "db:seed:statistics": "tsx prisma/seedStatistics.ts",
-    "db:seed:sources": "tsx prisma/seedTrustedSources.ts"
+    "db:seed:sources": "tsx prisma/seedTrustedSources.ts",
+    "db:seed:organizations": "tsx prisma/seedOrganizations.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
