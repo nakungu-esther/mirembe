@@ -6,19 +6,39 @@ export function isStaleChunkError(error: unknown): boolean {
   return /dynamically imported module|Importing a module script failed|Failed to fetch dynamically imported module/i.test(message);
 }
 
+/** Drops the saved copy of the app and opens the current publish. */
+export async function recoverStaleApp(): Promise<void> {
+  try {
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+  } catch {
+    // A blocked storage API still continues to the fresh navigation below.
+  }
+  const next = new URL(window.location.href);
+  next.searchParams.set('fresh', String(Date.now()));
+  window.location.replace(next.toString());
+}
+
 /**
- * Loads the current publish once. A second failure in the same tab stays on screen
- * so a real outage does not reload forever.
+ * Loads the current publish. Two automatic attempts are enough; a later click can try again.
+ * A real outage stays on screen instead of reloading forever.
  */
 export function reloadStaleApp(error: unknown): boolean {
   if (!isStaleChunkError(error)) return false;
   try {
-    if (sessionStorage.getItem(RELOAD_KEY)) return false;
-    sessionStorage.setItem(RELOAD_KEY, '1');
+    const attempts = Number(sessionStorage.getItem(RELOAD_KEY) || '0');
+    if (attempts >= 2) return false;
+    sessionStorage.setItem(RELOAD_KEY, String(attempts + 1));
   } catch {
-    return false;
+    // Private mode can block session storage. One navigation is still worth doing.
   }
-  window.location.reload();
+  void recoverStaleApp();
   return true;
 }
 

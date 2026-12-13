@@ -134,7 +134,7 @@ export async function trackReport(referenceNumber: string, code?: string) {
 
 // ---------------- Admin ----------------
 
-function reportWhere(q: z.infer<typeof reportListQuery>): Prisma.PublicReportWhereInput {
+function reportWhere(q: z.infer<typeof reportListQuery>, scope?: { cboId: string }): Prisma.PublicReportWhereInput {
   return {
     status: q.status ? { in: q.status } : undefined,
     category: q.category,
@@ -144,6 +144,16 @@ function reportWhere(q: z.infer<typeof reportListQuery>): Prisma.PublicReportWhe
       AND: [q.ready
         ? { OR: [{ status: 'VERIFIED' as const }, { status: 'ASSIGNED' as const, verifiedAt: { not: null } }] }
         : { status: 'ASSIGNED' as const, verifiedAt: null }],
+    }),
+    ...(q.sendable && scope?.cboId && {
+      AND: [{
+        supportRequest: { is: null },
+        OR: [
+          { status: 'VERIFIED' as const },
+          { status: 'ASSIGNED' as const, verifiedAt: { not: null } },
+          { recipients: { some: { organizationId: scope.cboId, acceptedAt: { not: null } } } },
+        ],
+      }],
     }),
     ...(q.search && {
       OR: [
@@ -167,7 +177,7 @@ export const reportsForCbo = (cboId: string): Prisma.PublicReportWhereInput => (
 });
 
 export async function listReports(q: z.infer<typeof reportListQuery>, scope?: { cboId: string }) {
-  const where: Prisma.PublicReportWhereInput = scope ? { AND: [reportWhere(q), reportsForCbo(scope.cboId)] } : reportWhere(q);
+  const where: Prisma.PublicReportWhereInput = scope ? { AND: [reportWhere(q, scope), reportsForCbo(scope.cboId)] } : reportWhere(q);
   const [items, total] = await Promise.all([
     prisma.publicReport.findMany({ where, orderBy: { [q.sortBy]: q.sortOrder }, ...pageArgs(q), select: reportListSelect }),
     prisma.publicReport.count({ where }),

@@ -172,7 +172,7 @@ export function Note({ tone, label, icon: Icon, children }: { tone: keyof typeof
 }
 
 /** The verified case and key details of a support request. */
-export function RequestDetails({ request, showReporter }: { request: SupportRequestDetail; showReporter?: boolean }) {
+export function RequestDetails({ request, showReporter, reportTo }: { request: SupportRequestDetail; showReporter?: boolean; reportTo?: string }) {
   const verification = request.report.verifications[0];
   return (
     <SectionCard title="Request details">
@@ -185,7 +185,7 @@ export function RequestDetails({ request, showReporter }: { request: SupportRequ
       <DetailList className="mt-6 border-t border-mist-200 pt-5" items={[
         { label: 'CBO', value: request.cbo.name },
         { label: 'Created by', value: request.createdBy.fullName },
-        { label: 'Report', value: request.report.referenceNumber },
+        { label: 'Report', value: reportTo ? <Link to={reportTo} className="font-semibold text-brand-700 hover:underline">{request.report.referenceNumber}</Link> : request.report.referenceNumber },
         { label: 'Reported', value: formatDate(request.report.createdAt) },
         ...(showReporter ? [{ label: 'Reporter', value: [request.report.reporterName, request.report.reporterContact].filter(Boolean).join(' · ') || null }] : []),
         { label: 'Response window', value: `${request.responseWindowHours} hours` },

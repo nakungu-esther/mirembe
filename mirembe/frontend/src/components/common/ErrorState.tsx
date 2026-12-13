@@ -8,9 +8,10 @@ interface ErrorStateProps {
   onRetry?: () => void;
   className?: string;
   title?: string;
+  description?: string;
 }
 
-export function ErrorState({ error, onRetry, className, title }: ErrorStateProps) {
+export function ErrorState({ error, onRetry, className, title, description }: ErrorStateProps) {
   const network = error instanceof ApiError && error.isNetwork;
   const Icon = network ? WifiOff : AlertTriangle;
   return (
@@ -19,7 +20,7 @@ export function ErrorState({ error, onRetry, className, title }: ErrorStateProps
         <Icon className="size-5" />
       </div>
       <h3 className="font-semibold text-ink">{title ?? (network ? 'You appear to be offline' : 'This could not be loaded')}</h3>
-      <p className="max-w-sm text-sm text-ink-muted">{errorMessage(error)}</p>
+      <p className="max-w-sm text-sm text-ink-muted">{description ?? errorMessage(error)}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           <RefreshCw /> Try again

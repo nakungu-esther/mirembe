@@ -43,6 +43,8 @@ export const reportListQuery = listQuery(['createdAt', 'updatedAt', 'status', 'c
   search: z.string().trim().max(100).optional(),
   /** true: verified and ready to become a support request; false: assigned but awaiting administrator verification. */
   ready: z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true')),
+  /** Reports this CBO can turn into a support request: verified, or already accepted by this CBO. */
+  sendable: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
 });
 
 export const reviewReportBody = z.discriminatedUnion('action', [

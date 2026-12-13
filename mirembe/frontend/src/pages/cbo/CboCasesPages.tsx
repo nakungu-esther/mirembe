@@ -49,7 +49,7 @@ export function CboOverviewPage() {
     <>
       <PageHeader eyebrow={user.organization?.name} title="Dashboard" description="Reports the administrator has assigned and verified, your support requests, and what NGOs have answered."
         actions={can('CASES_MANAGE') && <>
-          <Button asChild variant="outline"><Link to="/cbo/create-support-request"><Plus /> Support request</Link></Button>
+          <Button asChild variant="outline"><Link to="/cbo/assigned-reports"><Plus /> Support request</Link></Button>
           <Button asChild><Link to="/cbo/create-direct-referral"><Layers /> Create direct referral</Link></Button>
         </>} />
       {q.isLoading ? <StatGridSkeleton count={4} /> : q.error ? <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard> : q.data && (() => {
@@ -195,7 +195,7 @@ export function CboReportsPage() {
   const statuses: ReportStatus[] = ['ASSIGNED', 'VERIFIED', 'CONVERTED_TO_SUPPORT_REQUEST'];
   return (
     <>
-      <PageHeader title="Assigned reports" description="Reports the administrator has assigned to you. Once the administrator has verified a report, you can create a support request from it." />
+      <PageHeader title="Assigned reports" description="Reports sent to your organisation. Accept one, then create a support request and send it to NGOs." />
       <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search reference or community' }} hasFilters={list.hasFilters} onClear={list.clear}
         filters={[
           { key: 'status', label: 'Statuses', value: list.filters.status, options: statuses.map((s) => ({ value: s, label: REPORT_STATUS[s].label })), onChange: (v) => list.setFilter('status', v) },
@@ -238,7 +238,7 @@ export function CboReportDetailPage() {
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{(r.categories?.length ? r.categories : [r.category]).map((item) => categoryLabel(item)).join(', ')} in {r.community}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" />{[r.subcounty, r.district].filter(Boolean).join(', ')} · {pluralize(r.peopleAffected, 'person', 'people')}{r.urgency ? ` · ${r.urgency.toLowerCase()} urgency` : ''} · assigned {formatRelative(r.assignedAt)}</p>
         </div>
-        {r.readyForRequest && !r.supportRequest && can('CASES_MANAGE') && acceptedByMe && (
+        {(acceptedByMe || r.readyForRequest) && !r.supportRequest && can('CASES_MANAGE') && (
           <Button asChild variant="accent"><Link to={`/cbo/create-support-request?report=${r.id}`}><Plus /> Create support request</Link></Button>
         )}
         {!acceptedBy && r.status !== 'REJECTED' && r.status !== 'CONVERTED_TO_SUPPORT_REQUEST' && can('CASES_MANAGE') && (
@@ -249,6 +249,21 @@ export function CboReportDetailPage() {
 
       <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_26rem]">
         <div className="space-y-6">
+          {r.supportRequest && (
+            <SectionCard title="Support request" description="This request belongs only to this report.">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="tabular text-sm font-semibold text-brand-700">{r.supportRequest.referenceNumber}</p>
+                  <p className="font-medium text-ink">{r.supportRequest.title}</p>
+                </div>
+                <StatusBadge meta={REQUEST_STATUS[r.supportRequest.status]} />
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm"><Link to={`/cbo/support-requests/${r.supportRequest.id}`}>Open the request</Link></Button>
+                {can('CASES_MANAGE') && <Button asChild size="sm"><Link to={`/cbo/referral-tracking/new?request=${r.supportRequest.id}`}>Send to NGOs</Link></Button>}
+              </div>
+            </SectionCard>
+          )}
           <SectionCard title="What was reported">
             <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{r.description}</p>
             <DetailList className="mt-6 border-t border-mist-200 pt-5" columns={3} items={[
@@ -278,15 +293,18 @@ export function CboReportDetailPage() {
         <div className="space-y-4">
           <SectionCard title="Verification">
             {acceptedBy && !acceptedByMe && <p className="mb-3 text-sm text-ink">This report was accepted by {acceptedBy.organization.name}.</p>}
-            {acceptedByMe && <p className="mb-3 text-sm font-medium text-emerald-800">Your organisation accepted this report. The administrator can see that.</p>}
+            {acceptedByMe && <p className="mb-3 text-sm font-medium text-emerald-800">Your organisation accepted this report. You can create a support request and send it to NGOs.</p>}
             {verified ? (
               <div className="space-y-2 text-sm">
                 <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-700"><BadgeCheck className="size-4" /> Verified by the administrator{r.verifiedAt ? ` on ${formatDate(r.verifiedAt)}` : ''}</p>
                 {r.verificationNotes && <p className="whitespace-pre-line text-ink">{r.verificationNotes}</p>}
-                {r.supportRequest ? <p className="text-ink-muted">A support request has been created from this report.</p> : can('CASES_MANAGE') ? <p className="text-ink-muted">You can now create a support request.</p> : null}
+                {r.supportRequest ? <p className="text-ink-muted">A support request has been created from this report.</p> : can('CASES_MANAGE') ? <p className="text-ink-muted">Create a support request, then choose the NGOs to ask.</p> : null}
               </div>
             ) : (
-              <p className="text-sm text-ink-muted">The administrator has not verified this report yet. You will be notified when it is verified; until then a support request cannot be created.</p>
+              <p className="text-sm text-ink-muted">{acceptedByMe ? 'The administrator has not verified this report yet. You can still create the support request and send it.' : 'Accept this report to create a support request and send it to NGOs.'}</p>
+            )}
+            {acceptedByMe && !r.supportRequest && can('CASES_MANAGE') && (
+              <Button asChild className="mt-4" variant="accent"><Link to={`/cbo/create-support-request?report=${r.id}`}><Plus /> Create support request</Link></Button>
             )}
           </SectionCard>
           <SectionCard title="History">

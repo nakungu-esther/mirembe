@@ -112,7 +112,7 @@ function ChooseRequest({ onChoose }: { onChoose: (id: string) => void }) {
   const items = q.data?.data ?? [];
   if (items.length === 0) {
     return <SectionCard><EmptyState icon={Layers} title="No open support requests" description="Create a support request from a verified case first."
-      action={<Button asChild><Link to="/cbo/create-support-request">New support request</Link></Button>} /></SectionCard>;
+      action={<Button asChild><Link to="/cbo/assigned-reports">Assigned reports</Link></Button>} /></SectionCard>;
   }
   return (
     <SectionCard title="Which request do you want to send?" flush>

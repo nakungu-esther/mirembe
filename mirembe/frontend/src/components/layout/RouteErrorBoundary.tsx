@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { ErrorState } from '@/components/common/ErrorState';
-import { reloadStaleApp } from '@/lib/reloadStaleApp';
+import { isStaleChunkError, recoverStaleApp, reloadStaleApp } from '@/lib/reloadStaleApp';
 
 /** Catches render errors in a page so the rest of the workspace keeps working. */
 export class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
@@ -14,7 +14,10 @@ export class RouteErrorBoundary extends Component<{ children: ReactNode }, { err
   }
   override render() {
     if (this.state.error) {
-      return <ErrorState error={this.state.error} title="This page failed to load" onRetry={() => { if (!reloadStaleApp(this.state.error)) this.setState({ error: null }); }} />;
+      if (isStaleChunkError(this.state.error)) {
+        return <ErrorState error={this.state.error} title="This page is out of date" description="Mirembe was updated. Reload to open the current version." onRetry={() => { void recoverStaleApp(); }} />;
+      }
+      return <ErrorState error={this.state.error} title="This page failed to load" onRetry={() => this.setState({ error: null })} />;
     }
     return this.props.children;
   }

@@ -1,5 +1,5 @@
 /* Saves pages and public listings this phone has already opened, so a later visit does not need data. */
-const CACHE = 'mirembe-offline-v2';
+const CACHE = 'mirembe-offline-v3';
 
 const PUBLIC_READ = [/^\/api\/public\//, /^\/api\/directory\//, /^\/api\/stats(?:\?|$)/];
 
@@ -38,7 +38,10 @@ self.addEventListener('fetch', (event) => {
 async function networkFirst(request, isNavigation) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
+    const response = await fetch(isNavigation ? new Request(request, { cache: 'reload' }) : request);
+    if (!assetIsUsable(request, response)) {
+      return new Response('Missing application file', { status: 404, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' } });
+    }
     if (response.ok && cacheable(request, response)) await cache.put(request, response.clone());
     return response;
   } catch {
@@ -47,6 +50,15 @@ async function networkFirst(request, isNavigation) {
     if (isNavigation) return offlineDocument();
     return new Response('', { status: 503, statusText: 'Offline' });
   }
+}
+
+/** An old script name must not be handed to the page as HTML, or saved for later. */
+function assetIsUsable(request, response) {
+  const path = new URL(request.url).pathname;
+  if (!path.startsWith('/assets/')) return true;
+  if (!response.ok) return false;
+  const type = response.headers.get('content-type') || '';
+  return !type.includes('text/html');
 }
 
 /** A missing script must not be saved as the homepage. Netlify can answer an old file name with HTML. */

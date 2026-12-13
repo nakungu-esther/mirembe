@@ -187,7 +187,7 @@ export function AdminSupportRequestPage() {
             <ReferralTally referrals={r.referrals} />
             <div className="mt-4"><ReferralBoard referrals={r.referrals} ngoHref={(id) => `/admin/organisations/${id}`} /></div>
           </SectionCard>
-          <RequestDetails request={r} showReporter />
+          <RequestDetails request={r} showReporter reportTo={`/admin/reports/${r.report.id}`} />
         </div>
         <RequestTimeline request={r} />
       </div>

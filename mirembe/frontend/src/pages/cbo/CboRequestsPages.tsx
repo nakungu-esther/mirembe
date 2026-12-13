@@ -65,13 +65,13 @@ export function CboSupportRequestsPage() {
   ], []);
   return (
     <>
-      <PageHeader title="Support requests" description="Verified cases you have asked NGOs to help with." actions={<Button asChild><Link to="/cbo/create-support-request"><Plus /> New support request</Link></Button>} />
+      <PageHeader title="Support requests" description="Each request belongs to one sent report." actions={<Button asChild><Link to="/cbo/assigned-reports"><Plus /> From a sent report</Link></Button>} />
       <TableToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: 'Search reference or title' }} hasFilters={list.hasFilters} onClear={list.clear}
         filters={[{ key: 'status', label: 'Statuses', value: list.filters.status, options: [...ACTIVE, 'RESOLVED' as const].map((s) => ({ value: s, label: REQUEST_STATUS[s].label })), onChange: (v) => list.setFilter('status', v) }]} />
       <DataTable columns={columns} data={q.data?.data} isLoading={q.isLoading} error={q.error} onRetry={() => void q.refetch()} meta={q.data?.meta} onPageChange={list.setPage}
         rowHref={(r) => `/cbo/support-requests/${r.id}`} getRowClassName={(r) => (r.status === 'UNRESOLVED' ? 'bg-red-50/40' : undefined)}
-        empty={<EmptyState icon={ListChecks} title={list.hasFilters ? 'No requests match' : 'No support requests yet'} description={list.hasFilters ? 'Try a different filter.' : 'Verify a case, then create a support request from it.'}
-          action={!list.hasFilters && <Button asChild variant="outline"><Link to="/cbo/verified-cases">Verified cases</Link></Button>} />} />
+        empty={<EmptyState icon={ListChecks} title={list.hasFilters ? 'No requests match' : 'No support requests yet'} description={list.hasFilters ? 'Try a different filter.' : 'Accept a sent report, then create its support request from that report.'}
+          action={!list.hasFilters && <Button asChild variant="outline"><Link to="/cbo/assigned-reports">Assigned reports</Link></Button>} />} />
     </>
   );
 }
@@ -97,11 +97,6 @@ type RequestValues = z.infer<typeof requestSchema>;
 export function CboNewSupportRequestPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  // Reports the administrator has verified and that have no support request yet.
-  const verified = useQuery({
-    queryKey: [...cboKeys.reports, 'verified-for-request'],
-    queryFn: () => cboService.listReports({ ready: true, status: ['ASSIGNED', 'VERIFIED'], pageSize: 100, sortBy: 'updatedAt', sortOrder: 'desc' }),
-  });
   const [documents, setDocuments] = useState<StoredFile[]>([]);
   const form = useForm<RequestValues>({
     resolver: zodResolver(requestSchema),
@@ -140,20 +135,25 @@ export function CboNewSupportRequestPage() {
     onError: (err) => applyServerErrors(form, err),
   });
 
-  const options = (verified.data?.data ?? []).map((r) => ({ value: r.id, label: `${r.referenceNumber} · ${categoryLabel(r.category)} · ${r.community}` }));
+  const lockedReport = params.get('report') ?? '';
 
   return (
     <>
-      <PageHeader title="New support request" description="Describe what the verified report needs. Next, you will choose the NGOs to ask, review the request, and send it." />
-      {verified.isLoading ? <PageSkeleton /> : verified.error ? <SectionCard><ErrorState error={verified.error} onRetry={() => void verified.refetch()} /></SectionCard> : options.length === 0 && !reportId ? (
-        <SectionCard><EmptyState icon={ClipboardCheck} title="No verified reports waiting" description="Support requests are created from reports the administrator has verified. Each verified report can become one support request."
+      <PageHeader title={report.data ? `Support request for ${report.data.referenceNumber}` : 'New support request'} description="This request belongs to one sent report. Next, you will choose the NGOs to ask, review it, and send it." />
+      {!lockedReport ? (
+        <SectionCard><EmptyState icon={ClipboardCheck} title="Open a sent report first" description="A support request is created from one assigned report. Accept that report, then use Create support request on it."
           action={<Button asChild variant="outline"><Link to="/cbo/assigned-reports">Assigned reports</Link></Button>} /></SectionCard>
+      ) : report.isLoading ? <PageSkeleton /> : report.error || !report.data ? (
+        <SectionCard><ErrorState error={report.error} title={report.error instanceof ApiError && report.error.isNotFound ? 'Report not found' : undefined} onRetry={() => void report.refetch()} /></SectionCard>
+      ) : report.data.supportRequest ? (
+        <SectionCard><EmptyState icon={ClipboardCheck} title={`This report already has ${report.data.supportRequest.referenceNumber}`} description="Each sent report has one support request. Open it to send it to more NGOs."
+          action={<Button asChild><Link to={`/cbo/support-requests/${report.data.supportRequest.id}`}>Open {report.data.supportRequest.referenceNumber}</Link></Button>} /></SectionCard>
       ) : (
         <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_22rem]">
           <SectionCard>
             <Form {...form}>
               <form onSubmit={form.handleSubmit((v) => create.mutate(v))} noValidate className="space-y-5">
-                <SelectField control={form.control} name="reportId" label="Assigned report" options={options} placeholder="Choose a verified report" />
+                <input type="hidden" {...form.register('reportId')} />
                 <TextField control={form.control} name="title" label="Title" placeholder="e.g. Food and school support for a child-headed household" />
                 <TextareaField control={form.control} name="description" label="Problem description" rows={6} maxLength={4000} description="NGOs see this. Do not include the reporter’s name or phone number." />
                 <div className="grid gap-5 sm:grid-cols-2">
@@ -203,7 +203,7 @@ export function CboNewSupportRequestPage() {
             </Form>
           </SectionCard>
           <SectionCard title="The report">
-            {!reportId ? <p className="text-sm text-ink-muted">Choose a verified report to see its details.</p> : report.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-mist-100" /> : report.data ? (
+            {report.isLoading ? <div className="h-40 animate-pulse rounded-xl bg-mist-100" /> : report.data ? (
               <div className="space-y-3 text-sm">
                 <CategoryTag category={report.data.category} />
                 <p className="text-ink-muted">{report.data.community}, {report.data.district} · {report.data.peopleAffected} affected</p>
@@ -306,7 +306,7 @@ export function CboSupportRequestPage() {
                 )} />
             </div>
           </SectionCard>
-          <RequestDetails request={r} showReporter />
+          <RequestDetails request={r} showReporter reportTo={`/cbo/assigned-reports/${r.report.id}`} />
           <SectionCard title="Request details">
             <DetailList columns={2} items={[
               { label: 'Subcounty', value: r.subcounty || null },

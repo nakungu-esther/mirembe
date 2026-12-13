@@ -103,8 +103,9 @@ export async function createSupportRequest(input: z.infer<typeof createSupportRe
     const report = await tx.publicReport.findFirst({ where: { id: input.reportId, ...reportsForCbo(user.organizationId) } });
     if (!report) throw notFound('Report');
     if (report.status === 'CONVERTED_TO_SUPPORT_REQUEST') throw conflict('A support request already exists for this report');
-    if (!isReadyForRequest(report)) throw invalidState('This report has not been verified by the administrator yet');
     const claim = await tx.reportRecipient.findFirst({ where: { reportId: report.id, acceptedAt: { not: null } }, select: { organizationId: true } });
+    const acceptedByMe = claim?.organizationId === user.organizationId;
+    if (!isReadyForRequest(report) && !acceptedByMe) throw invalidState('Accept the report before creating a support request. An administrator can also verify it first.');
     if (claim && claim.organizationId !== user.organizationId) throw conflict('Another community organisation has already accepted this report.');
     if (!claim) {
       const offered = await tx.reportRecipient.count({ where: { reportId: report.id } });

@@ -164,7 +164,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
         { to: '/cbo/assigned-reports', label: 'Assigned reports', icon: Inbox },
         {
           to: '/cbo/support-requests', label: 'Support requests', icon: ListChecks,
-          children: [{ to: '/cbo/create-support-request', label: 'Create support request', icon: PlusCircle, permission: 'CASES_MANAGE' }],
+          children: [{ to: '/cbo/assigned-reports', label: 'Create from a sent report', icon: PlusCircle, permission: 'CASES_MANAGE' }],
         },
         { to: '/cbo/ngo-directory', label: 'NGO directory', icon: FileSearch },
         {

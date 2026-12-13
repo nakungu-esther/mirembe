@@ -6,11 +6,13 @@
 [build.environment]
   VITE_API_BASE_URL = "https://mirembe.onrender.com/api"
 
-# A script from an older publish must 404. Serving the homepage here makes the browser refuse the module.
+# A script from an older publish must 404 and must not be stored. A cached 404 keeps the old page broken.
 [[redirects]]
   from = "/assets/*"
   to = "/index.html"
   status = 404
+  [redirects.headers]
+    Cache-Control = "no-store"
 
 # React Router handles these paths in the browser. Netlify must serve the app for every one of them.
 [[redirects]]
@@ -18,10 +20,11 @@
   to = "/index.html"
   status = 200
 
+# Hashed files in dist/_headers are cached for a year. This wildcard is only the fallback for a name that no longer exists.
 [[headers]]
   for = "/assets/*"
   [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+    Cache-Control = "no-store"
 
 [[headers]]
   for = "/index.html"
