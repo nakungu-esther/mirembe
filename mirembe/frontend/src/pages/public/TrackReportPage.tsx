@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, FileQuestion, Loader2, Search, XCircle } from 'lucide-react';
+import { ArrowRight, Check, FileQuestion, Loader2, MapPin, Search, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CategoryTag } from '@/components/common/CategoryTag';
@@ -135,6 +135,27 @@ function Result({ data }: { data: NonNullable<Awaited<ReturnType<typeof reportSe
               );
             })}
           </ol>
+        )}
+        {(data.acceptedBy?.length ?? 0) > 0 && (
+          <div className="mt-8 rounded-2xl border border-mist-200 bg-white p-5">
+            <p className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">Who accepted</p>
+            <ul className="mt-3 space-y-4">
+              {data.acceptedBy!.map((org) => (
+                <li key={org.id ?? org.name}>
+                  <p className="font-semibold text-ink">{org.name}</p>
+                  <p className="mt-1 flex items-start gap-1.5 text-sm text-ink-muted">
+                    <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                    <span>{org.address ? `${org.address}, ${org.district}` : `Based in ${org.district}`}</span>
+                  </p>
+                  {org.id && (
+                    <Link to={`/organisations/${org.id}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+                      Where to find them <ArrowRight className="size-3.5" />
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </article>

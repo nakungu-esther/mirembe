@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Prisma, ReportStatus } from '@prisma/client';
 import type { z } from 'zod';
 import { links } from '../utils/links.js';
+import { mustHideExactLocation } from '../utils/location.js';
 import { prisma } from '../lib/prisma.js';
 import { badRequest, conflict, invalidState, notFound } from '../utils/errors.js';
 import { nextReference } from '../utils/reference.js';
@@ -63,7 +64,7 @@ export async function submitReport(input: z.infer<typeof submitReportBody>, ip?:
   });
 }
 
-/** Plain-language stages shown to the public. Internal notes, contacts and organisations are never exposed. */
+/** Plain-language stages shown to the public. Notes and contacts stay private. An organisation is named only after it accepts. */
 const publicStage: Record<ReportStatus, { stage: string; description: string }> = {
   SUBMITTED: { stage: 'Received', description: 'Your report has been received and is waiting for review.' },
   UNDER_REVIEW: { stage: 'Under review', description: 'An administrator is reviewing your report.' },
@@ -76,7 +77,27 @@ const publicStage: Record<ReportStatus, { stage: string; description: string }> 
 export async function trackReport(referenceNumber: string, code?: string) {
   const report = await prisma.publicReport.findUnique({
     where: { referenceNumber },
-    select: { referenceNumber: true, status: true, category: true, district: true, trackingCodeHash: true, createdAt: true, updatedAt: true, supportRequest: { select: { status: true, updatedAt: true } } },
+    select: {
+      referenceNumber: true, status: true, category: true, district: true, trackingCodeHash: true, createdAt: true, updatedAt: true,
+      supportRequest: {
+        select: {
+          status: true, updatedAt: true,
+          referrals: {
+            where: { status: 'ACCEPTED' },
+            orderBy: { respondedAt: 'asc' },
+            select: {
+              ngo: {
+                select: {
+                  id: true, name: true, type: true, district: true, address: true, locationVisibility: true,
+                  verificationStatus: true, verificationExpiresAt: true,
+                  services: { where: { isActive: true }, select: { category: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   });
   if (!report) throw notFound('Report');
   if (report.trackingCodeHash) {
@@ -88,6 +109,17 @@ export async function trackReport(referenceNumber: string, code?: string) {
   const stage = resolved
     ? { stage: 'Support delivered', description: 'The organisations involved have confirmed that support was provided.' }
     : publicStage[report.status];
+  const now = new Date();
+  const acceptedBy = (report.supportRequest?.referrals ?? []).map(({ ngo }) => {
+    const hideAddress = ngo.locationVisibility !== 'EXACT' || mustHideExactLocation(ngo.type, ngo.services.map((s) => s.category));
+    const listed = ngo.verificationStatus === 'VERIFIED' && (ngo.verificationExpiresAt === null || ngo.verificationExpiresAt > now);
+    return {
+      id: listed ? ngo.id : null,
+      name: ngo.name,
+      district: ngo.district,
+      address: hideAddress ? null : ngo.address,
+    };
+  });
   return {
     referenceNumber: report.referenceNumber,
     ...stage,
@@ -95,6 +127,7 @@ export async function trackReport(referenceNumber: string, code?: string) {
     district: report.district,
     submittedAt: report.createdAt,
     lastUpdatedAt: report.supportRequest?.updatedAt ?? report.updatedAt,
+    acceptedBy,
   };
 }
 
