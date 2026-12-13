@@ -78,7 +78,7 @@ export async function trackReport(referenceNumber: string, code?: string) {
   const report = await prisma.publicReport.findUnique({
     where: { referenceNumber },
     select: {
-      referenceNumber: true, status: true, category: true, district: true, trackingCodeHash: true, createdAt: true, updatedAt: true,
+      referenceNumber: true, status: true, category: true, district: true, reporterName: true, trackingCodeHash: true, createdAt: true, updatedAt: true,
       supportRequest: {
         select: {
           status: true, updatedAt: true,
@@ -125,6 +125,7 @@ export async function trackReport(referenceNumber: string, code?: string) {
     ...stage,
     category: report.category,
     district: report.district,
+    name: report.reporterName,
     submittedAt: report.createdAt,
     lastUpdatedAt: report.supportRequest?.updatedAt ?? report.updatedAt,
     acceptedBy,

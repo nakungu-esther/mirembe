@@ -72,9 +72,10 @@ describe('GET /api/reports/track/:reference', () => {
     const { body } = await api().post('/api/reports').send({ ...validReport, reporterName: 'Secret Name', reporterContact: '0700' }).expect(201);
     await api().get(`/api/reports/track/${body.data.referenceNumber}`).expect(404);
     const res = await api().get(`/api/reports/track/${body.data.referenceNumber.toLowerCase()}`).query({ code: body.data.trackingCode }).expect(200);
-    expect(Object.keys(res.body.data).sort()).toEqual(['category', 'description', 'district', 'lastUpdatedAt', 'referenceNumber', 'stage', 'submittedAt']);
+    expect(Object.keys(res.body.data).sort()).toEqual(['acceptedBy', 'category', 'description', 'district', 'lastUpdatedAt', 'name', 'referenceNumber', 'stage', 'submittedAt']);
     expect(res.body.data.stage).toBe('Received');
-    expect(JSON.stringify(res.body)).not.toContain('Secret Name');
+    expect(res.body.data.name).toBe('Secret Name');
+    expect(JSON.stringify(res.body)).not.toContain('0700');
     expect(JSON.stringify(res.body)).not.toContain(validReport.description);
   });
 

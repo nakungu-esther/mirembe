@@ -107,6 +107,7 @@ function Result({ data }: { data: NonNullable<Awaited<ReturnType<typeof reportSe
           <CategoryTag category={data.category} />
           <span>{data.district}</span>
         </div>
+        {data.name && <p className="mt-4 text-sm text-ink">This report is for <span className="font-semibold">{data.name}</span>.</p>}
         <div className={cn('mt-6 rounded-2xl p-5', closed ? 'bg-mist-100 ring-1 ring-mist-300' : 'bg-brand-50 ring-1 ring-brand-100')}>
           <p className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">Current stage</p>
           <p className={cn('mt-1 text-lg font-semibold', closed ? 'text-ink' : 'text-brand-800')}>{data.stage}</p>

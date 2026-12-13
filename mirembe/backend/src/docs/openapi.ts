@@ -38,7 +38,7 @@ const pageQuery = { page: 'Page number (default 1)', pageSize: 'Items per page (
 
 const ops: Record<string, Partial<Record<Method, Op>>> = {
   '/reports': { post: { tag: 'Public', summary: 'Submit a community report (no account needed). Returns a reference number.', body: submitReportBody, status: 201 } },
-  '/reports/track/{referenceNumber}': { get: { tag: 'Public', summary: 'Track a report with its reference and the tracking code shown at submission. Returns only the public stage, category and district. Reports submitted before tracking codes exist can still be tracked by reference.', params: ['referenceNumber'], query: { code: 'Tracking code shown once when the report was submitted' } } },
+  '/reports/track/{referenceNumber}': { get: { tag: 'Public', summary: 'Track a report with its reference and the tracking code shown at submission. Returns the public stage, category, district, and the name given when the report was submitted. The phone or email is not returned. Reports submitted before tracking codes exist can still be tracked by reference.', params: ['referenceNumber'], query: { code: 'Tracking code shown once when the report was submitted' } } },
   '/organizations/register': { post: { tag: 'Public', summary: 'Register a CBO or NGO and its first user. Starts PENDING verification.', body: registerOrganizationBody, status: 201 } },
 
   '/stats': { get: { tag: 'Public', summary: 'Aggregate platform figures for the public site (counts only, no records).' } },

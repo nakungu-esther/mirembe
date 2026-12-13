@@ -299,6 +299,8 @@ export interface TrackedReport {
   district: string;
   submittedAt: ISODate;
   lastUpdatedAt: ISODate;
+  /** Name given on the report form, when one was entered. */
+  name: string | null;
   /** Organisations that accepted the support request. Empty until one does. */
   acceptedBy?: { id: string | null; name: string; district: string; address: string | null }[];
 }
