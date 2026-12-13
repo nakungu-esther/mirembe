@@ -180,7 +180,7 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
             <Button type="button" size="sm" variant={kind === 'NGO' ? 'default' : 'outline'} onClick={() => setKind('NGO')}>NGOs</Button>
             <Button type="button" size="sm" variant={kind === 'REHABILITATION_CENTRE' ? 'default' : 'outline'} onClick={() => setKind('REHABILITATION_CENTRE')}>Rehabilitation centres</Button>
           </div>
-          <p className="text-sm text-ink-muted">Choose the kind of organisation this need requires. You can switch and add the other kind before you send.</p>
+          <p className="text-sm text-ink-muted">Choose the kind of organisation this need requires. An organisation does not have to be based in {request.district}. You can switch and add the other kind before you send.</p>
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-ink-muted">Matching on</span>
@@ -199,9 +199,12 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
         ) : available.length === 0 ? (
           <SectionCard><EmptyState icon={HandHeart} title={`No eligible ${kindName} found`} description={kind === 'NGO' ? 'No verified NGO offering this support is available. Try another category, include organisations with no capacity, or switch to rehabilitation centres.' : 'No verified rehabilitation centre offering this support is available. Try another category, include organisations with no capacity, or switch to NGOs.'} /></SectionCard>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
-            {available.map((n) => <NgoCard key={n.id} ngo={n} selected={selected.includes(n.id)} onToggle={() => toggle(n.id)} />)}
-          </ul>
+          <>
+            {available.every((n) => !n.servesDistrict) && <p className="text-sm text-ink">None of these are based in {request.district}. You can still choose one.</p>}
+            <ul className="grid gap-3 md:grid-cols-2">
+              {available.map((n) => <NgoCard key={n.id} ngo={n} selected={selected.includes(n.id)} onToggle={() => toggle(n.id)} />)}
+            </ul>
+          </>
         )}
         {asked.length > 0 && (
           <p className="text-sm text-ink-muted">Already asked: {asked.map((n) => `${n.name} (${n.referralStatus ? REFERRAL_STATUS[n.referralStatus].label.toLowerCase() : 'sent'})`).join(', ')}. The same organisation cannot be asked twice for the same request.</p>

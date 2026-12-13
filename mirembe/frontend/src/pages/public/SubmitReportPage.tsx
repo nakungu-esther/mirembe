@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { DistrictField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { URGENCY } from '@/constants/status';
 import { CATEGORIES } from '@/constants/categories';
 import i18n from '@/i18n';
@@ -168,23 +167,25 @@ export function SubmitReportPage() {
                   <FormLabel>Select CBO</FormLabel>
                   <p className="text-sm text-ink-muted">Choose up to five community organisations. They do not have to be in your district. The administrator receives the report automatically.</p>
                   {cbos.isError ? <p className="text-sm text-red-800">The community organisations could not be loaded. You can still submit, and the administrator will choose.</p> : listed.length === 0 && !cbos.isLoading ? <p className="text-sm text-ink-subtle">No verified community organisation is listed yet. The administrator will choose.</p> : (
-                    <Select value="" onValueChange={(id) => {
-                      if (!id || field.value.includes(id) || field.value.length >= 5) return;
-                      field.onChange([...field.value, id]);
-                    }} disabled={cbos.isLoading || field.value.length >= 5}>
-                      <FormControl>
-                        <SelectTrigger className="w-full bg-white">
-                          <SelectValue placeholder={cbos.isLoading ? 'Looking for community organisations…' : 'Select CBO'} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent className="max-h-80">
+                    <FormControl>
+                      <select
+                        className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm text-ink shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-brand-600/15 disabled:cursor-not-allowed disabled:opacity-50"
+                        value=""
+                        disabled={cbos.isLoading || field.value.length >= 5}
+                        onChange={(event) => {
+                          const id = event.target.value;
+                          if (!id || field.value.includes(id) || field.value.length >= 5) return;
+                          field.onChange([...field.value, id]);
+                        }}
+                      >
+                        <option value="">{cbos.isLoading ? 'Looking for community organisations…' : 'Select CBO'}</option>
                         {listed.map((cbo) => (
-                          <SelectItem key={cbo.id} value={cbo.id} disabled={field.value.includes(cbo.id)}>
+                          <option key={cbo.id} value={cbo.id} disabled={field.value.includes(cbo.id)}>
                             {cbo.name} · {cbo.district}
-                          </SelectItem>
+                          </option>
                         ))}
-                      </SelectContent>
-                    </Select>
+                      </select>
+                    </FormControl>
                   )}
                   {chosen.length > 0 && (
                     <ul className="space-y-1 text-sm text-ink">
