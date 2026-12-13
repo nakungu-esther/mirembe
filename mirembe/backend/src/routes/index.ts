@@ -133,6 +133,7 @@ cboRoutes.get('/analytics', cbo.cboAnalytics);
 // Assigned reports: read-only. Reports are verified by administrators; there is no CBO verification route.
 cboRoutes.get('/reports', cbo.listReports);
 cboRoutes.get('/reports/:id', cbo.getReport);
+cboRoutes.post('/reports/:id/accept', cases, cbo.acceptReport);
 // Support requests and multi-NGO dispatch
 cboRoutes.post('/support-requests', cases, cbo.createSupportRequest);
 cboRoutes.get('/support-requests', cbo.listSupportRequests);

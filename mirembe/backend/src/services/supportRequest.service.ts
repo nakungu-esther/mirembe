@@ -16,7 +16,7 @@ import type { AuthUser, OrgUser } from '../types/auth.js';
 import type {
   createSupportRequestBody, eligibleNgoQuery, escalateBody, ngoDirectoryQuery, supportRequestListQuery,
 } from '../validators/supportRequest.validators.js';
-import { isReadyForRequest } from './report.service.js';
+import { isReadyForRequest, reportsForCbo } from './report.service.js';
 import { assertOwnFiles, describeFiles } from './file.service.js';
 import { recordWorkflowEvent } from './workflow.service.js';
 
@@ -100,10 +100,17 @@ export async function flagOverdueRequests(now = new Date()) {
 export async function createSupportRequest(input: z.infer<typeof createSupportRequestBody>, user: OrgUser, ip?: string) {
   const settings = await getSettings();
   const request = await runDispatch(async (tx) => {
-    const report = await tx.publicReport.findFirst({ where: { id: input.reportId, assignedCboId: user.organizationId } });
+    const report = await tx.publicReport.findFirst({ where: { id: input.reportId, ...reportsForCbo(user.organizationId) } });
     if (!report) throw notFound('Report');
     if (report.status === 'CONVERTED_TO_SUPPORT_REQUEST') throw conflict('A support request already exists for this report');
     if (!isReadyForRequest(report)) throw invalidState('This report has not been verified by the administrator yet');
+    const claim = await tx.reportRecipient.findFirst({ where: { reportId: report.id, acceptedAt: { not: null } }, select: { organizationId: true } });
+    if (claim && claim.organizationId !== user.organizationId) throw conflict('Another community organisation has already accepted this report.');
+    if (!claim) {
+      const offered = await tx.reportRecipient.count({ where: { reportId: report.id } });
+      if (offered > 0) throw invalidState('Accept the report before creating a support request.');
+      if (report.assignedCboId !== user.organizationId) throw invalidState('This report is not yours to take forward.');
+    }
     const documentIds = await assertOwnFiles(tx, user.organizationId, input.documentIds, 'SUPPORT_REQUEST');
 
     const referenceNumber = await nextReference(tx, 'REQ');

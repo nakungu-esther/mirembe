@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -9,20 +10,22 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { DistrictField, SelectField, TextareaField, TextField, applyServerErrors } from '@/components/forms/fields';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { URGENCY } from '@/constants/status';
 import { CATEGORIES } from '@/constants/categories';
 import i18n from '@/i18n';
 import { reportService, type SubmitReportInput } from '@/services/reportService';
-import { ApiError, errorMessage } from '@/services/api';
+import { api, ApiError, errorMessage, paged } from '@/services/api';
 import { saveWaitingReport } from '@/offline/outbox';
 import { useOnline } from '@/components/offline/OfflineBar';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { cn } from '@/lib/utils';
-import type { SubmitReportResponse, SupportCategory } from '@/types/api';
+import type { Paged, SubmitReportResponse, SupportCategory } from '@/types/api';
+import type { PublicOrganisationSummary } from '@/types/directory';
 import { formatDateTime } from '@/utils/format';
 
 const schema = z.object({
-  category: z.string().min(1, 'Choose the kind of help needed'),
+  categories: z.array(z.string()).min(1, 'Choose the kind of help needed').max(5, 'Choose at most five kinds of help'),
   district: z.string().min(2, 'Choose a district'),
   subcounty: z.string().trim().max(80),
   community: z.string().trim().min(2, 'Community or location is required').max(120),
@@ -32,6 +35,7 @@ const schema = z.object({
   reporterName: z.string().trim().max(120),
   reporterContact: z.string().trim().max(120),
   consent: z.boolean().refine((value) => value, 'Consent is required before this report can be shared with organisations that may help'),
+  cboIds: z.array(z.string()).max(5, 'Choose at most five community organisations'),
   website: z.string(),
 });
 type Values = z.infer<typeof schema>;
@@ -48,13 +52,24 @@ export function SubmitReportPage() {
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { category: isCategory(initial) ? initial : '', district: '', subcounty: '', community: '', peopleAffected: '1', urgency: 'MEDIUM', description: '', reporterName: '', reporterContact: '', consent: false, website: '' },
+    defaultValues: { categories: isCategory(initial) ? [initial] : [], district: '', subcounty: '', community: '', peopleAffected: '1', urgency: 'MEDIUM', description: '', reporterName: '', reporterContact: '', consent: false, cboIds: [], website: '' },
   });
+
+  const cbos = useQuery({
+    queryKey: ['report-cbos'],
+    queryFn: async () => paged(await api.get<Paged<PublicOrganisationSummary>>('/directory/organizations', { params: { type: 'CBO', pageSize: 50 } })),
+  });
+  useEffect(() => {
+    if (!cbos.data) return;
+    const listed = new Set(cbos.data.data.map((cbo) => cbo.id));
+    const chosen = form.getValues('cboIds').filter((id) => listed.has(id));
+    if (chosen.length !== form.getValues('cboIds').length) form.setValue('cboIds', chosen);
+  }, [cbos.data, form]);
 
   const submit = useActionMutation({
     mutationFn: async (v: Values) => {
       const input: SubmitReportInput = {
-        category: v.category as SupportCategory,
+        categories: v.categories.filter(isCategory),
         district: v.district,
         subcounty: v.subcounty || undefined,
         community: v.community,
@@ -64,6 +79,7 @@ export function SubmitReportPage() {
         reporterName: v.reporterName || undefined,
         reporterContact: v.reporterContact || undefined,
         consent: true,
+        cboIds: v.cboIds.length ? v.cboIds : undefined,
         language: (i18n.language ?? 'en').split('-')[0],
         website: v.website || undefined,
       };
@@ -110,65 +126,105 @@ export function SubmitReportPage() {
         <div>
           <p className="eyebrow">Report a community need</p>
           <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink sm:text-[2rem] sm:leading-tight">Tell us what is happening</h1>
-          <p className="mt-3 max-w-xl text-ink-muted">An administrator reviews every report and passes it to a community organisation nearby. You do not need an account.</p>
+          <p className="mt-3 max-w-xl text-ink-muted">Choose the community organisations that should receive this report. They do not have to be based in your district. They receive it straight away. An administrator still confirms the need before any NGO is asked. You do not need an account.</p>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit((v) => { setFormError(null); submit.mutate(v); })} noValidate className="mt-8 space-y-4">
-              <Section n={1} title="What kind of help is needed?">
-                <FormField control={form.control} name="category" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="sr-only">Category</FormLabel>
-                    <div role="radiogroup" className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:grid-cols-3">
-                      {CATEGORIES.map((c) => {
-                        const on = field.value === c.value;
-                        return (
-                          <button key={c.value} type="button" role="radio" aria-checked={on} onClick={() => field.onChange(c.value)}
-                            className={cn('flex items-center gap-3 rounded-xl border bg-white p-3 text-left text-sm font-medium shadow-card transition-all',
-                              on ? 'border-brand-500 bg-brand-50/60 text-ink ring-4 ring-brand-500/10' : 'border-mist-300 text-ink-muted hover:border-brand-200 hover:text-ink')}>
-                            <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', on ? 'bg-brand-600 text-white' : 'bg-mist-100 text-brand-600')}><c.icon className="size-4" /></span>
-                            <span className="leading-tight">{c.short}</span>
-                            {on && <Check className="ml-auto size-4 text-brand-600" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </Section>
+            <form onSubmit={form.handleSubmit((v) => { setFormError(null); submit.mutate(v); })} noValidate className="surface mt-8 space-y-8 p-5 sm:p-6">
+              <FormField control={form.control} name="categories" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>What kind of help is needed?</FormLabel>
+                  <p className="text-sm text-ink-muted">Choose every kind that applies, up to five.</p>
+                  <div role="group" className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:grid-cols-3">
+                    {CATEGORIES.map((c) => {
+                      const on = field.value.includes(c.value);
+                      return (
+                        <button key={c.value} type="button" aria-pressed={on} onClick={() => {
+                          const next = on ? field.value.filter((id) => id !== c.value) : [...field.value, c.value].slice(0, 5);
+                          field.onChange(next);
+                        }}
+                          className={cn('flex items-center gap-3 rounded-xl border bg-white p-3 text-left text-sm font-medium shadow-card transition-all',
+                            on ? 'border-brand-500 bg-brand-50/60 text-ink ring-4 ring-brand-500/10' : 'border-mist-300 text-ink-muted hover:border-brand-200 hover:text-ink')}>
+                          <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', on ? 'bg-brand-600 text-white' : 'bg-mist-100 text-brand-600')}><c.icon className="size-4" /></span>
+                          <span className="leading-tight">{c.short}</span>
+                          {on && <Check className="ml-auto size-4 text-brand-600" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )} />
 
-              <Section n={2} title="Where is it?">
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <DistrictField control={form.control} name="district" label="District" />
-                  <TextField control={form.control} name="subcounty" label="Subcounty" optional />
-                  <TextField control={form.control} name="community" label="Parish, community or village" placeholder="e.g. Kisenyi II, Rubaga" />
-                  <SelectField control={form.control} name="urgency" label="How urgent is it?" options={(Object.keys(URGENCY) as (keyof typeof URGENCY)[]).map((value) => ({ value, label: URGENCY[value].label }))} />
-                </div>
-              </Section>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <DistrictField control={form.control} name="district" label="District" />
+                <TextField control={form.control} name="subcounty" label="Subcounty" optional />
+              </div>
 
-              <Section n={3} title="Describe the situation">
-                <div className="space-y-5">
-                  <TextareaField control={form.control} name="description" label="What is happening and what help is needed?" rows={6} maxLength={2000}
-                    placeholder="Who is affected, what they need, and anything that makes it urgent." description="Please do not include anyone's full name here." />
-                  <TextField control={form.control} name="peopleAffected" label="How many people are affected?" inputMode="numeric" className="sm:w-56" />
-                </div>
-              </Section>
+              <FormField control={form.control} name="cboIds" render={({ field }) => {
+                const listed = [...(cbos.data?.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+                const chosen = listed.filter((cbo) => field.value.includes(cbo.id));
+                return (
+                <FormItem>
+                  <FormLabel>Select CBO</FormLabel>
+                  <p className="text-sm text-ink-muted">Choose up to five community organisations. They do not have to be in your district. The administrator receives the report automatically.</p>
+                  {cbos.isError ? <p className="text-sm text-red-800">The community organisations could not be loaded. You can still submit, and the administrator will choose.</p> : listed.length === 0 && !cbos.isLoading ? <p className="text-sm text-ink-subtle">No verified community organisation is listed yet. The administrator will choose.</p> : (
+                    <Select value="" onValueChange={(id) => {
+                      if (!id || field.value.includes(id) || field.value.length >= 5) return;
+                      field.onChange([...field.value, id]);
+                    }} disabled={cbos.isLoading || field.value.length >= 5}>
+                      <FormControl>
+                        <SelectTrigger className="w-full bg-white">
+                          <SelectValue placeholder={cbos.isLoading ? 'Looking for community organisations…' : 'Select CBO'} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent className="max-h-80">
+                        {listed.map((cbo) => (
+                          <SelectItem key={cbo.id} value={cbo.id} disabled={field.value.includes(cbo.id)}>
+                            {cbo.name} · {cbo.district}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {chosen.length > 0 && (
+                    <ul className="space-y-1 text-sm text-ink">
+                      {chosen.map((cbo) => (
+                        <li key={cbo.id} className="flex items-center justify-between gap-3 rounded-lg border border-mist-300 bg-white px-3 py-2">
+                          <span>{cbo.name} · {cbo.district}</span>
+                          <button type="button" className="text-xs font-medium text-brand-700" onClick={() => field.onChange(field.value.filter((id) => id !== cbo.id))}>Remove</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <FormMessage />
+                </FormItem>
+                );
+              }} />
 
-              <Section n={4} title="Your details" hint="Optional. Only the people handling the case can see them.">
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <TextField control={form.control} name="reporterName" label="Your name" optional autoComplete="name" />
-                  <TextField control={form.control} name="reporterContact" label="Phone or email" optional autoComplete="tel" />
-                </div>
-                <FormField control={form.control} name="consent" render={({ field }) => (
-                  <FormItem className="mt-5">
-                    <div className="flex items-start gap-2">
-                      <FormControl><Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} className="mt-0.5" /></FormControl>
-                      <FormLabel className="font-normal">I agree that this report may be shared with the community organisation and service providers asked to help. It is not verified until an administrator reviews it.</FormLabel>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </Section>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <TextField control={form.control} name="community" label="Parish, community or village" placeholder="e.g. Kisenyi II, Rubaga" />
+                <SelectField control={form.control} name="urgency" label="How urgent is it?" options={(Object.keys(URGENCY) as (keyof typeof URGENCY)[]).map((value) => ({ value, label: URGENCY[value].label }))} />
+              </div>
+
+              <div className="space-y-5">
+                <TextareaField control={form.control} name="description" label="What is happening and what help is needed?" rows={6} maxLength={2000}
+                  placeholder="Who is affected, what they need, and anything that makes it urgent." description="Please do not include anyone's full name here." />
+                <TextField control={form.control} name="peopleAffected" label="How many people are affected?" inputMode="numeric" className="sm:w-56" />
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <TextField control={form.control} name="reporterName" label="Your name" optional autoComplete="name" />
+                <TextField control={form.control} name="reporterContact" label="Phone or email" optional autoComplete="tel" />
+              </div>
+              <FormField control={form.control} name="consent" render={({ field }) => (
+                <FormItem>
+                  <div className="flex items-start gap-2">
+                    <FormControl><Checkbox checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} className="mt-0.5" /></FormControl>
+                    <FormLabel className="font-normal">I agree that this report may be shared with the community organisation and service providers asked to help. It is not verified until an administrator reviews it.</FormLabel>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )} />
 
               {/* Honeypot: hidden from people, filled by bots. */}
               <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -193,7 +249,7 @@ export function SubmitReportPage() {
           <div className="surface p-6">
             <h2 className="font-semibold">What happens next</h2>
             <ol className="mt-4 space-y-4 text-sm">
-              {['You receive a reference number.', 'An administrator reviews the report.', 'A local organisation verifies the need.', 'NGOs are asked to help.'].map((t, i) => (
+              {['You receive a reference number.', 'The community organisations you chose are notified.', 'An administrator confirms the need.', 'The organisation that accepts can then send it to an NGO or a rehabilitation centre, depending on the help needed.'].map((t, i) => (
                 <li key={t} className="flex gap-3"><span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700">{i + 1}</span><span className="text-ink-muted">{t}</span></li>
               ))}
             </ol>
@@ -205,19 +261,6 @@ export function SubmitReportPage() {
         </aside>
       </div>
     </div>
-  );
-}
-
-function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="surface p-5 sm:p-6">
-      <legend className="flex items-center gap-3">
-        <span className="tabular grid size-7 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">{n}</span>
-        <span className="text-lg font-semibold text-ink">{title}</span>
-      </legend>
-      {hint && <p className="mt-1 ml-10 text-sm text-ink-muted">{hint}</p>}
-      <div className="mt-5">{children}</div>
-    </fieldset>
   );
 }
 

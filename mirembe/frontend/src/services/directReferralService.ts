@@ -27,7 +27,7 @@ export const directReferralService = {
     paged(await api.get<Paged<DirectReferral>>('/cbo/direct-referrals', { params })),
   get: async (id: string) => data(await api.get<ApiData<DirectDetail>>('/cbo/direct-referrals/' + id)),
   providers: async (category: SupportCategory) => data(await api.get<ApiData<{
-    id: string; name: string; district: string; services: { id: string; name: string }[];
+    id: string; name: string; type: 'NGO' | 'REHABILITATION_CENTRE'; district: string; services: { id: string; name: string }[];
   }[]>>('/cbo/direct-referrals/providers', { params: { category } })),
   create: async (input: DirectInput) => data(await api.post<ApiData<DirectReferral>>('/cbo/direct-referrals', input)),
   followUp: async (id: string, message: string) => data(await api.post<ApiData<unknown>>('/cbo/direct-referrals/' + id + '/follow-ups', { message })),

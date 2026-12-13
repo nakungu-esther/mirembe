@@ -13,13 +13,10 @@ import { translateText } from '@/i18n/translate';
 import { cn } from '@/lib/utils';
 
 const NAV = [
-  { to: '/find-support', label: 'Find support' },
   { to: '/report', label: 'Report a need' },
   { to: '/track', label: 'Track a report' },
-  { to: '/find-support?type=CBO', label: 'Join a CBO' },
-  { to: '/register', label: 'Register' },
+  { to: '/find-support', label: 'Find support' },
   { to: '/about', label: 'About' },
-  { to: '/contact', label: 'Contact' },
 ];
 
 export function PublicLayout() {

@@ -118,7 +118,7 @@ export function DesignSystemPage() {
 
         <Section title="Statistic cards" description="Alert tone only lights up when there is something to act on.">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard label="Total reports" value={1284} icon={Inbox} to="/design-system" hint="Demonstration figure" />
+            <StatCard label="Total reports" value={1284} icon={Inbox} to="/design-system" />
             <StatCard label="Awaiting review" value={12} icon={Clock} tone="attention" />
             <StatCard label="Referrals accepted" value={318} icon={CheckCircle2} />
             <StatCard label="Unresolved requests" value={3} icon={AlertTriangle} tone="danger" />
@@ -126,11 +126,11 @@ export function DesignSystemPage() {
         </Section>
 
         <Section title="Forms" description="React Hook Form and Zod. Errors appear under the field, in plain language.">
-          <DemoForm />
+          <FormPreview />
         </Section>
 
         <Section title="Data table">
-          <DemoTable />
+          <TablePreview />
         </Section>
 
         <Section title="Feedback" description="Empty, loading and error states, confirmations and toasts.">
@@ -188,15 +188,15 @@ function BadgeGroup({ title, items }: { title: string; items: StatusMeta[] }) {
   );
 }
 
-const demoSchema = z.object({
+const formPreviewSchema = z.object({
   category: z.string().min(1, 'Choose the kind of help needed'),
   district: z.string().min(1, 'Choose a district'),
   description: z.string().trim().min(20, 'Please describe the situation in at least 20 characters'),
   consent: z.boolean().refine((v) => v, 'Please confirm before continuing'),
 });
 
-function DemoForm() {
-  const form = useForm<z.infer<typeof demoSchema>>({ resolver: zodResolver(demoSchema), defaultValues: { category: '', district: '', description: '', consent: false } });
+function FormPreview() {
+  const form = useForm<z.infer<typeof formPreviewSchema>>({ resolver: zodResolver(formPreviewSchema), defaultValues: { category: '', district: '', description: '', consent: false } });
   return (
     <Card className="px-6 sm:px-8">
       <Form {...form}>
@@ -254,7 +254,7 @@ function DemoForm() {
   );
 }
 
-function DemoTable() {
+function TablePreview() {
   const rows = [
     { ngo: 'Bright Futures Education Trust', status: REFERRAL_STATUS.ACCEPTED, note: 'We can cover fees and uniforms for this term.' },
     { ngo: 'Community Food Bank Uganda', status: REFERRAL_STATUS.PENDING, note: '—' },
@@ -265,7 +265,7 @@ function DemoTable() {
     <Card className="gap-0 overflow-hidden py-0">
       <CardHeader className="border-b border-mist-200 py-5">
         <CardTitle>REQ-2026-00001 · School reintegration and food for three siblings</CardTitle>
-        <CardDescription>One request, four NGOs, four independent answers. (Demonstration data)</CardDescription>
+        <CardDescription>One request, four NGOs, four independent answers.</CardDescription>
       </CardHeader>
       <CardContent className="px-0">
         <Table>

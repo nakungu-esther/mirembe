@@ -5,7 +5,8 @@ import { listQuery } from '../utils/pagination.js';
 import { REFERENCE_PATTERN } from '../utils/reference.js';
 
 export const submitReportBody = z.object({
-  category,
+  category: category.optional(),
+  categories: z.array(category).max(5, 'Choose at most five kinds of help').optional(),
   district,
   subcounty: optionalText(80),
   community: z.string().trim().min(2, 'Community or location is required').max(120),
@@ -16,8 +17,13 @@ export const submitReportBody = z.object({
   reporterContact: optionalText(120),
   consent: z.literal(true, { error: 'Consent is required before this report can be shared with organisations that may help' }),
   language: z.enum(['en', 'lg', 'nyn', 'teo', 'ach', 'sw']).optional(),
+  // Verified CBOs in the report's district. Optional: with none chosen, the report waits for an administrator.
+  cboIds: z.array(recordId()).max(5, 'Choose at most five community organisations').optional(),
   // Honeypot: real users never see this field, so any value means a bot.
   website: z.string().max(0, 'Invalid submission').optional(),
+}).superRefine((value, ctx) => {
+  const kinds = value.categories?.length ? value.categories : value.category ? [value.category] : [];
+  if (kinds.length === 0) ctx.addIssue({ code: 'custom', path: ['categories'], message: 'Choose the kind of help needed' });
 });
 
 export const trackCodeQuery = z.object({

@@ -12,7 +12,7 @@ const registration = (type: 'CBO' | 'NGO', suffix: string, extra: Record<string,
     registrationNumber: `REG-${suffix}`, phone: '+256 700 000000', address: 'Plot 1, Gulu', description: 'Community support in Gulu district.',
     contactPerson: 'Grace Akello', ...extra,
   },
-  contact: { fullName: `User ${suffix}`, email: `user-${suffix}@org.dev`, password: 'Register123' },
+  contact: { fullName: `User ${suffix}`, email: `user-${suffix}@org.dev`, password: 'Register123', identityKind: 'NATIONAL_ID', identityNumber: `CM${suffix.toUpperCase().padEnd(12, '0').slice(0, 12)}` },
 });
 
 const cookieOf = (res: { headers: Record<string, unknown> }) =>
@@ -109,7 +109,7 @@ describe('Organisation verification workflow', () => {
     const { prepareApprovedEvidence } = await import('./helpers.js');
     const administrator = await prisma.user.findFirstOrThrow({ where: { role: 'ADMIN' } });
     await prepareApprovedEvidence(org.id, administrator.id);
-    await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED', note: 'Evidence confirmed.' }).expect(200);
+    await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED', note: 'Evidence confirmed.', registerChecked: true, personChecked: true }).expect(200);
     // The same access token now works: status is read from the database on every request.
     await api().get('/api/ngo/dashboard').set(bearer(token)).expect(200);
     await api().get('/api/ngo/referrals').set(bearer(token)).expect(200);

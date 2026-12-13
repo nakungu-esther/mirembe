@@ -141,6 +141,15 @@ export const registerOrganizationBody = z.object({
     email,
     phone: optionalText(40),
     password,
+    identityKind: z.enum(['NATIONAL_ID', 'PASSPORT', 'REFUGEE_ID']),
+    identityNumber: z.string().trim().min(1, 'Enter the number on the identity card').max(40),
+  }).superRefine((contact, ctx) => {
+    const number = contact.identityNumber.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const valid = contact.identityKind === 'NATIONAL_ID' ? /^[A-Z0-9]{14}$/.test(number) : /^[A-Z0-9]{6,20}$/.test(number);
+    if (!valid) ctx.addIssue({
+      code: 'custom', path: ['identityNumber'],
+      message: contact.identityKind === 'NATIONAL_ID' ? 'A national ID number is 14 letters and numbers' : 'Enter the number as it appears on the document',
+    });
   }),
 });
 
@@ -185,10 +194,17 @@ export const verifyOrganizationBody = z
     status: z.enum(['UNDER_REVIEW', 'VERIFIED', 'REJECTED', 'UNAVAILABLE', 'SUSPENDED']),
     expiresAt: isoDate.optional(),
     note: optionalText(1000),
+    // A matching upload is not proof. Both must be true before an organisation can be approved.
+    registerChecked: z.boolean().optional(),
+    personChecked: z.boolean().optional(),
   })
   .refine((v) => !['VERIFIED', 'SUSPENDED'].includes(v.status) || (v.note && v.note.length >= 5), { message: 'Give a reason for the decision', path: ['note'] })
   .refine((v) => v.status !== 'REJECTED' || (v.note && v.note.length >= 5), { message: 'Give a reason for rejecting', path: ['note'] })
-  .refine((v) => v.status !== 'UNAVAILABLE' || (v.note && v.note.length >= 5), { message: 'Explain why verification could not be completed', path: ['note'] });
+  .refine((v) => v.status !== 'UNAVAILABLE' || (v.note && v.note.length >= 5), { message: 'Explain why verification could not be completed', path: ['note'] })
+  .refine((v) => v.status !== 'VERIFIED' || (v.registerChecked === true && v.personChecked === true), {
+    message: 'Confirm the issuing register and the person. A matching document is not enough.',
+    path: ['registerChecked'],
+  });
 
 export const verificationDocumentBody = z.object({
   fileId: recordId().optional(),

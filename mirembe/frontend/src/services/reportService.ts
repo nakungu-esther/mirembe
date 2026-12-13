@@ -2,7 +2,8 @@ import { api, data } from './api';
 import type { ApiData, PublicStats, SubmitReportResponse, SupportCategory, TrackedReport } from '@/types/api';
 
 export interface SubmitReportInput {
-  category: SupportCategory;
+  category?: SupportCategory;
+  categories?: SupportCategory[];
   district: string;
   community: string;
   description: string;
@@ -13,6 +14,8 @@ export interface SubmitReportInput {
   language?: string;
   reporterName?: string;
   reporterContact?: string;
+  /** Verified CBOs in this district. Up to five. */
+  cboIds?: string[];
   /** Honeypot; must stay empty. */
   website?: string;
 }

@@ -17,7 +17,7 @@ describe('Super Admin seed', () => {
     expect(users[0]!.passwordHash).toMatch(/^\$2[aby]\$/);
     expect(users[0]!.passwordHash).not.toContain('Initial-pass-2026');
     expect(await bcrypt.compare('Initial-pass-2026', users[0]!.passwordHash)).toBe(true);
-    // No demo data of any kind.
+    // The seed does not create organisations or cases.
     const counts = await Promise.all([
       prisma.organization.count(), prisma.publicReport.count(), prisma.supportRequest.count(), prisma.referral.count(),
       prisma.intervention.count(), prisma.service.count(), prisma.notification.count(),

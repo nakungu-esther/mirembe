@@ -119,8 +119,8 @@ function DirectForm({ original }: { original?: DirectDetail }) {
   }
 
   return <>
-    <PageHeader title={original ? 'Refer to another NGO' : 'Create direct referral'}
-      description="Connect a person or household with one NGO service. Use a case code and share only what the NGO needs." />
+    <PageHeader title={original ? 'Refer to another organisation' : 'Create direct referral'}
+      description="Connect a person or household with one NGO or rehabilitation centre. Use a case code and share only what that organisation needs." />
     <form onSubmit={submit}>
       <fieldset disabled={send.isPending} className="space-y-5">
         <SectionCard title="Case and service">
@@ -129,18 +129,18 @@ function DirectForm({ original }: { original?: DirectDetail }) {
             <label className={fieldStyle}>Referral category<select required className={selectStyle} value={category} onChange={(event) => { setCategory(event.target.value as SupportCategory); setNgoId(''); setServiceId(''); }}>
               <option value="">Choose a category</option>{CATEGORIES.map((item) => <option key={item.value} value={item.value}>{categoryLabel(item.value)}</option>)}
             </select></label>
-            <label className={fieldStyle}>NGO<select required className={selectStyle} disabled={!category || providers.isFetching} value={ngoId} onChange={(event) => { setNgoId(event.target.value); setServiceId(''); }}>
-              <option value="">{providers.isFetching ? 'Loading NGOs...' : 'Choose an NGO'}</option>
-              {available.map((ngo) => <option key={ngo.id} value={ngo.id}>{ngo.name} ({ngo.district})</option>)}
+            <label className={fieldStyle}>Organisation<select required className={selectStyle} disabled={!category || providers.isFetching} value={ngoId} onChange={(event) => { setNgoId(event.target.value); setServiceId(''); }}>
+              <option value="">{providers.isFetching ? 'Loading organisations...' : 'Choose an NGO or rehabilitation centre'}</option>
+              {available.map((ngo) => <option key={ngo.id} value={ngo.id}>{ngo.name} · {ngo.type === 'REHABILITATION_CENTRE' ? 'Rehabilitation centre' : 'NGO'} · {ngo.district}</option>)}
             </select></label>
-            <label className={fieldStyle}>NGO service<select required className={selectStyle} disabled={!ngoId} value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
+            <label className={fieldStyle}>Service<select required className={selectStyle} disabled={!ngoId} value={serviceId} onChange={(event) => setServiceId(event.target.value)}>
               <option value="">Choose a service</option>{services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
             </select></label>
             <label className={fieldStyle}>Reason for referral<Textarea name="reason" required minLength={5} maxLength={2000} rows={3} defaultValue={original?.reason} /></label>
             <label className={fieldStyle}>Description of need<Textarea name="needDescription" required minLength={10} maxLength={4000} rows={3} defaultValue={original?.needDescription} /></label>
           </div>
           {providers.error && <ErrorState error={providers.error} onRetry={() => void providers.refetch()} />}
-          {category && providers.isSuccess && !available.length && <p className="mt-2 text-sm text-ink-muted">No verified NGOs offer an active service in this category.</p>}
+          {category && providers.isSuccess && !available.length && <p className="mt-2 text-sm text-ink-muted">No verified NGO or rehabilitation centre offers an active service in this category.</p>}
         </SectionCard>
         <SectionCard title="Location and timing">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -153,13 +153,13 @@ function DirectForm({ original }: { original?: DirectDetail }) {
             <label className={fieldStyle}>Preferred assistance date<Input name="preferredDate" type="date" required defaultValue={original?.preferredDate.slice(0, 10)} /></label>
           </div>
         </SectionCard>
-        <SectionCard title="What to share with the NGO">
+        <SectionCard title="What to share">
           <div className="grid gap-4">
             <label className={fieldStyle}>Message (optional)<Textarea name="message" maxLength={2000} rows={3} /></label>
             <label className={fieldStyle}>Supporting documents (optional)<Input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => setFiles(Array.from(event.target.files ?? []))} /></label>
             {files.length > 10 && <p role="alert" className="text-sm text-red-700">Choose up to 10 files.</p>}
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" required className="mt-1 accent-brand-700" />
-              I have consent to share the necessary information and selected documents with this NGO.</label>
+              I have consent to share the necessary information and selected documents with this organisation.</label>
           </div>
         </SectionCard>
         <div className="flex flex-wrap justify-end gap-2">

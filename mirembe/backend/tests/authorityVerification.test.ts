@@ -60,7 +60,7 @@ describe('Organisation authority verification', () => {
     const registration = { kind: 'NGO', ursbNumber: 'INC-100', ngoBureauNumber: 'NGO-200', permitNumber: 'PER-300', permitIssueDate: issue, permitExpiry: expiry };
     await api().patch(mine + '/registration').set(ctx.user).send({ registration }).expect(200);
     const path = ctx.path + '/verify';
-    const approve = () => api().patch(path).set(ctx.admin).send({ status: 'VERIFIED', note: description });
+    const approve = () => api().patch(path).set(ctx.admin).send({ status: 'VERIFIED', note: description, registerChecked: true, personChecked: true });
     await approve().expect(409);
     await api().post(mine + '/ursb-lookup').set(ctx.user).expect(202);
     const unavailable = await authority(ctx, 'URSB_REGISTRATION', { decision: 'REGISTRY_UNAVAILABLE' }).expect(200);
@@ -118,7 +118,7 @@ describe('Organisation authority verification', () => {
     const mismatch = await authority(ctx, 'CBO_CERTIFICATE', { documentNumber: 'DIST-100', district: 'Gulu', documentId: cert.id }).expect(200);
     expect(mismatch.body.data.result).toBe('DETAILS_MISMATCH');
     await authority(ctx, 'CBO_CERTIFICATE', { documentNumber: 'DIST-100', district: 'Kampala', documentId: cert.id }).expect(200);
-    const decision = () => api().patch(ctx.path + '/verify').set(ctx.admin).send({ status: 'VERIFIED', note: 'District and certificate confirmed.' });
+    const decision = () => api().patch(ctx.path + '/verify').set(ctx.admin).send({ status: 'VERIFIED', note: 'District and certificate confirmed.', registerChecked: true, personChecked: true });
     await decision().expect(409);
     const districtPermit = await document(ctx.user, 'CBO_PERMIT', 'FORM-L1-100');
     await authority(ctx, 'CBO_PERMIT', { documentNumber: 'FORM-L1-100', district: 'Kampala', documentId: districtPermit.id, issueDate: issue, expiryDate: expiry }).expect(200);
@@ -139,7 +139,7 @@ describe('Organisation authority verification', () => {
     const licence = await document(ctx.user, 'REHAB_LICENCE', 'LIC-200');
     await authority(ctx, 'REHAB_REGISTRATION', { documentNumber: 'LEGAL-100', documentId: legal.id }).expect(200);
     await authority(ctx, 'REHAB_LICENCE', { documentNumber: 'LIC-200', documentId: licence.id, issueDate: issue, expiryDate: expiry }).expect(200);
-    await api().patch(ctx.path + '/verify').set(ctx.admin).send({ status: 'VERIFIED', note: description }).expect(200);
+    await api().patch(ctx.path + '/verify').set(ctx.admin).send({ status: 'VERIFIED', note: description, registerChecked: true, personChecked: true }).expect(200);
     await api().get('/api/rehabilitation/dashboard').set(ctx.user).expect(200);
     await expireLapsedVerifications(new Date(Date.now() + 20 * 86_400_000));
     await api().get('/api/rehabilitation/dashboard').set(ctx.user).expect(403);

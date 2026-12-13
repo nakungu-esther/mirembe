@@ -196,7 +196,7 @@ export interface OrganisationRegistrationRequest {
     services: ServiceRegistrationInput[];
     delivery: ServiceDeliveryInput;
   };
-  contact: { fullName: string; email: string; phone: string; password: string };
+  contact: { fullName: string; email: string; phone: string; password: string; identityKind: 'NATIONAL_ID' | 'PASSPORT' | 'REFUGEE_ID'; identityNumber: string };
 }
 
 export interface OrganisationRegistrationResponse {

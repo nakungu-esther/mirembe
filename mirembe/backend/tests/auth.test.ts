@@ -114,7 +114,7 @@ describe('Role-based access', () => {
       .send({
         organization: { name: 'New Hope NGO', type: 'NGO', email: 'info@newhope.dev', district: 'Gulu', districtsServed: ['Gulu'] },
         // A role sent by the client is ignored: the role always comes from the organisation type.
-        contact: { fullName: 'Jane Doe', email: 'jane@newhope.dev', password: 'Secret123', role: 'ADMIN' },
+        contact: { fullName: 'Jane Doe', email: 'jane@newhope.dev', password: 'Secret123', role: 'ADMIN', identityKind: 'NATIONAL_ID', identityNumber: 'CM1234567890AB' },
       })
       .expect(201);
     expect(res.body.data.organization.verificationStatus).toBe('PENDING');
@@ -123,7 +123,7 @@ describe('Role-based access', () => {
 
     await api()
       .post('/api/organizations/register')
-      .send({ organization: { name: 'new hope ngo', type: 'NGO', email: 'x@y.dev', district: 'Gulu' }, contact: { fullName: 'Xavier', email: 'other@y.dev', password: 'Secret123' } })
+      .send({ organization: { name: 'new hope ngo', type: 'NGO', email: 'x@y.dev', district: 'Gulu' }, contact: { fullName: 'Xavier', email: 'other@y.dev', password: 'Secret123', identityKind: 'NATIONAL_ID', identityNumber: 'CM1234567890AC' } })
       .expect(409);
   });
 });

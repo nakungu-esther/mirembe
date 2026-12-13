@@ -91,6 +91,8 @@ const schema = z
     requiresReferral: z.string().refine((x) => ['yes', 'no'].includes(x), 'Choose yes or no'),
     // Step 5
     fullName: required('Enter your full name', 120).pipe(z.string().min(2, 'Enter your full name')),
+    identityKind: z.enum(['NATIONAL_ID', 'PASSPORT', 'REFUGEE_ID'], 'Choose the identity document'),
+    identityNumber: required('Enter the number on the identity card', 40),
     adminEmail: email('Enter your email'),
     adminPhone: required('Enter your phone number', 40).pipe(z.string().min(7, 'Enter a valid phone number')),
     password: z.string().min(8, 'Use at least 8 characters').max(128).regex(/[A-Za-z]/, 'Include at least one letter').regex(/\d/, 'Include at least one number'),
@@ -129,6 +131,11 @@ const schema = z
     for (const c of v.categories) {
       if (!v.services.some((s) => s.category === c)) ctx.addIssue({ code: 'custom', path: ['categories'], message: `Add at least one service under ${serviceCategory(c).label}` });
     }
+    const identity = v.identityNumber.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const identityOk = v.identityKind === 'NATIONAL_ID' ? /^[A-Z0-9]{14}$/.test(identity) : /^[A-Z0-9]{6,20}$/.test(identity);
+    if (v.identityKind && v.identityNumber.trim() && !identityOk) {
+      ctx.addIssue({ code: 'custom', path: ['identityNumber'], message: v.identityKind === 'NATIONAL_ID' ? 'A national ID number is 14 letters and numbers' : 'Enter the number as it appears on the document' });
+    }
     if (v.password !== v.confirm) ctx.addIssue({ code: 'custom', path: ['confirm'], message: 'Passwords do not match' });
   });
 type Values = z.infer<typeof schema>;
@@ -138,7 +145,7 @@ const STEPS: { title: string; short: string; fields: FieldPath<Values>[] }[] = [
   { title: 'Official registration details', short: 'Registration', fields: ['ngoOrigin', 'countryOfIncorporation', 'foreignRegistrationNumber', 'subcounty', 'issuingAuthority', 'legalEntityType', 'certificateIssueDate', 'permitIssueDate', 'licenceIssueDate', 'ursbNumber', 'ngoBureauNumber', 'certificateNumber', 'permitNumber', 'permitExpiry', 'cboRegistrationNumber', 'registrationDistrict', 'legalRegistrationNumber', 'licenceType', 'licensingAuthority', 'licenceNumber', 'licenceExpiry'] },
   { title: 'Services provided', short: 'Services', fields: ['categories', 'services'] },
   { title: 'Service delivery', short: 'Delivery', fields: ['districtsServed', 'communitiesServed', 'operatingHours', 'availability', 'capacity', 'locationVisibility', 'acceptsPublicEnquiries', 'requiresReferral'] },
-  { title: 'Account administrator', short: 'Account', fields: ['fullName', 'adminEmail', 'adminPhone', 'password', 'confirm'] },
+  { title: 'Account administrator', short: 'Account', fields: ['fullName', 'identityKind', 'identityNumber', 'adminEmail', 'adminPhone', 'password', 'confirm'] },
   { title: 'Review and submit', short: 'Review', fields: [] },
 ];
 
@@ -149,6 +156,7 @@ const SERVER_FIELDS: Record<string, string> = {
   'organization.districtsServed': 'districtsServed', 'organization.location.latitude': 'latitude', 'organization.location.longitude': 'longitude',
   'organization.location.visibility': 'locationVisibility', 'organization.delivery.operatingHours': 'operatingHours',
   'contact.fullName': 'fullName', 'contact.email': 'adminEmail', 'contact.phone': 'adminPhone', 'contact.password': 'password',
+  'contact.identityKind': 'identityKind', 'contact.identityNumber': 'identityNumber',
 };
 const REGISTRATION_FIELD = /^organization\.registration\.(\w+)$/;
 const SERVICE_FIELD = /^organization\.services\.(\d+)\.(\w+)$/;
@@ -199,7 +207,7 @@ function toRequest(x: Values): OrganisationRegistrationRequest {
         acceptsPublicEnquiries: x.acceptsPublicEnquiries === 'yes', requiresReferral: x.requiresReferral === 'yes',
       },
     },
-    contact: { fullName: x.fullName, email: x.adminEmail, phone: x.adminPhone, password: x.password },
+    contact: { fullName: x.fullName, email: x.adminEmail, phone: x.adminPhone, password: x.password, identityKind: x.identityKind, identityNumber: x.identityNumber },
   };
 }
 
@@ -247,7 +255,7 @@ export function RegisterPage() {
       legalRegistrationNumber: '', licenceType: '', licensingAuthority: '', licenceNumber: '', licenceExpiry: '',
       categories: [], services: [],
       districtsServed: [], communitiesServed: '', operatingHours: '', availability: '', capacity: '', locationVisibility: '', acceptsPublicEnquiries: '', requiresReferral: '',
-      fullName: '', adminEmail: '', adminPhone: '', password: '', confirm: '',
+      fullName: '', identityKind: 'NATIONAL_ID', identityNumber: '', adminEmail: '', adminPhone: '', password: '', confirm: '',
     },
   });
   const services = useFieldArray({ control: form.control, name: 'services' });
@@ -563,8 +571,12 @@ export function RegisterPage() {
 
                 {step === 4 && (
                   <>
-                    <p className="text-sm text-ink-muted">This person manages the organisation’s Mirembe account and is the contact for verification.</p>
-                    <TextField control={form.control} name="fullName" label="Full name" autoComplete="name" />
+                    <p className="text-sm text-ink-muted">This person manages the organisation’s Mirembe account. The identity number is kept for the administrator, who compares it with the card. It is not looked up in a national registry, and the same number cannot open a second account.</p>
+                    <TextField control={form.control} name="fullName" label="Full name, as on the identity card" autoComplete="name" />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <SelectField control={form.control} name="identityKind" label="Identity document" options={[{ value: 'NATIONAL_ID', label: 'National ID' }, { value: 'PASSPORT', label: 'Passport' }, { value: 'REFUGEE_ID', label: 'Refugee ID' }]} />
+                      <TextField control={form.control} name="identityNumber" label="Identity number" autoComplete="off" description="National ID numbers are 14 letters and numbers." />
+                    </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <TextField control={form.control} name="adminEmail" label="Email" type="email" autoComplete="email" description="You will sign in with this email." />
                       <TextField control={form.control} name="adminPhone" label="Phone number" type="tel" autoComplete="tel" />
@@ -727,7 +739,7 @@ function ReviewStep({ v, type, goTo }: { v: Values; type: string; goTo: (step: n
         ['Districts', v.districtsServed.join(', ')], ['Communities', dash(v.communitiesServed)], ['Hours', v.operatingHours], ['Availability', availabilityInfo(v.availability).label],
         ['Capacity', dash(v.capacity)], ['On the public map', v.locationVisibility === 'APPROXIMATE' ? 'General area only' : 'Exact location'], ['Public enquiries', v.acceptsPublicEnquiries === 'yes' ? 'Accepted' : 'Not accepted'], ['Referral needed', v.requiresReferral === 'yes' ? 'Yes' : 'No'],
       ]} />
-      <Review title="Contact information" onEdit={() => goTo(4)} rows={[['Administrator', v.fullName], ['Sign-in email', v.adminEmail], ['Administrator phone', v.adminPhone]]} />
+      <Review title="Contact information" onEdit={() => goTo(4)} rows={[['Administrator', v.fullName], ['Identity', `${v.identityKind === 'PASSPORT' ? 'Passport' : v.identityKind === 'REFUGEE_ID' ? 'Refugee ID' : 'National ID'} ${v.identityNumber}`], ['Sign-in email', v.adminEmail], ['Administrator phone', v.adminPhone]]} />
       <p className="flex gap-2.5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 ring-1 ring-amber-100">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600" />
         <span>Your organisation will be <strong>pending verification</strong> until a Mirembe administrator approves it. It will not appear in Find Support, or receive referrals, until then.</span>

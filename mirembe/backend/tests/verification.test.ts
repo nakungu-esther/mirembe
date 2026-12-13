@@ -36,7 +36,7 @@ describe('PATCH /api/admin/organizations/:id/verify', () => {
     const { org, active, inactive } = await pendingOrgWithUsers();
     await prepareApprovedEvidence(org.id, admin.id);
 
-    const res = await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(token)).send({ status: 'VERIFIED', note: 'Certificate matches.' }).expect(200);
+    const res = await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(token)).send({ status: 'VERIFIED', note: 'Certificate matches.', registerChecked: true, personChecked: true }).expect(200);
     expect(res.body.data.verificationStatus).toBe('VERIFIED');
 
     const saved = await prisma.organization.findUniqueOrThrow({ where: { id: org.id } });
@@ -63,7 +63,7 @@ describe('PATCH /api/admin/organizations/:id/verify', () => {
     await prepareApprovedEvidence(org.id, admin.id);
     notifyControl.fail = true;
 
-    await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(token)).send({ status: 'VERIFIED', note: 'Evidence confirmed.' }).expect(200);
+    await api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(token)).send({ status: 'VERIFIED', note: 'Evidence confirmed.', registerChecked: true, personChecked: true }).expect(200);
 
     expect((await prisma.organization.findUniqueOrThrow({ where: { id: org.id } })).verificationStatus).toBe('VERIFIED');
     expect(await prisma.auditLog.count({ where: { entityId: org.id, action: 'organization.verified' } })).toBe(1);
@@ -77,7 +77,7 @@ describe('PATCH /api/admin/organizations/:id/verify', () => {
 
     await prepareApprovedEvidence(org.id, admin.id);
     const [a, b] = await Promise.all([
-      api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(token)).send({ status: 'VERIFIED', note: 'Evidence confirmed.' }),
+      api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(token)).send({ status: 'VERIFIED', note: 'Evidence confirmed.', registerChecked: true, personChecked: true }),
       api().patch(`/api/admin/organizations/${org.id}/verify`).set(bearer(token)).send({ status: 'REJECTED', note: 'Registration number not found.' }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);

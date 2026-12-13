@@ -23,6 +23,7 @@ import { actionLabel } from '@/constants/cbo';
 import { categoryLabel } from '@/constants/categories';
 import { REPORT_STATUS, REQUEST_STATUS, UNRESOLVED_REASON, VERIFICATION_STATUS } from '@/constants/status';
 import { useCurrentUser } from '@/contexts/AuthContext';
+import { useActionMutation } from '@/hooks/useActionMutation';
 import { useListState } from '@/hooks/useListState';
 import { cboService } from '@/services/cboService';
 import { ApiError } from '@/services/api';
@@ -211,11 +212,20 @@ export function CboReportsPage() {
 export function CboReportDetailPage() {
   const { id = '' } = useParams();
   const can = useCan();
+  const user = useCurrentUser();
   const q = useQuery({ queryKey: [...cboKeys.reports, id], queryFn: () => cboService.getReport(id) });
+  const accept = useActionMutation({
+    mutationFn: () => cboService.acceptReport(id),
+    success: 'Report accepted',
+    successDescription: 'The administrator can see that your organisation accepted it.',
+    invalidate: [cboKeys.reports, cboKeys.dashboard],
+  });
   if (q.isLoading) return <PageSkeleton />;
   if (q.error || !q.data) return <SectionCard><ErrorState error={q.error} title={q.error instanceof ApiError && q.error.isNotFound ? 'Report not found' : undefined} onRetry={() => void q.refetch()} /></SectionCard>;
   const r = q.data;
   const verified = !!r.verifiedAt || r.status === 'VERIFIED' || r.status === 'CONVERTED_TO_SUPPORT_REQUEST';
+  const acceptedBy = r.recipients?.find((row) => row.acceptedAt);
+  const acceptedByMe = acceptedBy?.organizationId === user.organization?.id;
 
   return (
     <>
@@ -225,11 +235,14 @@ export function CboReportDetailPage() {
             <span className="tabular text-sm font-semibold text-ink-subtle">{r.referenceNumber}</span>
             <StatusBadge meta={REPORT_STATUS[r.status]} />
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{(r.categories?.length ? r.categories : [r.category]).map((item) => categoryLabel(item)).join(', ')} in {r.community}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" />{[r.subcounty, r.district].filter(Boolean).join(', ')} · {pluralize(r.peopleAffected, 'person', 'people')}{r.urgency ? ` · ${r.urgency.toLowerCase()} urgency` : ''} · assigned {formatRelative(r.assignedAt)}</p>
         </div>
-        {r.readyForRequest && !r.supportRequest && can('CASES_MANAGE') && (
+        {r.readyForRequest && !r.supportRequest && can('CASES_MANAGE') && acceptedByMe && (
           <Button asChild variant="accent"><Link to={`/cbo/create-support-request?report=${r.id}`}><Plus /> Create support request</Link></Button>
+        )}
+        {!acceptedBy && r.status !== 'REJECTED' && r.status !== 'CONVERTED_TO_SUPPORT_REQUEST' && can('CASES_MANAGE') && (
+          <Button onClick={() => accept.mutate()} disabled={accept.isPending}>{accept.isPending ? 'Accepting…' : 'Accept this report'}</Button>
         )}
         {r.supportRequest && <Button asChild variant="outline"><Link to={`/cbo/support-requests/${r.supportRequest.id}`}>Open {r.supportRequest.referenceNumber} <ArrowRight /></Link></Button>}
       </header>
@@ -264,6 +277,8 @@ export function CboReportDetailPage() {
         </div>
         <div className="space-y-4">
           <SectionCard title="Verification">
+            {acceptedBy && !acceptedByMe && <p className="mb-3 text-sm text-ink">This report was accepted by {acceptedBy.organization.name}.</p>}
+            {acceptedByMe && <p className="mb-3 text-sm font-medium text-emerald-800">Your organisation accepted this report. The administrator can see that.</p>}
             {verified ? (
               <div className="space-y-2 text-sm">
                 <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-700"><BadgeCheck className="size-4" /> Verified by the administrator{r.verifiedAt ? ` on ${formatDate(r.verifiedAt)}` : ''}</p>

@@ -3,7 +3,7 @@ import type { Prisma, ReportStatus } from '@prisma/client';
 import type { z } from 'zod';
 import { links } from '../utils/links.js';
 import { prisma } from '../lib/prisma.js';
-import { badRequest, invalidState, notFound } from '../utils/errors.js';
+import { badRequest, conflict, invalidState, notFound } from '../utils/errors.js';
 import { nextReference } from '../utils/reference.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { audit } from './audit.service.js';
@@ -20,20 +20,45 @@ function issueTrackingCode() {
 }
 
 export async function submitReport(input: z.infer<typeof submitReportBody>, ip?: string) {
-  const { website: _honeypot, consent: _consent, language, ...data } = input;
+  const { website: _honeypot, consent: _consent, language, cboIds, category, categories: picked, ...data } = input;
+  const categories = [...new Set(picked?.length ? picked : category ? [category] : [])];
   const tracking = issueTrackingCode();
+  const chosen = [...new Set(cboIds ?? [])];
   return prisma.$transaction(async (tx) => {
+    const recipients = chosen.length === 0 ? [] : await tx.organization.findMany({
+      where: {
+        id: { in: chosen }, type: 'CBO', verificationStatus: 'VERIFIED',
+      },
+      select: { id: true, name: true },
+    });
+    if (recipients.length !== chosen.length) throw badRequest('Choose verified community organisations.');
     const referenceNumber = await nextReference(tx, 'MIR');
     const report = await tx.publicReport.create({
-      data: { ...data, referenceNumber, consentToShare: true, trackingCodeHash: tracking.hash, submittedLanguage: language ?? 'en' },
+      data: {
+        ...data, category: categories[0]!, categories, referenceNumber, consentToShare: true, trackingCodeHash: tracking.hash, submittedLanguage: language ?? 'en',
+        ...(recipients.length > 0 && { status: 'ASSIGNED', assignedCboId: recipients[0]!.id, assignedAt: new Date() }),
+      },
     });
-    await audit(tx, { actorId: null, action: 'report.submitted', entityType: 'PublicReport', entityId: report.id, ipAddress: ip, metadata: { referenceNumber } });
+    if (recipients.length > 0) {
+      await tx.reportRecipient.createMany({ data: recipients.map((cbo) => ({ reportId: report.id, organizationId: cbo.id })) });
+    }
+    await audit(tx, { actorId: null, action: 'report.submitted', entityType: 'PublicReport', entityId: report.id, ipAddress: ip, metadata: { referenceNumber, categories, cboIds: recipients.map((cbo) => cbo.id) } });
+    const help = categories.map((item) => item.toLowerCase().replaceAll('_', ' ')).join(', ');
+    const sentTo = recipients.length ? ` Sent to ${recipients.map((cbo) => cbo.name).join(', ')}.` : '';
     await notifyAdmins(tx, {
       type: 'REPORT_SUBMITTED',
       title: 'New community report',
-      message: `${referenceNumber}: ${data.category.toLowerCase()} need in ${data.community}, ${data.district} (${data.urgency.toLowerCase()} urgency). It is not verified.`,
+      message: `${referenceNumber}: ${help} in ${data.community}, ${data.district} (${data.urgency.toLowerCase()} urgency).${sentTo} It is not verified.`,
       link: links.adminReport(report.id),
     });
+    for (const cbo of recipients) {
+      await notifyOrganization(tx, cbo.id, {
+        type: 'REPORT_ASSIGNED',
+        title: 'New report sent to you',
+        message: `${referenceNumber}: please follow up in ${data.community}, ${data.district}. The administrator still confirms the need before you can ask NGOs for help.`,
+        link: links.cboReport(report.id),
+      });
+    }
     return { referenceNumber, trackingCode: tracking.code, status: report.status, submittedAt: report.createdAt };
   });
 }
@@ -102,8 +127,13 @@ const reportListSelect = {
   assignedCbo: { select: { id: true, name: true } },
 } satisfies Prisma.PublicReportSelect;
 
+/** A CBO sees a report it was assigned, including one sent to several CBOs at once. */
+export const reportsForCbo = (cboId: string): Prisma.PublicReportWhereInput => ({
+  OR: [{ assignedCboId: cboId }, { recipients: { some: { organizationId: cboId } } }],
+});
+
 export async function listReports(q: z.infer<typeof reportListQuery>, scope?: { cboId: string }) {
-  const where: Prisma.PublicReportWhereInput = { ...reportWhere(q), ...(scope && { assignedCboId: scope.cboId }) };
+  const where: Prisma.PublicReportWhereInput = scope ? { AND: [reportWhere(q), reportsForCbo(scope.cboId)] } : reportWhere(q);
   const [items, total] = await Promise.all([
     prisma.publicReport.findMany({ where, orderBy: { [q.sortBy]: q.sortOrder }, ...pageArgs(q), select: reportListSelect }),
     prisma.publicReport.count({ where }),
@@ -123,6 +153,7 @@ const reportDetailInclude = {
   verifiedBy: { select: { id: true, fullName: true } },
   verifications: { orderBy: { createdAt: 'desc' }, include: { verifiedBy: { select: { id: true, fullName: true } } } },
   supportRequest: { select: { id: true, referenceNumber: true, status: true, title: true } },
+  recipients: { orderBy: { createdAt: 'asc' }, select: { organizationId: true, acceptedAt: true, organization: { select: { id: true, name: true } } } },
 } satisfies Prisma.PublicReportInclude;
 
 export async function getReportForAdmin(id: string) {
@@ -183,6 +214,11 @@ export async function assignReport(id: string, input: z.infer<typeof assignRepor
       },
       include: { assignedCbo: { select: { id: true, name: true } } },
     });
+    await tx.reportRecipient.upsert({
+      where: { reportId_organizationId: { reportId: id, organizationId: cbo.id } },
+      create: { reportId: id, organizationId: cbo.id },
+      update: {},
+    });
     await audit(tx, { actorId: actor.id, action: previousCboId ? 'report.reassigned' : 'report.assigned', entityType: 'PublicReport', entityId: id, ipAddress: ip, metadata: { cboId: cbo.id, previousCboId, verified: !!input.verificationNotes && !report.verifiedAt } });
     await notifyOrganization(tx, cbo.id, {
       type: 'REPORT_ASSIGNED',
@@ -198,7 +234,7 @@ export async function assignReport(id: string, input: z.infer<typeof assignRepor
 
 /** Loads a report only if it is assigned to the caller's organisation; otherwise it does not exist for them. */
 async function getOwnedReport(id: string, cboId: string) {
-  const report = await prisma.publicReport.findFirst({ where: { id, assignedCboId: cboId }, include: reportDetailInclude });
+  const report = await prisma.publicReport.findFirst({ where: { id, ...reportsForCbo(cboId) }, include: reportDetailInclude });
   if (!report) throw notFound('Report');
   return hideTrackingCode(report);
 }
@@ -210,6 +246,7 @@ const CBO_HISTORY: Record<string, string> = {
   'report.assigned': 'Assigned to your organisation',
   'report.reassigned': 'Reassigned',
   'report.verified': 'Verified by the administrator',
+  'report.accepted': 'Accepted by your organisation',
   'case.verification_recorded': 'Field verification recorded',
   'support_request.created': 'Support request created',
 };
@@ -229,6 +266,43 @@ export async function getReportForCbo(id: string, user: OrgUser) {
   // Administrators' review notes about the report are kept, but who verified it is not shown to the CBO.
   const { verifiedBy: _by, reviewedBy: _rb, assignedBy: _ab, ...rest } = report;
   return { ...rest, readyForRequest: isReadyForRequest(report), history };
+}
+
+/** A CBO takes the report. The administrator sees which organisation accepted it. Only one can. */
+export async function acceptReport(id: string, user: OrgUser, ip?: string) {
+  return prisma.$transaction(async (tx) => {
+    const report = await tx.publicReport.findFirst({
+      where: { id, ...reportsForCbo(user.organizationId) },
+      include: { recipients: { select: { organizationId: true, acceptedAt: true, organization: { select: { name: true } } } } },
+    });
+    if (!report) throw notFound('Report');
+    if (report.status === 'REJECTED' || report.status === 'CONVERTED_TO_SUPPORT_REQUEST') {
+      throw invalidState('This report can no longer be accepted');
+    }
+    const taken = report.recipients.find((row) => row.acceptedAt && row.organizationId !== user.organizationId);
+    if (taken) throw conflict(`This report was already accepted by ${taken.organization.name}.`);
+    const mine = report.recipients.find((row) => row.organizationId === user.organizationId);
+    if (mine?.acceptedAt) return hideTrackingCode(await tx.publicReport.findFirstOrThrow({ where: { id }, include: reportDetailInclude }));
+    const org = await tx.organization.findUniqueOrThrow({ where: { id: user.organizationId }, select: { id: true, name: true, type: true, verificationStatus: true } });
+    if (org.type !== 'CBO' || org.verificationStatus !== 'VERIFIED') throw badRequest('Only a verified community organisation can accept a report');
+    await tx.reportRecipient.upsert({
+      where: { reportId_organizationId: { reportId: id, organizationId: org.id } },
+      create: { reportId: id, organizationId: org.id, acceptedAt: new Date() },
+      update: { acceptedAt: new Date() },
+    });
+    await tx.publicReport.update({
+      where: { id },
+      data: { status: report.status === 'SUBMITTED' || report.status === 'UNDER_REVIEW' ? 'ASSIGNED' : report.status, assignedCboId: org.id, assignedAt: report.assignedAt ?? new Date() },
+    });
+    await audit(tx, { actorId: user.id, action: 'report.accepted', entityType: 'PublicReport', entityId: id, ipAddress: ip, metadata: { cboId: org.id, cboName: org.name } });
+    await notifyAdmins(tx, {
+      type: 'REPORT_ASSIGNED',
+      title: 'Report accepted by a CBO',
+      message: `${report.referenceNumber} was accepted by ${org.name}.`,
+      link: links.adminReport(id),
+    });
+    return hideTrackingCode(await tx.publicReport.findFirstOrThrow({ where: { id }, include: reportDetailInclude }));
+  });
 }
 
 /**

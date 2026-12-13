@@ -20,7 +20,7 @@ const rehabRegistration = (suffix: string, visibility: 'EXACT' | 'APPROXIMATE' =
     services: [{ name: 'Residential recovery', category: 'REHABILITATION', description: 'Twelve-week residential programme.' }],
     delivery: { districtsServed: ['Gulu', 'Amuru'], operatingHours: 'Mon–Fri 8–5', availability: 'LIMITED', acceptsPublicEnquiries: true, requiresReferral: true },
   },
-  contact: { fullName: `Rehab ${suffix}`, email: `user-${suffix}@rehab.dev`, phone: '+256 700 222222', password: 'Register123' },
+  contact: { fullName: `Rehab ${suffix}`, email: `user-${suffix}@rehab.dev`, phone: '+256 700 222222', password: 'Register123', identityKind: 'NATIONAL_ID', identityNumber: `CF${suffix.toUpperCase().padEnd(12, '1').slice(0, 12)}` },
 });
 
 describe('Rehabilitation centres', () => {
@@ -42,7 +42,7 @@ describe('Rehabilitation centres', () => {
     const adminToken = await login(admin.email);
     const { prepareApprovedEvidence } = await import('./helpers.js');
     await prepareApprovedEvidence(user.organizationId!, admin.id);
-    await api().patch(`/api/admin/organizations/${user.organizationId}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED', note: 'Evidence confirmed.' }).expect(200);
+    await api().patch(`/api/admin/organizations/${user.organizationId}/verify`).set(bearer(adminToken)).send({ status: 'VERIFIED', note: 'Evidence confirmed.', registerChecked: true, personChecked: true }).expect(200);
     const org = await prisma.organization.findUniqueOrThrow({ where: { id: user.organizationId! } });
     expect(org.verificationMethod).toBe('DOCUMENT_REVIEW');
     expect(org.verificationExpiresAt?.toISOString().slice(0, 10)).toBe(future(200));

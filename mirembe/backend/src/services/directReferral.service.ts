@@ -2,7 +2,7 @@ import { Prisma, ReferralStatus, SupportCategory, Urgency } from '@prisma/client
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { badRequest, conflict, invalidState, notFound } from '../utils/errors.js';
-import { links } from '../utils/links.js';
+import { links, PROVIDER_TYPES } from '../utils/links.js';
 import { pageArgs, pageMeta } from '../utils/pagination.js';
 import { optionalText, recordId } from '../validators/common.js';
 import { referralListQuery } from '../validators/supportRequest.validators.js';
@@ -71,9 +71,9 @@ export async function getDirect(id: string, user: OrgUser) {
 
 export async function listDirectProviders(category: SupportCategory) {
   return prisma.organization.findMany({
-    where: { type: 'NGO', verificationStatus: 'VERIFIED', services: { some: { isActive: true, category } } },
+    where: { type: { in: PROVIDER_TYPES }, verificationStatus: 'VERIFIED', services: { some: { isActive: true, category } } },
     orderBy: { name: 'asc' },
-    select: { id: true, name: true, district: true, services: { where: { isActive: true, category }, orderBy: { name: 'asc' }, select: serviceSelect } },
+    select: { id: true, name: true, type: true, district: true, services: { where: { isActive: true, category }, orderBy: { name: 'asc' }, select: serviceSelect } },
   });
 }
 
@@ -85,15 +85,15 @@ export async function createDirect(input: z.infer<typeof createDirectBody>, user
     return await prisma.$transaction(async (tx) => {
       const provider = await tx.service.findFirst({
         where: { id: serviceId, organizationId: ngoId, isActive: true, category: details.category,
-          organization: { type: 'NGO', verificationStatus: 'VERIFIED' } }, select: { id: true },
+          organization: { type: { in: PROVIDER_TYPES }, verificationStatus: 'VERIFIED' } }, select: { id: true, organization: { select: { type: true } } },
       });
-      if (!provider) throw badRequest('Choose an active service offered by the selected verified NGO');
+      if (!provider) throw badRequest('Choose an active service offered by the selected verified NGO or rehabilitation centre');
       if (alternativeForId) {
         const original = await tx.referral.findFirst({ where: { id: alternativeForId, ...own(user) } });
         if (!original) throw notFound('Referral');
         if (original.status !== 'DECLINED') throw invalidState('An alternative referral requires a declined referral');
         if (original.ngoId === ngoId || original.caseReference !== details.caseReference) {
-          throw badRequest('Choose a different NGO for the same case reference');
+          throw badRequest('Choose a different organisation for the same case reference');
         }
       }
       const files = await assertOwnFiles(tx, user.organizationId, documentIds, 'DIRECT_REFERRAL');
@@ -111,12 +111,12 @@ export async function createDirect(input: z.infer<typeof createDirectBody>, user
         task: { kind: 'FOLLOW_UP', idempotencyKey: `direct-follow-up:${referral.id}` },
       });
       await notifyOrganization(tx, ngoId, { type: 'REFERRAL_RECEIVED', title: 'New direct referral',
-        message: 'A community-based organisation sent you a direct referral.', link: links.referral('NGO', referral.id) });
+        message: 'A community-based organisation sent you a direct referral.', link: links.referral(provider.organization.type, referral.id) });
       return referral;
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      throw conflict('This NGO service already has a direct referral for this case reference');
+      throw conflict('This organisation already has a direct referral for this case reference');
     }
     throw error;
   }

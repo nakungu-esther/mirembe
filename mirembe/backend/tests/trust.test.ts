@@ -15,7 +15,7 @@ describe('trust and fraud controls', () => {
     await prisma.organization.update({ where: { id: first.org.id }, data: { registrationDetails: ngoRegistration('NGO-900') } });
     const res = await api().post('/api/auth/register').send({
       organization: { name: 'Second NGO', type: 'NGO', email: 'second@org.dev', district: 'Gulu', registration: ngoRegistration('ngo-900') },
-      contact: { fullName: 'Second User', email: 'second-user@org.dev', password: 'Register123' },
+      contact: { fullName: 'Second User', email: 'second-user@org.dev', password: 'Register123', identityKind: 'NATIONAL_ID', identityNumber: 'CM900000000002' },
     }).expect(409);
     expect(res.body.error.code).toBe('CONFLICT');
     expect(await prisma.organization.count()).toBe(1);

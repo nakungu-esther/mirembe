@@ -135,7 +135,7 @@ export function AdminReportDetailPage() {
             <StatusBadge meta={REPORT_STATUS[r.status]} />
             {r.urgency && <StatusBadge meta={URGENCY[r.urgency]} />}
           </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{categoryLabel(r.category)} need in {r.community}</h1>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[28px]">{(r.categories?.length ? r.categories : [r.category]).map((item) => categoryLabel(item)).join(', ')} in {r.community}</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted"><MapPin className="size-4" /> {[r.subcounty, `${r.district} district`].filter(Boolean).join(', ')} · {pluralize(r.peopleAffected, 'person', 'people')} affected · received {formatDateTime(r.createdAt)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -167,6 +167,21 @@ export function AdminReportDetailPage() {
               ? <Note tone="success" label={`By ${r.verifiedBy?.fullName ?? 'an administrator'} · ${formatDate(r.verifiedAt)}`}>{r.verificationNotes}</Note>
               : <p className="text-sm text-ink-muted">Not verified yet.{r.status === 'SUBMITTED' && ' Start the review first.'}</p>}
           </SectionCard>
+
+          {(r.recipients?.length ?? 0) > 0 && (
+            <SectionCard title="Community organisations" description="The same report was sent to the administrator and to these organisations.">
+              <ul className="divide-y divide-mist-200">
+                {r.recipients!.map((row) => (
+                  <li key={row.organizationId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="font-medium text-ink">{row.organization.name}</span>
+                    {row.acceptedAt
+                      ? <span className="text-emerald-800">Accepted {formatDate(row.acceptedAt)}</span>
+                      : <span className="text-ink-subtle">Not accepted yet</span>}
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
 
           {r.verifications.length > 0 && (
             <SectionCard title="Earlier field verifications" description="Recorded by the CBO before verification moved to administrators. Kept as history.">

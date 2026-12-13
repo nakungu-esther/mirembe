@@ -41,6 +41,15 @@ import type { CboReferralListItem } from '@/types/cbo';
 
 const DISPATCHABLE: SupportRequestStatus[] = ['OPEN', 'DISPATCHED', 'PARTIALLY_ACCEPTED', 'ACCEPTED', 'IN_PROGRESS', 'UNRESOLVED', 'ESCALATED'];
 
+type ProviderKind = 'NGO' | 'REHABILITATION_CENTRE';
+
+function providerLabel(count: number, types: Array<ProviderKind | undefined>) {
+  const known = types.filter((type): type is ProviderKind => type === 'NGO' || type === 'REHABILITATION_CENTRE');
+  if (known.length > 0 && known.every((type) => type === 'NGO')) return pluralize(count, 'NGO');
+  if (known.length > 0 && known.every((type) => type === 'REHABILITATION_CENTRE')) return pluralize(count, 'rehabilitation centre', 'rehabilitation centres');
+  return pluralize(count, 'organisation');
+}
+
 // ---------------------------------------------------------------- Multi-NGO referral wizard
 export function CboReferralWizardPage() {
   const [params, setParams] = useSearchParams();
@@ -54,7 +63,7 @@ export function CboReferralWizardPage() {
 
   return (
     <>
-      <PageHeader title="New multi-NGO referral" description="Send one support request to several NGOs at once. Each answers independently." />
+      <PageHeader title="Send the request" description="Choose NGOs or rehabilitation centres for the help this person needs. Each one answers on its own." />
       <Stepper current={current} />
       {!requestId ? (
         <ChooseRequest onChoose={(id) => { setSelected([]); setStep(2); setDone(null); setParams({ request: id }); }} />
@@ -72,7 +81,7 @@ export function CboReferralWizardPage() {
 }
 
 function Stepper({ current }: { current: number }) {
-  const steps = ['Support request', 'Choose NGOs', 'Review and send'];
+  const steps = ['Support request', 'Choose organisations', 'Review and send'];
   return (
     <ol className="mb-6 flex items-center gap-2 overflow-x-auto surface p-2">
       {steps.map((s, i) => {
@@ -115,7 +124,7 @@ function ChooseRequest({ onChoose }: { onChoose: (id: string) => void }) {
               <span className="min-w-0 flex-1">
                 <span className="tabular block text-xs font-semibold text-ink-subtle">{r.referenceNumber}</span>
                 <span className="block truncate font-medium text-ink">{r.title}</span>
-                <span className="block text-xs text-ink-muted">{r.referrals.length ? `Already sent to ${pluralize(r.referrals.length, 'NGO')}` : 'Not sent yet'}</span>
+                <span className="block text-xs text-ink-muted">{r.referrals.length ? `Already sent to ${pluralize(r.referrals.length, 'organisation')}` : 'Not sent yet'}</span>
               </span>
               <StatusBadge meta={REQUEST_STATUS[r.status]} size="sm" />
               <ArrowRight className="size-4 text-ink-subtle" />
@@ -151,46 +160,57 @@ function ChooseNgos({ request, selected, setSelected, onBack, onNext }: {
 }) {
   const [category, setCategory] = useState<SupportCategory | ''>('');
   const [includeFull, setIncludeFull] = useState(false);
+  const [kind, setKind] = useState<ProviderKind>(request.category === 'REHABILITATION' || request.category === 'COUNSELLING' ? 'REHABILITATION_CENTRE' : 'NGO');
   const q = useQuery({
     queryKey: [...cboKeys.ngos, 'eligible', request.id, category, includeFull],
     queryFn: () => cboService.eligibleNgos({ supportRequestId: request.id, category: category || undefined, availableOnly: !includeFull }),
   });
   const toggle = (id: string) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
-  const available = (q.data ?? []).filter((n) => !n.alreadyReferred);
-  const asked = (q.data ?? []).filter((n) => n.alreadyReferred);
+  const matching = (q.data ?? []).filter((n) => n.type === kind);
+  const available = matching.filter((n) => !n.alreadyReferred);
+  const asked = matching.filter((n) => n.alreadyReferred);
+  const kindName = kind === 'NGO' ? 'NGOs' : 'rehabilitation centres';
 
   return (
     <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_20rem]">
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 surface p-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-ink-muted">Matching on</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value as SupportCategory | '')} className="h-9 rounded-lg border border-input bg-white px-2.5 text-sm" aria-label="Category">
-              <option value="">{categoryLabel(request.category)} (request)</option>
-              {CATEGORIES.filter((c) => c.value !== request.category).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
-            <span className="text-ink-muted">in {request.district}</span>
+        <div className="flex flex-col gap-3 surface p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-ink-muted">Send this to</span>
+            <Button type="button" size="sm" variant={kind === 'NGO' ? 'default' : 'outline'} onClick={() => setKind('NGO')}>NGOs</Button>
+            <Button type="button" size="sm" variant={kind === 'REHABILITATION_CENTRE' ? 'default' : 'outline'} onClick={() => setKind('REHABILITATION_CENTRE')}>Rehabilitation centres</Button>
           </div>
-          <label className="flex items-center gap-2 text-sm text-ink-muted"><Switch checked={includeFull} onCheckedChange={setIncludeFull} /> Include NGOs with no capacity</label>
+          <p className="text-sm text-ink-muted">Choose the kind of organisation this need requires. You can switch and add the other kind before you send.</p>
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-ink-muted">Matching on</span>
+              <select value={category} onChange={(e) => setCategory(e.target.value as SupportCategory | '')} className="h-9 rounded-lg border border-input bg-white px-2.5 text-sm" aria-label="Category">
+                <option value="">{categoryLabel(request.category)} (request)</option>
+                {CATEGORIES.filter((c) => c.value !== request.category).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+              <span className="text-ink-muted">in {request.district}</span>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-ink-muted"><Switch checked={includeFull} onCheckedChange={setIncludeFull} /> Include organisations with no capacity</label>
+          </div>
         </div>
 
         {q.isLoading ? <div className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-xl bg-white" />)}</div> : q.error ? (
           <SectionCard><ErrorState error={q.error} onRetry={() => void q.refetch()} /></SectionCard>
         ) : available.length === 0 ? (
-          <SectionCard><EmptyState icon={HandHeart} title="No eligible NGOs found" description="No verified NGO offering this support is available. Try another category, include NGOs with no capacity, or check the NGO directory." /></SectionCard>
+          <SectionCard><EmptyState icon={HandHeart} title={`No eligible ${kindName} found`} description={kind === 'NGO' ? 'No verified NGO offering this support is available. Try another category, include organisations with no capacity, or switch to rehabilitation centres.' : 'No verified rehabilitation centre offering this support is available. Try another category, include organisations with no capacity, or switch to NGOs.'} /></SectionCard>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
             {available.map((n) => <NgoCard key={n.id} ngo={n} selected={selected.includes(n.id)} onToggle={() => toggle(n.id)} />)}
           </ul>
         )}
         {asked.length > 0 && (
-          <p className="text-sm text-ink-muted">Already asked: {asked.map((n) => `${n.name} (${n.referralStatus ? REFERRAL_STATUS[n.referralStatus].label.toLowerCase() : 'sent'})`).join(', ')}. An NGO cannot be asked twice for the same request.</p>
+          <p className="text-sm text-ink-muted">Already asked: {asked.map((n) => `${n.name} (${n.referralStatus ? REFERRAL_STATUS[n.referralStatus].label.toLowerCase() : 'sent'})`).join(', ')}. The same organisation cannot be asked twice for the same request.</p>
         )}
       </div>
       <div className="space-y-4">
         <RequestSummary request={request} />
         <div className="sticky bottom-4 rounded-xl bg-brand-800 p-4 text-mist-100 shadow-overlay xl:static">
-          <p className="text-sm"><span className="tabular text-2xl font-bold text-white">{selected.length}</span> {selected.length === 1 ? 'NGO' : 'NGOs'} selected</p>
+          <p className="text-sm"><span className="tabular text-2xl font-bold text-white">{selected.length}</span> selected</p>
           <div className="mt-3 flex gap-2">
             <Button variant="on-dark" size="sm" onClick={onBack}><ArrowLeft /> Back</Button>
             <Button variant="accent" size="sm" className="flex-1" disabled={selected.length === 0} onClick={onNext}>Review <ArrowRight /></Button>
@@ -235,17 +255,19 @@ function Review({ request, selected, onBack, onDone }: { request: SupportRequest
     queryKey: [...cboKeys.ngos, 'eligible', request.id, '', true],
     queryFn: () => cboService.eligibleNgos({ supportRequestId: request.id, availableOnly: false }),
   });
-  const names = useMemo(() => selected.map((id) => eligible.data?.find((n) => n.id === id)?.name ?? 'Selected NGO'), [selected, eligible.data]);
+  const chosen = useMemo(() => selected.map((id) => eligible.data?.find((n) => n.id === id)), [selected, eligible.data]);
+  const names = chosen.map((item) => item?.name ?? 'Selected organisation');
+  const sentTo = providerLabel(selected.length, chosen.map((item) => item?.type));
   const dispatch = useActionMutation({
     mutationFn: () => cboReferralService.dispatch(request.id, selected),
-    success: (r) => `Sent to ${pluralize(r.dispatched, 'NGO')}`,
+    success: (r) => `Sent to ${providerLabel(r.dispatched, chosen.map((item) => item?.type))}`,
     invalidate: [cboKeys.requests, cboKeys.dashboard, cboKeys.ngos],
     onSuccess: (r) => { setConfirming(false); onDone({ dispatched: r.dispatched, names }); },
     onError: () => { setConfirming(false); },
   });
   return (
     <div className="grid gap-4 *:min-w-0 xl:grid-cols-[1fr_20rem]">
-      <SectionCard title="Review and send" description="Each NGO receives its own referral and answers independently.">
+      <SectionCard title="Review and send" description="Each organisation receives its own referral and answers on its own.">
         <ul className="divide-y divide-mist-200 rounded-xl border border-mist-200">
           {names.map((n, i) => (
             <li key={selected[i]} className="flex items-center gap-3 px-4 py-3 text-sm">
@@ -257,16 +279,16 @@ function Review({ request, selected, onBack, onDone }: { request: SupportRequest
         </ul>
         <div className="mt-5 rounded-xl bg-mist-50 p-4 text-sm text-ink-muted ring-1 ring-mist-200">
           They have <strong className="text-ink">{request.responseWindowHours} hours</strong> to answer. If none accepts in that time, the request is flagged as unresolved and the administrator is alerted.
-          NGOs see the request details and your contact details, but not the reporter’s identity.
+          They see the request details and your contact details, but not the reporter’s identity.
         </div>
         <div className="mt-6 flex justify-between gap-2">
-          <Button variant="outline" onClick={onBack} disabled={dispatch.isPending}><ArrowLeft /> Change NGOs</Button>
-          <Button variant="accent" onClick={() => setConfirming(true)} disabled={dispatch.isPending}><Send /> Send to {pluralize(selected.length, 'NGO')}</Button>
+          <Button variant="outline" onClick={onBack} disabled={dispatch.isPending}><ArrowLeft /> Change selection</Button>
+          <Button variant="accent" onClick={() => setConfirming(true)} disabled={dispatch.isPending}><Send /> Send to {sentTo}</Button>
         </div>
       </SectionCard>
       <RequestSummary request={request} />
       <ConfirmDialog open={confirming} onOpenChange={setConfirming} pending={dispatch.isPending} tone="accent" onConfirm={() => dispatch.mutate()}
-        title={`Send ${request.referenceNumber} to ${pluralize(selected.length, 'NGO')}?`} description="Each NGO is notified immediately. This cannot be undone." confirmLabel="Send referrals" />
+        title={`Send ${request.referenceNumber} to ${sentTo}?`} description="Each organisation is notified immediately. This cannot be undone." confirmLabel="Send referrals" />
     </div>
   );
 }
@@ -276,7 +298,7 @@ function Dispatched({ request, result }: { request: SupportRequestDetail; result
     <div className="mx-auto max-w-xl rounded-2xl border border-mist-300 bg-white p-8 text-center shadow-raised sm:p-10">
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-brand-50 text-brand-600 ring-8 ring-brand-50/50"><CheckCircle2 className="size-7" /></span>
       <h2 className="mt-5 text-xl font-bold text-ink">Referrals sent</h2>
-      <p className="mt-2 text-ink-muted">{request.referenceNumber} was sent to {pluralize(result.dispatched, 'NGO')}: {result.names.join(', ')}. You will be notified as each one answers.</p>
+      <p className="mt-2 text-ink-muted">{request.referenceNumber} was sent to {providerLabel(result.dispatched, [])}: {result.names.join(', ')}. You will be notified as each one answers.</p>
       <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
         <Button asChild><Link to={`/cbo/support-requests/${request.id}`}>Track responses <ArrowRight /></Link></Button>
         <Button asChild variant="outline"><Link to="/cbo/referral-tracking">All referrals</Link></Button>

@@ -84,6 +84,7 @@ export const cboService = {
   listReports: async (f?: ListParams & { status?: ReportStatus | ReportStatus[]; ready?: boolean }) =>
     paged(await api.get<Paged<ReportListItem>>('/cbo/reports', { params: cleanParams({ ...f, ready: f?.ready === undefined ? undefined : String(f.ready) }) })),
   getReport: async (id: string) => data(await api.get<ApiData<ReportDetail>>(`/cbo/reports/${id}`)),
+  acceptReport: async (id: string) => data(await api.post<ApiData<ReportDetail>>(`/cbo/reports/${id}/accept`)),
 
   createSupportRequest: async (input: CreateSupportRequestInput) => data(await api.post<ApiData<SupportRequest>>('/cbo/support-requests', input)),
   listSupportRequests: async (f?: ListParams & { status?: SupportRequestStatus[] }) =>

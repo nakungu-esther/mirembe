@@ -170,12 +170,14 @@ export function AdminOrganizationDetailPage() {
     invalidate: [adminKeys.orgs, adminKeys.dashboard],
   });
   const [note, setNote] = useState('');
+  const [registerChecked, setRegisterChecked] = useState(false);
+  const [personChecked, setPersonChecked] = useState(false);
   const verify = useActionMutation({
-    mutationFn: () => adminService.verifyOrganization(id, decision!, note || undefined, decision === 'VERIFIED' && expiresAt ? expiresAt : undefined),
+    mutationFn: () => adminService.verifyOrganization(id, decision!, note || undefined, decision === 'VERIFIED' && expiresAt ? expiresAt : undefined, decision === 'VERIFIED' ? { registerChecked, personChecked } : undefined),
     success: (o) => (o.verificationStatus === 'VERIFIED' ? `${o.name} is verified` : o.verificationStatus === 'UNAVAILABLE' ? `Verification of ${o.name} marked unavailable` : `${o.name} was not approved`),
     successDescription: 'The organisation has been notified.',
     invalidate: [adminKeys.orgs, adminKeys.dashboard],
-    onSuccess: () => { setDecision(null); setNote(''); setExpiresAt(''); },
+    onSuccess: () => { setDecision(null); setNote(''); setExpiresAt(''); setRegisterChecked(false); setPersonChecked(false); },
   });
 
   if (q.isLoading) return <PageSkeleton />;
@@ -284,6 +286,7 @@ export function AdminOrganizationDetailPage() {
                   <li key={u.id} className="px-5 py-3 text-sm sm:px-6">
                     <p className="font-medium text-ink">{u.fullName}{!u.isActive && <span className="ml-2 text-xs text-ink-subtle">deactivated</span>}</p>
                     <p className="text-xs text-ink-subtle">{u.email} · {u.lastLoginAt ? `signed in ${formatRelative(u.lastLoginAt)}` : 'never signed in'}</p>
+                    <p className="text-xs text-ink-muted">{u.identityNumber ? `${u.identityKind === 'PASSPORT' ? 'Passport' : u.identityKind === 'REFUGEE_ID' ? 'Refugee ID' : 'National ID'} ${u.identityNumber}` : 'No identity number on this account'}</p>
                   </li>
                 ))}
               </ul>
@@ -293,15 +296,27 @@ export function AdminOrganizationDetailPage() {
       </div>
 
       <ConfirmDialog open={!!decision} onOpenChange={(v) => !v && setDecision(null)} pending={verify.isPending} tone={decision === 'REJECTED' || decision === 'SUSPENDED' ? 'destructive' : 'default'}
-        confirmDisabled={note.trim().length < 5}
+        confirmDisabled={note.trim().length < 5 || (decision === 'VERIFIED' && (!registerChecked || !personChecked))}
         title={decision === 'SUSPENDED' ? `Suspend ${o.name}?` : decision === 'VERIFIED' ? `Verify ${o.name}?` : decision === 'UNAVAILABLE' ? `Mark verification of ${o.name} unavailable?` : `${o.verificationStatus === 'VERIFIED' ? 'Revoke verification for' : 'Reject'} ${o.name}?`}
         description={decision === 'VERIFIED'
-          ? `Confirm you have checked the registration documents with the issuing authority. They will be able to ${isNgo ? 'receive referrals' : 'be assigned reports and send referrals'} and appear in the public directory.`
+          ? 'A document that matches this form can still be forged. Approve only after the checks below. The organisation can then work on cases and appear in Find Support.'
           : decision === 'UNAVAILABLE'
             ? 'Use this when verification cannot be completed for now, for example because a registry cannot be reached. The organisation sees your explanation and can resubmit later.'
             : 'They will not be able to work on cases. Give the reason; the organisation will see it.'}
         confirmLabel={decision === 'SUSPENDED' ? 'Suspend verification' : decision === 'VERIFIED' ? 'Verify organisation' : decision === 'UNAVAILABLE' ? 'Mark unavailable' : o.verificationStatus === 'VERIFIED' ? 'Revoke' : 'Reject'} onConfirm={() => verify.mutate()}>
         <div className="space-y-4">
+          {decision === 'VERIFIED' && (
+            <div className="space-y-3 text-sm text-ink">
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={registerChecked} onChange={(event) => setRegisterChecked(event.target.checked)} />
+                <span>I opened the issuing register myself. This number is listed there, under this organisation’s name. I did not copy it only from the uploaded file.</span>
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={personChecked} onChange={(event) => setPersonChecked(event.target.checked)} />
+                <span>I confirmed the person. The identity card matches the account, or I reached the organisation through a contact from the register, not only through the phone or email on this form.</span>
+              </label>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="verify-note">{decision === 'VERIFIED' ? 'Note' : decision === 'UNAVAILABLE' ? 'Explanation' : 'Reason'} </Label>
             <Textarea id="verify-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />

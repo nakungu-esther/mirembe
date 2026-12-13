@@ -2,6 +2,7 @@ import type { InterventionStatus, ReferralStatus, SupportRequestStatus } from '@
 import { prisma } from '../lib/prisma.js';
 import { directContext, directContextSelect } from './referralContext.js';
 import { flagOverdueRequests } from './supportRequest.service.js';
+import { reportsForCbo } from './report.service.js';
 import type { OrgUser } from '../types/auth.js';
 
 const ACTIVE_REQUEST: SupportRequestStatus[] = ['OPEN', 'DISPATCHED', 'PARTIALLY_ACCEPTED', 'ACCEPTED', 'IN_PROGRESS', 'UNRESOLVED', 'ESCALATED'];
@@ -64,9 +65,9 @@ export async function cboDashboard(user: OrgUser, now = new Date()) {
     activeInterventions, completedOutcomes, unresolved, pendingMembership, byStatus, recentActivity, recentUpdates,
     outstandingResponses, followUps, overdueResponses, overdueInterventions, declinedReferrals,
   ] = await Promise.all([
-    prisma.publicReport.count({ where: { assignedCboId: org } }),
-    prisma.publicReport.count({ where: { assignedCboId: org, status: 'ASSIGNED', verifiedAt: null } }),
-    prisma.publicReport.count({ where: { assignedCboId: org, OR: [{ status: 'VERIFIED' }, { status: 'ASSIGNED', verifiedAt: { not: null } }] } }),
+    prisma.publicReport.count({ where: reportsForCbo(org) }),
+    prisma.publicReport.count({ where: { AND: [reportsForCbo(org), { status: 'ASSIGNED', verifiedAt: null }] } }),
+    prisma.publicReport.count({ where: { AND: [reportsForCbo(org), { OR: [{ status: 'VERIFIED' }, { status: 'ASSIGNED', verifiedAt: { not: null } }] }] } }),
     prisma.supportRequest.count({ where: { cboId: org, status: { in: ACTIVE_REQUEST } } }),
     prisma.supportRequest.count({ where: { cboId: org } }),
     prisma.referral.count({ where: { ...own, status: { in: AWAITING_RESPONSE } } }),

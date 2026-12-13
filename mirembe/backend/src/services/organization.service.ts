@@ -61,8 +61,14 @@ export async function registerOrganization(input: z.infer<typeof registerOrganiz
     for (const s of services) {
       createdServices.push(await tx.service.create({ data: { ...s, organizationId: org.id }, select: { id: true, name: true, category: true } }));
     }
+    const identityNumber = contact.identityNumber.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const identityTaken = await tx.user.findFirst({ where: { identityKind: contact.identityKind, identityNumber }, select: { id: true } });
+    if (identityTaken) throw conflict('This identity number is already registered to another account. Nothing new was saved.');
     const user = await tx.user.create({
-      data: { email: contact.email, fullName: contact.fullName, phone: contact.phone, passwordHash, role: organization.type, organizationId: org.id },
+      data: {
+        email: contact.email, fullName: contact.fullName, phone: contact.phone, passwordHash, role: organization.type, organizationId: org.id,
+        identityKind: contact.identityKind, identityNumber,
+      },
       select: { id: true, email: true, fullName: true, role: true },
     });
     if (registration?.kind === 'NGO' && registration.ursbNumber) {
@@ -188,7 +194,7 @@ export async function adminGetOrganization(id: string) {
     where: { id },
     include: {
       ...orgDetailInclude,
-      users: { select: { id: true, fullName: true, email: true, isActive: true, lastLoginAt: true } },
+      users: { select: { id: true, fullName: true, email: true, isActive: true, lastLoginAt: true, identityKind: true, identityNumber: true } },
       verifiedBy: { select: { id: true, fullName: true } },
       verificationDocuments: { where: { withdrawnAt: null }, select: documentSelect, orderBy: { createdAt: 'desc' } },
     },
@@ -241,7 +247,7 @@ export async function verifyOrganization(id: string, input: z.infer<typeof verif
     }
     const result = await tx.organization.updateMany({ where: { id, verificationStatus: org.verificationStatus }, data });
     if (result.count === 0) throw invalidState('This organisation\'s verification status changed while you were reviewing it. Reload and try again.');
-    await audit(tx, { actorId: actor.id, action: `organization.${input.status.toLowerCase()}`, entityType: 'Organization', entityId: id, ipAddress: ip, metadata: { from: org.verificationStatus, to: input.status, note: input.note ?? null } });
+    await audit(tx, { actorId: actor.id, action: `organization.${input.status.toLowerCase()}`, entityType: 'Organization', entityId: id, ipAddress: ip, metadata: { from: org.verificationStatus, to: input.status, note: input.note ?? null, registerChecked: input.registerChecked ?? null, personChecked: input.personChecked ?? null } });
     return tx.organization.findUniqueOrThrow({ where: { id } });
   });
 

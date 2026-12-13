@@ -23,6 +23,7 @@ export const listReports = async (req: Request, res: Response) => {
   paged(res, await reports.listReports(reportListQuery.parse(req.query), { cboId: currentOrgUser(req).organizationId }));
 };
 export const getReport = async (req: Request, res: Response) => { ok(res, await reports.getReportForCbo(id(req), currentOrgUser(req))); };
+export const acceptReport = async (req: Request, res: Response) => { ok(res, await reports.acceptReport(id(req), currentOrgUser(req), ipOf(req))); };
 
 // Support requests
 export const createSupportRequest = async (req: Request, res: Response) => {

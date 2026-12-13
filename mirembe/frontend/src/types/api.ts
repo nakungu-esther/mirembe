@@ -141,7 +141,7 @@ export interface Organization {
   updatedAt: ISODate;
   services?: Service[];
   _count?: { users: number; assignedReports: number; referrals: number; supportRequests: number };
-  users?: { id: string; fullName: string; email: string; isActive: boolean; lastLoginAt: ISODate | null }[];
+  users?: { id: string; fullName: string; email: string; isActive: boolean; lastLoginAt: ISODate | null; identityKind?: 'NATIONAL_ID' | 'PASSPORT' | 'REFUGEE_ID' | null; identityNumber?: string | null }[];
   verifiedBy?: PersonRef | null;
   workflow?: import('@/components/verification/VerificationWorkflow').Workflow;
 }
@@ -234,6 +234,8 @@ export interface ReportListItem {
   id: string;
   referenceNumber: string;
   category: SupportCategory;
+  /** Every kind of help named on this report. Older reports only have `category`. */
+  categories?: SupportCategory[];
   district: string;
   subcounty?: string | null;
   community: string;
@@ -276,6 +278,7 @@ export interface ReportDetail extends ReportListItem {
   supportRequest: { id: string; referenceNumber: string; status: SupportRequestStatus; title: string } | null;
   verificationNotes?: string | null;
   verifiedBy?: PersonRef | null;
+  recipients?: { organizationId: string; acceptedAt: ISODate | null; organization: { id: string; name: string } }[];
   workflow?: import('@/components/verification/VerificationWorkflow').Workflow;
   /** CBO view only: verified by an administrator and not yet turned into a support request. */
   readyForRequest?: boolean;
