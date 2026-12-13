@@ -27,7 +27,7 @@ export function Logo({ to = '/', inverted = false, withTagline = false, classNam
     <Link to={to} className={cn('group inline-flex items-center gap-2.5 rounded-lg', className)} aria-label="Mirembe home">
       <LogoMark inverted={inverted} />
       <span className="flex flex-col leading-none">
-        <span className={cn('text-lg font-bold tracking-tight', inverted ? 'text-white' : 'text-ink')}>Mirembe</span>
+        <span className={cn('notranslate text-lg font-bold tracking-tight', inverted ? 'text-white' : 'text-ink')}>Mirembe</span>
         {withTagline && (
           <span className={cn('mt-1 text-[10.5px] font-medium tracking-wide', inverted ? 'text-white/60' : 'text-ink-subtle')}>
             From Vulnerability to Possibility

@@ -14,7 +14,6 @@ import { initials } from '@/utils/format';
 import { Sidebar } from './Sidebar';
 import { NotificationMenu } from './NotificationMenu';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
-import { languageByCode } from '@/i18n/languages';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { translateText } from '@/i18n/translate';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
@@ -24,7 +23,7 @@ export interface RouteHandle { crumb?: string }
 
 export function DashboardLayout() {
   const user = useCurrentUser();
-  const language = useLanguage();
+  useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
   const pending = !!user.organization && user.organization.verificationStatus !== 'VERIFIED';
@@ -42,14 +41,13 @@ export function DashboardLayout() {
         </SheetContent>
       </Sheet>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-mist-200/80 bg-white/80 px-3 backdrop-blur-md sm:px-6 lg:px-8">
-        <Button variant="ghost" size="icon-sm" className="-ml-1 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
+      <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center gap-2 border-b border-mist-200/80 bg-white/80 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-6 lg:px-8">
+        <Button variant="ghost" size="icon-lg" className="-ml-1 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
           <Menu className="size-5" />
         </Button>
         <Breadcrumbs />
-        <div className="ml-auto flex items-center gap-1.5">
-          {!languageByCode(language).complete && <p className="hidden max-w-56 truncate text-[11px] text-ink-subtle xl:block" title={translateText('This language is not fully translated yet. Missing text is shown in English.')}>{translateText('This language is not fully translated yet. Missing text is shown in English.')}</p>}
-          <LanguageSwitcher />
+        <div className="ml-auto flex min-w-0 items-center gap-1.5">
+          <LanguageSwitcher className="w-[7.25rem] sm:w-36" />
           <NotificationMenu />
           <UserMenu />
         </div>

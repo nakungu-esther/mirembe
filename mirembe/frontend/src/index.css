@@ -334,6 +334,24 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
+/* Google’s translator bar is hidden. The language menu in the header chooses the language. */
+.google-translate-host,
+iframe.skiptranslate,
+.goog-te-banner-frame {
+  display: none !important;
+}
+/* Translated labels keep the header font size and stay inside the bar. */
+.public-header font {
+  font-size: inherit !important;
+}
+html,
+body {
+  overflow-x: clip;
+}
+body {
+  top: 0 !important;
+}
+
 /* Hero backdrop: a faint field of small hearts that drifts slowly, fading out towards the edges. */
 .hero-pattern {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132' viewBox='0 0 88 88'%3E%3Cg fill='%237444B0'%3E%3Cpath d='M22 30c-4-3-7-5.5-7-8.6C15 19 16.8 17 19.2 17c1.3 0 2.3.7 2.8 1.7.5-1 1.5-1.7 2.8-1.7 2.4 0 4.2 2 4.2 4.4 0 3.1-3 5.6-7 8.6z' opacity='.5'/%3E%3Cpath d='M66 74c-3-2.3-5.2-4.2-5.2-6.5 0-1.8 1.4-3.3 3.1-3.3 1 0 1.7.5 2.1 1.3.4-.8 1.1-1.3 2.1-1.3 1.7 0 3.1 1.5 3.1 3.3 0 2.3-2.2 4.2-5.2 6.5z' opacity='.35'/%3E%3C/g%3E%3C/svg%3E");

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import i18n from './index';
+import { loadGoogleTranslate } from './googleTranslate';
 import { languageByCode } from './languages';
 
 const LanguageContext = createContext('en');
@@ -18,6 +19,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     const preferred = languageByCode(stored ?? i18n.language).code;
     if (languageByCode(i18n.language).code !== preferred) void i18n.changeLanguage(preferred);
     apply();
+    loadGoogleTranslate();
     i18n.on('languageChanged', apply);
     return () => {
       i18n.off('languageChanged', apply);

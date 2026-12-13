@@ -13,9 +13,11 @@
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
     "test": "vitest run",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:watch": "vitest",
     "db:seed:admin": "prisma db seed",
-    "db:seed:statistics": "tsx prisma/seedStatistics.ts"
+    "db:seed:statistics": "tsx prisma/seedStatistics.ts",
+    "db:seed:sources": "tsx prisma/seedTrustedSources.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

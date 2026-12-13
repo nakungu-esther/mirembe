@@ -13,15 +13,21 @@ export interface LanguageDefinition {
   intlLocale: string;
   /** True only when the catalogues are professionally verified and complete. */
   complete: boolean;
+  /**
+   * Google Translate language code.
+   * Runyankole itself is not in Google Translate. Rukiga (`cgg`) is the language Google does offer.
+   * Null when Google has no model to use.
+   */
+  googleCode: string | null;
 }
 
 export const LANGUAGES: LanguageDefinition[] = [
-  { code: 'en', endonym: 'English', englishName: 'English', intlLocale: 'en-UG', complete: true },
-  { code: 'lg', endonym: 'Luganda', englishName: 'Luganda', intlLocale: 'lg', complete: false },
-  { code: 'nyn', endonym: 'Runyankole', englishName: 'Runyankole', intlLocale: 'nyn', complete: false },
-  { code: 'teo', endonym: 'Ateso', englishName: 'Ateso', intlLocale: 'teo', complete: false },
-  { code: 'ach', endonym: 'Acholi', englishName: 'Acholi', intlLocale: 'ach', complete: false },
-  { code: 'sw', endonym: 'Kiswahili', englishName: 'Swahili', intlLocale: 'sw', complete: false },
+  { code: 'en', endonym: 'English', englishName: 'English', intlLocale: 'en-UG', complete: true, googleCode: 'en' },
+  { code: 'lg', endonym: 'Luganda', englishName: 'Luganda', intlLocale: 'lg', complete: false, googleCode: 'lg' },
+  { code: 'nyn', endonym: 'Runyankole', englishName: 'Runyankole', intlLocale: 'nyn', complete: false, googleCode: 'cgg' },
+  { code: 'teo', endonym: 'Ateso', englishName: 'Ateso', intlLocale: 'teo', complete: false, googleCode: null },
+  { code: 'ach', endonym: 'Acholi', englishName: 'Acholi', intlLocale: 'ach', complete: false, googleCode: 'ach' },
+  { code: 'sw', endonym: 'Kiswahili', englishName: 'Swahili', intlLocale: 'sw', complete: false, googleCode: 'sw' },
 ];
 
 export const LANGUAGE_CODES = LANGUAGES.map((language) => language.code);

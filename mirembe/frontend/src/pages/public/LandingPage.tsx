@@ -4,7 +4,6 @@ import {
   Compass, Mail, Map as MapIcon, MapPin, MessageCircle, Phone, Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Reveal } from '@/components/common/Reveal';
 import { FindSupportSearch, type SupportSearchValues } from '@/components/directory/FindSupportSearch';
 import { directorySearch, SEARCHED } from '@/hooks/useDirectoryQuery';
@@ -24,6 +23,7 @@ export function LandingPage() {
   return (
     <>
       <Hero />
+      <Assurance />
       <FindSupport />
       <About />
       <HowItWorks />
@@ -57,9 +57,9 @@ function Hero() {
             Find verified organisations near you in Uganda, or report a need so a local group can follow up.
             You don’t need an account.
           </p>
-          <div className="mt-5 flex flex-wrap gap-2.5 motion-safe:animate-rise [animation-delay:240ms]">
-            <Button asChild size="lg"><Link to="/find-support"><Search aria-hidden="true" /> Find support</Link></Button>
-            <Button asChild size="lg" variant="outline" className="bg-white"><Link to="/report">Report a need <ArrowRight aria-hidden="true" /></Link></Button>
+          <div className="mt-5 flex flex-col gap-2.5 motion-safe:animate-rise [animation-delay:240ms] sm:flex-row sm:flex-wrap">
+            <Button asChild size="lg" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"><Link to="/find-support"><Search aria-hidden="true" /> Find support</Link></Button>
+            <Button asChild size="lg" variant="outline" className="h-auto min-h-11 w-full whitespace-normal bg-white sm:w-auto"><Link to="/report">Report a need <ArrowRight aria-hidden="true" /></Link></Button>
           </div>
           <Link to="/track" className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-md text-sm font-semibold text-brand-700 underline-offset-4 hover:underline motion-safe:animate-rise [animation-delay:300ms]">
             Track your report <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -70,7 +70,7 @@ function Hero() {
           <div className="relative overflow-hidden rounded-[37%_61%_59%_30%/39%_45%_55%_47%] bg-brand-100 motion-safe:transition-[border-radius,translate] motion-safe:duration-700 motion-safe:ease-in-out motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rounded-[47%_53%_47%_38%/35%_52%_48%_53%]">
             <img src="/images/student-returning-to-school.jpg" alt="Illustrated story of a pregnant Ugandan student sitting alone, then studying at school with a local mentor" width={1448} height={1086}
               className="aspect-[16/11] w-full object-cover object-[50%_47%] motion-safe:animate-ken-burns lg:aspect-[6/5]" fetchPriority="high" />
-            <div className="absolute bottom-[12%] left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-800 shadow-lg sm:gap-2.5 sm:px-4 sm:py-2 sm:text-sm">
+            <div className="absolute bottom-[12%] left-1/2 flex w-[min(92%,18rem)] -translate-x-1/2 items-center justify-center gap-2 rounded-full bg-white px-3 py-1.5 text-center text-xs leading-snug font-semibold text-brand-800 shadow-lg sm:gap-2.5 sm:px-4 sm:py-2 sm:text-sm">
               <img src="/images/mirembe-dove-mark.png" alt="" width={32} height={32} className="size-6 shrink-0 object-contain sm:size-8" />
               <span>Support found through Mirembe</span>
               <ArrowRight aria-hidden="true" className="hidden size-4 shrink-0 sm:block" />
@@ -147,9 +147,9 @@ function FindSupport() {
               <h2 className="text-2xl font-bold tracking-tight text-white sm:text-[2rem] sm:leading-tight">Find Organisations That Can Help You.</h2>
               <p className="mt-4 text-lg text-mist-100/75">Discover verified organisations, community groups and rehabilitation centres providing the support you or your community needs.</p>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <Button asChild variant="on-dark"><Link to="/find-support"><Search /> Search organisations</Link></Button>
-              <Button asChild variant="accent"><Link to="/find-support/map"><MapIcon /> Explore on map</Link></Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <Button asChild variant="on-dark" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"><Link to="/find-support"><Search /> Search organisations</Link></Button>
+              <Button asChild variant="accent" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"><Link to="/find-support/map"><MapIcon /> Explore on map</Link></Button>
             </div>
           </div>
           <FindSupportSearch className="mt-9" onSearch={go} />
@@ -212,44 +212,56 @@ function About() {
   );
 }
 
+function Assurance() {
+  const points = [
+    { title: 'No account needed', text: 'Anyone can search for help or report a need.' },
+    { title: 'Verified organisations', text: 'Only groups a Mirembe administrator has checked appear in the directory.' },
+    { title: 'You can follow it', text: 'A report comes back with a reference number.' },
+  ];
+  return (
+    <section aria-label="What to expect" className="mx-auto max-w-7xl px-5 pb-4 sm:px-8">
+      <ul className="grid gap-3 sm:grid-cols-3">
+        {points.map((point, index) => (
+          <li key={point.title} className="surface flex gap-3 p-4">
+            <span className="tabular grid size-8 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-semibold text-white">{index + 1}</span>
+            <span>
+              <span className="block text-sm font-semibold text-ink">{point.title}</span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-ink-muted">{point.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function HowItWorks() {
   return (
-    <section aria-labelledby="process-heading" className="scroll-mt-24 bg-[#fcfaf7] py-10 sm:py-14" id="how">
+    <section aria-labelledby="process-heading" className="scroll-mt-24 bg-[#fcfaf7] py-12 sm:py-16" id="how">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         <Reveal className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div>
-            <h2 id="process-heading" className="text-2xl font-semibold tracking-tight text-ink sm:text-[2rem]">What happens after you report a need?</h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
-              Choose a step below to see what happens next.
-            </p>
+            <p className="eyebrow">After you report</p>
+            <h2 id="process-heading" className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-[2rem]">Six steps, from the report to a confirmed outcome</h2>
           </div>
           <Link to="/how-it-works" className="group inline-flex min-h-10 items-center gap-2 rounded-md text-sm font-semibold text-brand-700 underline-offset-4 hover:underline">
             See the full process <ArrowRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
           </Link>
         </Reveal>
-
-        <Tabs defaultValue={STEPS[0].title} className="mt-5 gap-3">
-          <TabsList aria-label="Report steps" className="grid w-full grid-cols-2 gap-1.5 rounded-xl border border-brand-100 bg-brand-50 p-1.5 group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-3">
-            {STEPS.map((step, index) => (
-              <TabsTrigger key={step.title} value={step.title}
-                className="h-auto min-h-11 justify-start gap-2 px-2 py-2 text-left text-xs leading-snug whitespace-normal text-brand-800 hover:bg-white/75 data-[state=active]:bg-brand-700 data-[state=active]:text-white sm:px-3 sm:text-sm">
-                <span aria-hidden="true" className="tabular shrink-0">0{index + 1}</span>
-                <span>{step.title}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {STEPS.map((step, index) => (
-            <TabsContent key={step.title} value={step.title} className="rounded-xl border border-brand-100 bg-white p-3.5 sm:p-4">
-              <div className="flex items-start gap-3 motion-safe:animate-fade-up">
-                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-100 text-brand-700"><step.icon className="size-4.5" /></span>
-                <div>
-                  <h3 className="text-sm font-semibold text-ink sm:text-base">{index + 1}. {step.title}</h3>
-                  <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-ink-muted">{step.text}</p>
-                </div>
-              </div>
-            </TabsContent>
+            <li key={step.title} className="surface flex gap-4 p-5">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+                <step.icon aria-hidden="true" className="size-5" />
+              </span>
+              <span>
+                <span className="tabular text-[11px] font-semibold tracking-[0.12em] text-brand-600 uppercase">Step {index + 1}</span>
+                <span className="mt-1 block text-base font-semibold text-ink">{step.title}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-ink-muted">{step.text}</span>
+              </span>
+            </li>
           ))}
-        </Tabs>
+        </ol>
       </div>
     </section>
   );
@@ -270,7 +282,7 @@ function Categories() {
         <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {SERVICE_CATEGORIES.map((c, i) => (
             <Reveal key={c.value} delay={(i % 4) * 70}>
-              <Link to={`/find-support?category=${c.value}`} className="group relative flex h-full gap-4 overflow-hidden rounded-2xl bg-white p-5 shadow-card ring-1 ring-mist-300/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-raised hover:ring-brand-200">
+              <Link to={`/find-support?category=${c.value}`} className="group relative flex h-full gap-4 overflow-hidden rounded-2xl border border-mist-300/80 bg-white p-5 shadow-card transition-all duration-300 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-brand-600 hover:-translate-y-1 hover:shadow-raised hover:border-brand-200">
                 <span aria-hidden className="absolute -right-10 -bottom-10 size-28 rounded-full bg-brand-50 transition-transform duration-500 group-hover:scale-[2.2]" />
                 <span className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 transition-colors duration-300 group-hover:bg-brand-600 group-hover:text-white"><c.icon className="size-5" /></span>
                 <span className="relative min-w-0">

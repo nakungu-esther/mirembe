@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ROLE_HOME } from '@/constants/navigation';
 import { SITE } from '@/constants/site';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
-import { languageByCode } from '@/i18n/languages';
+import { OfflineBar } from '@/components/offline/OfflineBar';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { translateText } from '@/i18n/translate';
 import { cn } from '@/lib/utils';
@@ -32,9 +32,8 @@ export function PublicLayout() {
     const wanted = query ? new URLSearchParams(query).get('type') : null;
     return (wanted ?? null) === (path === '/find-support' ? type : null);
   };
-  const language = useLanguage();
+  useLanguage();
   const { user } = useAuth();
-  const incomplete = !languageByCode(language).complete;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -63,52 +62,54 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-mist-100">
       <a href="#main" className="sr-only z-50 rounded-lg bg-brand-600 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
-      <header className={cn('sticky top-0 z-40 border-b backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-300', scrolled ? 'border-mist-300/70 bg-white/85 shadow-[0_8px_30px_-18px_rgb(61_23_109/0.35)]' : 'border-transparent bg-mist-100/40')}>
-        <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
-          <Logo withTagline />
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+      <header className={cn('public-header sticky top-0 z-40 border-b border-mist-200/90 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md', scrolled && 'shadow-[0_8px_30px_-18px_rgb(61_23_109/0.35)]')}>
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+          <div className="flex min-h-14 items-center justify-between gap-2 py-2">
+            <Logo className="min-w-0 shrink" />
+            <div className="flex min-w-0 items-center justify-end gap-2">
+              <LanguageSwitcher className="w-[7.25rem] shrink sm:w-36" />
+              {user ? (
+                <Button asChild variant="outline" size="sm" className="hidden h-auto max-w-48 whitespace-normal px-2.5 py-1.5 text-center leading-snug lg:inline-flex"><Link to={ROLE_HOME[user.role]}>Go to workspace</Link></Button>
+              ) : (
+                <Button asChild variant="ghost" size="sm" className="hidden h-auto max-w-40 whitespace-normal px-2.5 py-1.5 text-center leading-snug lg:inline-flex"><Link to="/login">Sign in</Link></Button>
+              )}
+              <Button asChild size="sm" className="hidden h-auto max-w-48 whitespace-normal px-2.5 py-1.5 text-center leading-snug lg:inline-flex"><Link to="/report">Report a need <ArrowRight /></Link></Button>
+              <Button variant="ghost" size="icon-lg" className="lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Menu">
+                {open ? <X className="size-5" /> : <Menu className="size-5" />}
+              </Button>
+            </div>
+          </div>
+          <nav className="hidden flex-wrap items-center gap-x-1 gap-y-1 border-t border-mist-200/80 py-1.5 lg:flex" aria-label="Main">
             {NAV.map((l) => (
-              <Link key={l.to} to={l.to} aria-current={navActive(l.to) ? 'page' : undefined} className={cn('rounded-lg px-2.5 py-2 text-sm font-medium transition-colors', navActive(l.to) ? 'bg-brand-50 text-brand-800' : 'text-ink-muted hover:bg-white/70 hover:text-brand-800')}>
+              <Link key={l.to} to={l.to} aria-current={navActive(l.to) ? 'page' : undefined} className={cn('rounded-lg px-2.5 py-1.5 text-[13px] leading-snug font-medium transition-colors', navActive(l.to) ? 'bg-brand-50 text-brand-800' : 'text-ink-muted hover:bg-brand-50 hover:text-brand-800')}>
                 {translateText(l.label)}
               </Link>
             ))}
           </nav>
-          <div className="hidden items-center gap-2 lg:flex">
-            <LanguageSwitcher />
-            {user ? (
-              <Button asChild variant="outline" size="sm"><Link to={ROLE_HOME[user.role]}>Go to workspace</Link></Button>
-            ) : (
-              <Button asChild variant="ghost" size="sm"><Link to="/login">Sign in</Link></Button>
-            )}
-            <Button asChild size="sm"><Link to="/report">Report a need <ArrowRight /></Link></Button>
-          </div>
-          <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Menu">
-            {open ? <X className="size-5" /> : <Menu className="size-5" />}
-          </Button>
         </div>
         {open && (
-          <nav className="border-t border-mist-300 bg-mist-100 px-5 pt-3 pb-5 lg:hidden" aria-label="Mobile">
+          <nav className="border-t border-mist-300 bg-white px-5 pt-3 pb-5 lg:hidden" aria-label="Mobile">
             <ul className="space-y-0.5">
               {NAV.map((l) => (
-                <li key={l.to}><Link to={l.to} className="block rounded-lg px-3 py-2.5 text-[15px] font-medium text-ink hover:bg-brand-50">{translateText(l.label)}</Link></li>
+                <li key={l.to}><Link to={l.to} className="block min-h-11 rounded-lg px-3 py-3 text-base leading-snug font-medium text-ink hover:bg-brand-50">{translateText(l.label)}</Link></li>
               ))}
             </ul>
-            <div className="mt-4 flex flex-col gap-2">
-              <LanguageSwitcher />
-              {incomplete && <p className="text-xs leading-relaxed text-ink-muted">{translateText('This language is not fully translated yet. Missing text is shown in English.')}</p>}
+            <div className="mt-4">
+              <LanguageSwitcher className="w-full" />
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button asChild variant="outline">{user ? <Link to={ROLE_HOME[user.role]}>Workspace</Link> : <Link to="/login">Sign in</Link>}</Button>
-              <Button asChild><Link to="/report">Report a need</Link></Button>
+            <div className="mt-4 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+              <Button asChild variant="outline" className="h-auto min-h-11 w-full whitespace-normal px-2 py-2 text-center leading-snug">{user ? <Link to={ROLE_HOME[user.role]}>Workspace</Link> : <Link to="/login">Sign in</Link>}</Button>
+              <Button asChild className="h-auto min-h-11 w-full whitespace-normal px-2 py-2 text-center leading-snug"><Link to="/report">Report a need</Link></Button>
             </div>
           </nav>
         )}
       </header>
+      <OfflineBar />
 
       <main id="main" className="flex-1"><Outlet /></main>
 
       <footer className="bg-ink text-white/85">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 pb-[max(3rem,env(safe-area-inset-bottom))] sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
           <div>
             <Logo inverted withTagline />
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/60">

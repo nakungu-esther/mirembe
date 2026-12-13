@@ -13,6 +13,7 @@ export default function App() {
       <LanguageProvider>
         <AuthProvider>
           <TooltipProvider delayDuration={200}>
+            <div id="google_translate_element" className="google-translate-host" />
             <RouterProvider router={router} />
             <Toaster />
           </TooltipProvider>

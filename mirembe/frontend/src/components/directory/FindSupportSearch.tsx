@@ -150,7 +150,7 @@ export function FindSupportSearch({ initial, onSearch, onContact, variant = 'her
           </div>
         </>
       )}
-      <Button type="submit" size={hero ? 'lg' : 'default'} disabled={sending} className={cn(hero && 'h-10 self-end lg:px-6', preferences && 'self-end sm:col-span-2')}>
+      <Button type="submit" size={hero ? 'lg' : 'default'} disabled={sending} className={cn('h-auto min-h-11 w-full whitespace-normal sm:w-auto', hero && 'sm:self-end lg:px-6', preferences && 'sm:col-span-2 sm:self-end')}>
         {sending ? <Loader2 className="animate-spin" /> : <Search />} {preferences ? 'Find available support' : 'Find organisations'}
       </Button>
       {onContact && (

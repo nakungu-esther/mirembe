@@ -12,8 +12,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { URGENCY } from '@/constants/status';
 import { CATEGORIES } from '@/constants/categories';
 import i18n from '@/i18n';
-import { reportService } from '@/services/reportService';
-import { errorMessage } from '@/services/api';
+import { reportService, type SubmitReportInput } from '@/services/reportService';
+import { ApiError, errorMessage } from '@/services/api';
+import { saveWaitingReport } from '@/offline/outbox';
+import { useOnline } from '@/components/offline/OfflineBar';
 import { useActionMutation } from '@/hooks/useActionMutation';
 import { cn } from '@/lib/utils';
 import type { SubmitReportResponse, SupportCategory } from '@/types/api';
@@ -37,9 +39,11 @@ type Values = z.infer<typeof schema>;
 const isCategory = (v: string | null): v is SupportCategory => !!v && CATEGORIES.some((c) => c.value === v);
 
 export function SubmitReportPage() {
+  const online = useOnline();
   const [params] = useSearchParams();
   const initial = params.get('category');
   const [submitted, setSubmitted] = useState<SubmitReportResponse | null>(null);
+  const [savedOffline, setSavedOffline] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const form = useForm<Values>({
@@ -48,8 +52,8 @@ export function SubmitReportPage() {
   });
 
   const submit = useActionMutation({
-    mutationFn: (v: Values) =>
-      reportService.submit({
+    mutationFn: async (v: Values) => {
+      const input: SubmitReportInput = {
         category: v.category as SupportCategory,
         district: v.district,
         subcounty: v.subcounty || undefined,
@@ -62,8 +66,32 @@ export function SubmitReportPage() {
         consent: true,
         language: (i18n.language ?? 'en').split('-')[0],
         website: v.website || undefined,
-      }),
+      };
+      if (!navigator.onLine) {
+        await saveWaitingReport(input);
+        return null;
+      }
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8_000);
+      try {
+        return await reportService.submit(input, controller.signal);
+      } catch (err) {
+        const aborted = controller.signal.aborted || (err instanceof Error && err.name === 'CanceledError');
+        if (aborted || (err instanceof ApiError && err.isNetwork)) {
+          await saveWaitingReport(input);
+          return null;
+        }
+        throw err;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    },
     onSuccess: (res) => {
+      if (!res) {
+        setSavedOffline(true);
+        window.scrollTo({ top: 0 });
+        return;
+      }
       setSubmitted(res);
       window.scrollTo({ top: 0 });
     },
@@ -73,6 +101,7 @@ export function SubmitReportPage() {
     },
   });
 
+  if (savedOffline) return <SavedOnPhone onAnother={() => { form.reset(); setSavedOffline(false); }} />;
   if (submitted) return <Confirmation result={submitted} onAnother={() => { form.reset(); setSubmitted(null); }} />;
 
   return (
@@ -89,7 +118,7 @@ export function SubmitReportPage() {
                 <FormField control={form.control} name="category" render={({ field }) => (
                   <FormItem>
                     <FormLabel className="sr-only">Category</FormLabel>
-                    <div role="radiogroup" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    <div role="radiogroup" className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:grid-cols-3">
                       {CATEGORIES.map((c) => {
                         const on = field.value === c.value;
                         return (
@@ -151,7 +180,7 @@ export function SubmitReportPage() {
               {formError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-100">{formError}</p>}
 
               <div className="flex flex-col-reverse gap-3 border-t border-mist-300 pt-6 sm:flex-row sm:items-center sm:justify-between">
-                <p className="flex items-center gap-2 text-sm text-ink-muted"><Lock className="size-4 text-brand-500" /> Your report is sent securely.</p>
+                <p className="flex items-center gap-2 text-sm text-ink-muted"><Lock className="size-4 text-brand-500" /> {online ? 'Your report is sent securely.' : 'No connection. The report stays on this phone and sends when there is one.'}</p>
                 <Button type="submit" size="lg" disabled={submit.isPending}>
                   {submit.isPending ? <><Loader2 className="animate-spin" /> Submitting…</> : <>Submit report <ArrowRight /></>}
                 </Button>
@@ -189,6 +218,20 @@ function Section({ n, title, hint, children }: { n: number; title: string; hint?
       {hint && <p className="mt-1 ml-10 text-sm text-ink-muted">{hint}</p>}
       <div className="mt-5">{children}</div>
     </fieldset>
+  );
+}
+
+function SavedOnPhone({ onAnother }: { onAnother: () => void }) {
+  return (
+    <div className="mx-auto max-w-2xl px-5 py-12 sm:px-8 md:py-24">
+      <div className="surface p-8 sm:p-12">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Saved on this phone</h1>
+        <p className="mt-3 text-ink-muted">There is no connection, so this report has not been sent. It stays on this phone and sends the next time Mirembe is opened with a connection. There is no reference number until the server receives it. Keep this phone, and open Mirembe again when you have data.</p>
+        <div className="mt-8">
+          <Button variant="outline" onClick={onAnother}>Write another report</Button>
+        </div>
+      </div>
+    </div>
   );
 }
 
